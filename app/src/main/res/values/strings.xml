@@ -1,0 +1,261 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Default (English) UI strings. Every other language lives in values-<code>/.
+    Rules for translators:
+      * keep %s / %d / %1$s placeholders in the same order;
+      * keep units short, they sit in status rows;
+      * the leading bullet "●" in status_* strings is part of the string.
+-->
+<resources>
+    <!-- auth modes / form chrome -->
+    <string name="qr_short">QR</string>
+    <string name="lbl_auth">Authentication</string>
+    <string name="auth_anonymous">Anonymous</string>
+    <string name="auth_standard">Standard password</string>
+    <string name="auth_cert">Client certificate</string>
+    <string name="auth_hint_anonymous">The login is the hub user name; no password is sent.</string>
+    <string name="auth_hint_standard">Radius and NT Domain users connect here too.</string>
+    <string name="auth_hint_cert">The key must be an unencrypted PEM file.</string>
+    <string name="btn_cert_choose">Choose certificate (PEM)</string>
+    <string name="btn_key_choose">Choose private key (PEM)</string>
+    <string name="btn_tunnel">Tunnel parameters</string>
+    <string name="btn_tunnel_hide">Hide tunnel parameters</string>
+    <string name="hint_login_anon">Hub user name (anonymous)</string>
+    <string name="lbl_events">Events</string>
+    <string name="cert_none">no file selected</string>
+    <string name="cert_pick_failed">Cannot read the selected file</string>
+    <string name="app_name">zigEther</string>
+
+    <!-- header -->
+    <string name="header_title">SoftEther VPN</string>
+    <string name="header_sub_tv">based on SoftEtherZig</string>
+    <string name="header_sub_phone">zigEther · phone client</string>
+    <string name="header_sub_tablet">zigEther · tablet client</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_interface">Interface</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_about">About</string>
+    <string name="settings_about_text">SoftEther VPN client on libsoftether (zig)</string>
+    <string name="lang_name_en">English</string>
+    <string name="lang_name_ru">Русский</string>
+    <string name="lang_name_ja">日本語</string>
+    <string name="lang_name_zh">中文 (简体)</string>
+    <string name="lang_name_pt">Português</string>
+    <string name="lang_name_es">Español</string>
+    <string name="lang_name_fa">فارسی</string>
+    <string name="lang_name_ko">한국어</string>
+    <string name="lang_name_zh_tw">中文 (繁體)</string>
+    <string name="lang_name_fil">Filipino</string>
+    <string name="lang_name_id">Bahasa Indonesia</string>
+    <string name="lang_name_vi">Tiếng Việt</string>
+    <string name="lang_name_th">ไทย</string>
+    <string name="lang_name_hi">हिन्दी</string>
+
+    <!-- generic actions -->
+    <string name="action_ok">OK</string>
+    <string name="action_close">Close</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_save">Save</string>
+    <string name="action_log">Log</string>
+    <string name="action_connect">Connect</string>
+    <string name="action_disconnect">Disconnect</string>
+    <string name="action_ping">Ping</string>
+    <string name="action_test">TEST</string>
+
+    <!-- connection status -->
+    <string name="session_line">session: ↓ %1$s  ↑ %2$s</string>
+    <string name="status_disconnected">● NOT CONNECTED</string>
+    <string name="status_connecting">● CONNECTING</string>
+    <string name="status_connected">● CONNECTED</string>
+    <string name="status_error">● ERROR</string>
+    <string name="status_disconnecting">● DISCONNECTING</string>
+    <string name="detail_idle">not connected</string>
+
+    <!-- cards -->
+    <string name="card_profile">Profile</string>
+    <string name="card_address">Virtual address</string>
+    <string name="card_tunnel">Tunnel parameters</string>
+    <string name="card_routing">Routing</string>
+    <string name="card_services_tv">Home network services (IP or DNS name)</string>
+    <string name="card_services_phone">Services in the VPN (IP or DNS)</string>
+    <string name="card_services_tablet">Services in the VPN · ping and link test</string>
+
+    <!-- field hints -->
+    <string name="hint_profile_name">Profile name</string>
+    <string name="hint_server">Server (IP or DNS name)</string>
+    <string name="hint_server_short">Server (IP or DNS)</string>
+    <string name="hint_port">Port</string>
+    <string name="hint_login">Login</string>
+    <string name="hint_password">Password</string>
+    <string name="hint_hub">Hub</string>
+    <string name="hint_ip">IP</string>
+    <string name="hint_mask">Mask</string>
+    <string name="hint_gateway">Gateway</string>
+    <string name="hint_tcp_conn">TCP connections</string>
+    <string name="hint_tcp_short">TCP</string>
+    <string name="hint_mtu">MTU</string>
+    <string name="hint_dns_vpn">DNS (empty = from VPN)</string>
+    <string name="hint_dns_auto">DNS (empty = auto)</string>
+    <string name="hint_splitnet">Split subnet, e.g. 10.10.7.0/24</string>
+
+    <!-- switches -->
+    <string name="cb_half">Half duplex (separate TCP)</string>
+    <string name="cb_compress">Compression</string>
+    <string name="cb_noudp">No UDP acceleration</string>
+    <string name="cb_reconnect">Reconnect on failure</string>
+    <string name="cb_autoconnect">Autoconnect on start</string>
+    <string name="rb_dhcp">DHCP</string>
+    <string name="rb_static">Static</string>
+    <string name="cb_split_tv">VPN network only</string>
+    <string name="cb_split_phone">VPN network only (split tunnel)</string>
+
+    <!-- service targets -->
+    <string name="hint_service1">Service 1</string>
+    <string name="hint_service2">Service 2</string>
+    <string name="hint_service3">Service 3</string>
+    <string name="hint_service1_peer">Service 1 (peer IP)</string>
+    <string name="hint_service2_peer">Service 2 (peer IP)</string>
+    <string name="hint_service3_peer">Service 3 (peer IP)</string>
+
+    <!-- dialogs and toasts -->
+    <string name="dlg_need_server">Enter the server address</string>
+    <string name="dlg_need_static_ip">Static mode: enter a valid IP address</string>
+    <string name="dlg_half_duplex">Half duplex puts upload and download on separate TCP connections. With a single connection no data flows: set 2 or more, or turn Half duplex off.</string>
+    <string name="dlg_vpn_denied">VPN permission was not granted</string>
+    <string name="toast_saved">Saved</string>
+    <string name="log_title">Log</string>
+    <string name="log_empty">(log is empty)</string>
+    <string name="log_read_error">(cannot read the log: %s)</string>
+    <string name="version_native_missing">NATIVE LIBRARY NOT LOADED: %s</string>
+    <string name="kind_tv">TV</string>
+    <string name="kind_tablet">tablet</string>
+    <string name="kind_phone">phone</string>
+
+    <!-- ping -->
+    <string name="ping_no_vpn">no VPN</string>
+    <string name="ping_no_reply">no reply</string>
+    <string name="ping_icmp_denied">ICMP blocked</string>
+    <string name="ping_bad_addr">bad address</string>
+    <string name="ping_error">error %d</string>
+    <string name="unit_ms">%d ms</string>
+
+    <!-- link test -->
+    <string name="test_need_ip">enter the other client\'s IP</string>
+    <string name="test_running_short">test…</string>
+    <string name="test_running">test: %d MiB each way…</string>
+    <string name="test_error">error: %s</string>
+    <string name="test_result">↑%1$s %2$s · ↓%3$s %4$s · %5$s · %6$s</string>
+    <string name="test_crc_ok">CRC ok</string>
+    <string name="test_crc_bad">CRC MISMATCH</string>
+    <string name="err_timeout">timeout (%d s)</string>
+    <string name="err_port_closed">port %d closed</string>
+    <string name="unit_mib">%.1f MiB</string>
+    <string name="unit_sec">%.1f s</string>
+    <string name="unit_mbit">%.1f Mbps</string>
+
+    <!-- tunnel state details -->
+    <string name="st_creating">Creating client</string>
+    <string name="st_connecting_to">Connecting to %1$s:%2$d</string>
+    <string name="st_wait_dhcp">Waiting for a virtual IP (DHCP)</string>
+    <string name="st_static_address">Static address</string>
+    <string name="st_tunnel">Tunnel %s</string>
+    <string name="st_connected">Connected · %1$s · gateway %2$s</string>
+    <string name="st_connected_dns">Connected · %1$s · gateway %2$s · DNS %3$s</string>
+    <string name="st_reconnecting">Reconnecting in %1$d s</string>
+    <string name="st_disconnecting">Disconnecting</string>
+    <string name="st_interrupted">Connection lost (rc=%d)</string>
+    <string name="err_no_server">Server address is not set</string>
+    <string name="err_dns_failed">Cannot resolve the server address: %s</string>
+    <string name="err_auth_hint">%1$s - hub "%2$s", user "%3$s", auth: %4$s - check the hub name, the user and its auth type</string>
+    <string name="err_cert_missing">Certificate auth: choose a certificate and key file</string>
+    <string name="err_create_failed">softether_create() returned NULL</string>
+    <string name="err_bootstrap_failed">Cannot create the bootstrap channel: %s</string>
+    <string name="err_connect_failed">Connection failed: %s</string>
+    <string name="err_no_dhcp_ip">The server did not assign a virtual IP (DHCP)</string>
+    <string name="err_no_static_ip">Static IP is not set</string>
+    <string name="err_establish_failed">establish() error: %s</string>
+    <string name="err_no_permission">VpnService.establish() = null (no permission)</string>
+    <string name="err_replace_fd">replace_tun_fd error %d</string>
+    <string name="err_conn_failed">CONN_FAILED (server unreachable?)</string>
+    <string name="err_auth_failed">AUTH_FAILED (login/password/hub)</string>
+    <string name="notif_connecting">Connecting…</string>
+    <string name="notif_error">Error: %s</string>
+    <string name="notif_channel">VPN</string>
+    <string name="notif_channel_desc">SoftEther tunnel state</string>
+
+    <!-- units -->
+    <string name="speed_bit">%d bit/s</string>
+    <string name="speed_kbit">%d kbps</string>
+    <string name="speed_mbit">%.1f Mbps</string>
+    <string name="bytes_b">%d B</string>
+    <string name="bytes_kib">%d KiB</string>
+    <string name="bytes_mib">%.1f MiB</string>
+    <string name="bytes_gib">%.2f GiB</string>
+
+    <!-- on-screen pads (TV) -->
+    <string name="pad_space">space</string>
+    <string name="pad_title_port">TCP port</string>
+    <string name="pad_title_tcp">TCP connections</string>
+    <string name="pad_title_static_ip">Static IP</string>
+    <string name="pad_title_mask">Subnet mask</string>
+    <string name="pad_title_gateway">Gateway</string>
+    <string name="pad_title_dns">DNS server</string>
+    <string name="pad_title_splitnet">VPN subnet</string>
+    <string name="pad_title_server">Server address (IP or DNS name)</string>
+    <string name="pad_title_service1">Service 1 (IP or DNS name)</string>
+    <string name="pad_title_service2">Service 2 (IP or DNS name)</string>
+    <string name="pad_title_service3">Service 3 (IP or DNS name)</string>
+    <string name="pad_title_login">Login</string>
+    <string name="pad_title_password">Password</string>
+    <string name="pad_title_hub">Hub</string>
+    <string name="pad_title_profile">Profile name</string>
+
+    <!-- QR session: configure the client from a phone -->
+    <string name="qr_title">Set up from your phone</string>
+    <string name="qr_hint">Scan the code with the phone camera - both devices must be on the same Wi-Fi. Nothing is listening once you press Finish on the page (or after 5 minutes).</string>
+    <string name="qr_left">Session ends in %1$d:%2$02d</string>
+    <string name="qr_again">New QR code</string>
+    <string name="qr_expired">Session expired</string>
+    <string name="qr_expired_hint">The web server is stopped. Create a new QR code to continue from the phone.</string>
+    <string name="qr_done_toast">Settings applied from the phone</string>
+    <string name="qr_error_start">Cannot start the web server: %s</string>
+    <string name="qr_error_no_ip">No network address found. Connect the device to Wi-Fi and try again.</string>
+
+    <!-- diagnostics screen (ping + link test) -->
+    <string name="diag_title">Diagnostics</string>
+    <string name="diag_open">Diagnostics: ping and link test</string>
+    <string name="diag_hint">ICMP ping and a two-way link test through the tunnel. A VPN connection is required.</string>
+    <string name="diag_host_title">Service (IP or DNS name)</string>
+    <string name="diag_bench">Allow transfer test (opens port %1$d)</string>
+    <string name="diag_bench_hint">Off by default: while it is on, anyone inside the VPN can reach this port.</string>
+    <string name="diag_results">Results</string>
+    <string name="diag_no_results">nothing yet</string>
+    <string name="err_port_closed_hint">port %1$d closed, possible peer has no bench support</string>
+    <string name="channel_line">channel: ↓ %1$s ↑ %2$s · %3$s</string>
+    <string name="channel_never">channel: not measured yet</string>
+    <string name="ago_now">just now</string>
+    <string name="ago_min">%1$d min ago</string>
+    <string name="ago_hour">%1$d h ago</string>
+    <string name="diag_foot">The first ping may be lost while ARP resolves the peer.</string>
+    <string name="toast_updated">Updated from the phone</string>
+
+    <!-- page served to the phone -->
+    <string name="lbl_mode">Address mode</string>
+    <string name="btn_show">Show password</string>
+    <string name="diag_need_host">Enter an address first</string>
+    <string name="web_err_save">Could not save the settings</string>
+    <string name="status_connected_short">CONNECTED</string>
+    <string name="status_connecting_short">CONNECTING</string>
+    <string name="status_disconnected_short">NOT CONNECTED</string>
+    <string name="status_error_short">ERROR</string>
+    <string name="status_reconnecting_short">RECONNECTING</string>
+    <string name="web_subtitle">zigEther · settings from your phone</string>
+    <string name="web_link">Address</string>
+    <string name="web_password_kept">saved - leave empty to keep</string>
+    <string name="web_finish">Finish</string>
+    <string name="web_diag_hint">Ping and link test run from inside the tunnel; a VPN connection is required.</string>
+    <string name="web_done_title">Done</string>
+    <string name="web_done_text">The session is closed. Close this page - the server on the device is stopped.</string>
+    <string name="web_err_vpn_permission">Grant the VPN permission on the device once, then connect from here.</string>
+    <string name="web_err_need_server">Server address is empty</string>
+</resources>

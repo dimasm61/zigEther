@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">zigEther</string>
+
+    <!-- header -->
+    <string name="header_title">SoftEther VPN</string>
+    <string name="header_sub_tv">SoftEtherZig ベース</string>
+    <string name="header_sub_phone">zigEther · スマートフォン用クライアント</string>
+    <string name="header_sub_tablet">zigEther · タブレット用クライアント</string>
+    <string name="settings_title">設定</string>
+    <string name="settings_section_interface">表示</string>
+    <string name="settings_language">言語</string>
+    <string name="settings_about">このアプリについて</string>
+    <string name="settings_about_text">libsoftether (zig) による SoftEther VPN クライアント</string>
+    <string name="lang_name_en">English</string>
+    <string name="lang_name_ru">Русский</string>
+    <string name="lang_name_ja">日本語</string>
+    <string name="lang_name_zh">中文</string>
+
+    <!-- generic actions -->
+    <string name="action_ok">OK (OK)</string>
+    <string name="action_close">閉じる (Close)</string>
+    <string name="action_clear">消去 (Clear)</string>
+    <string name="action_save">保存 (Save)</string>
+    <string name="action_log">ログ (Log)</string>
+    <string name="action_connect">接続 (Connect)</string>
+    <string name="action_disconnect">切断 (Disconnect)</string>
+    <string name="action_ping">Ping (Ping)</string>
+    <string name="action_test">TEST (TEST)</string>
+
+    <!-- connection status -->
+    <string name="status_disconnected">● 未接続 (NOT CONNECTED)</string>
+    <string name="status_connecting">● 接続中 (CONNECTING)</string>
+    <string name="status_connected">● 接続済み (CONNECTED)</string>
+    <string name="status_error">● エラー (ERROR)</string>
+    <string name="status_disconnecting">● 切断中 (DISCONNECTING)</string>
+
+    <!-- cards -->
+    <string name="card_profile">プロファイル</string>
+    <string name="card_address">仮想アドレス</string>
+    <string name="card_tunnel">トンネル設定</string>
+    <string name="card_routing">ルーティング</string>
+    <string name="card_services_tv">ホームネットワークのサービス (IP または DNS 名)</string>
+    <string name="card_services_phone">VPN 内のサービス (IP または DNS)</string>
+    <string name="card_services_tablet">VPN 内のサービス · ping と速度テスト</string>
+
+    <!-- field hints -->
+    <string name="hint_profile_name">プロファイル名</string>
+    <string name="hint_server">サーバー (IP または DNS 名)</string>
+    <string name="hint_server_short">サーバー (IP または DNS)</string>
+    <string name="hint_port">ポート</string>
+    <string name="hint_login">ログイン</string>
+    <string name="hint_password">パスワード</string>
+    <string name="hint_hub">ハブ</string>
+    <string name="hint_ip">IP</string>
+    <string name="hint_mask">マスク</string>
+    <string name="hint_gateway">ゲートウェイ</string>
+    <string name="hint_tcp_conn">TCP 接続数</string>
+    <string name="hint_tcp_short">TCP</string>
+    <string name="hint_mtu">MTU</string>
+    <string name="hint_dns_vpn">DNS (空 = VPN から)</string>
+    <string name="hint_dns_auto">DNS (空 = 自動)</string>
+    <string name="hint_splitnet">VPN サブネット 例: 10.10.7.0/24</string>
+
+    <!-- switches -->
+    <string name="rb_dhcp">DHCP</string>
+    <string name="rb_static">固定</string>
+    <string name="cb_half">Half duplex (TCP を分離)</string>
+    <string name="cb_compress">データ圧縮</string>
+    <string name="cb_noudp">UDP 高速化なし</string>
+    <string name="cb_reconnect">切断時に再接続</string>
+    <string name="cb_autoconnect">起動時に自動接続</string>
+    <string name="cb_split_tv">VPN ネットワークのみ</string>
+    <string name="cb_split_phone">VPN ネットワークのみ (スプリットトンネル)</string>
+
+    <!-- service targets -->
+    <string name="hint_service1">サービス 1</string>
+    <string name="hint_service2">サービス 2</string>
+    <string name="hint_service3">サービス 3</string>
+    <string name="hint_service1_peer">サービス 1 (相手の IP)</string>
+    <string name="hint_service2_peer">サービス 2 (相手の IP)</string>
+    <string name="hint_service3_peer">サービス 3 (相手の IP)</string>
+
+    <!-- dialogs and toasts -->
+    <string name="dlg_need_server">サーバーアドレスを入力してください</string>
+    <string name="dlg_need_static_ip">固定モード: 正しい IP アドレスを入力してください</string>
+    <string name="dlg_half_duplex">Half duplex は送信と受信を別々の TCP 接続に分けます。接続数が 1 つのままだとデータが流れません。2 以上にするか、Half duplex をオフにしてください。</string>
+    <string name="dlg_vpn_denied">VPN の許可が得られませんでした</string>
+    <string name="toast_saved">保存しました</string>
+    <string name="log_title">ログ</string>
+    <string name="log_empty">(ログは空です)</string>
+    <string name="log_read_error">(ログを読み取れません: %s)</string>
+    <string name="version_native_missing">ネイティブライブラリが読み込まれていません: %s</string>
+    <string name="kind_tv">TV</string>
+    <string name="kind_tablet">タブレット</string>
+    <string name="kind_phone">スマートフォン</string>
+
+    <!-- ping -->
+    <string name="ping_no_vpn">VPN 未接続</string>
+    <string name="ping_no_reply">応答なし</string>
+    <string name="ping_icmp_denied">ICMP 拒否</string>
+    <string name="ping_bad_addr">不正なアドレス</string>
+    <string name="ping_error">エラー %d</string>
+    <string name="unit_ms">%d ms</string>
+
+    <!-- link test -->
+    <string name="test_need_ip">相手クライアントの IP を入力してください</string>
+    <string name="test_running">テスト: 各方向 %d MiB…</string>
+    <string name="test_error">エラー: %s</string>
+    <string name="test_result">↑%1$s %2$s · ↓%3$s %4$s · %5$s · %6$s</string>
+    <string name="test_crc_ok">CRC ok</string>
+    <string name="test_crc_bad">CRC 不一致</string>
+    <string name="unit_mib">%.1f MiB</string>
+    <string name="unit_sec">%.1f s</string>
+    <string name="unit_mbit">%.1f Mbps</string>
+
+    <!-- tunnel state details -->
+
+    <!-- units -->
+    <string name="speed_bit">%d bit/s</string>
+    <string name="speed_kbit">%d kbps</string>
+    <string name="speed_mbit">%.1f Mbps</string>
+    <string name="bytes_b">%d B</string>
+    <string name="bytes_kib">%d KiB</string>
+    <string name="bytes_mib">%.1f MiB</string>
+    <string name="bytes_gib">%.2f GiB</string>
+
+    <!-- on-screen pads (TV) -->
+    <string name="pad_space">スペース</string>
+    <string name="pad_title_port">TCP ポート</string>
+    <string name="pad_title_tcp">TCP 接続数</string>
+    <string name="pad_title_static_ip">固定 IP</string>
+    <string name="pad_title_mask">サブネットマスク</string>
+    <string name="pad_title_gateway">ゲートウェイ</string>
+    <string name="pad_title_dns">DNS サーバー</string>
+    <string name="pad_title_splitnet">VPN サブネット</string>
+    <string name="pad_title_server">サーバーアドレス (IP または DNS 名)</string>
+    <string name="pad_title_service1">サービス 1 (IP または DNS 名)</string>
+    <string name="pad_title_service2">サービス 2 (IP または DNS 名)</string>
+    <string name="pad_title_service3">サービス 3 (IP または DNS 名)</string>
+    <string name="pad_title_login">ログイン</string>
+    <string name="pad_title_password">パスワード</string>
+    <string name="pad_title_hub">ハブ</string>
+    <string name="pad_title_profile">プロファイル名</string>
+
+    <!-- QRセッション: スマートフォンから設定 -->
+    <string name="qr_title">スマートフォンから設定</string>
+    <string name="qr_hint">スマートフォンのカメラでコードを読み取ってください（同じWi-Fiに接続）。ページの「完了」を押すか5分経過するとサーバーは停止します。</string>
+    <string name="qr_left">残り時間 %1$d:%2$02d</string>
+    <string name="qr_again">新しいQRコード (New QR code)</string>
+    <string name="qr_expired">セッションが終了しました</string>
+    <string name="qr_expired_hint">Webサーバーは停止しています。新しいQRコードを作成してください。</string>
+    <string name="qr_done_toast">スマートフォンから設定を適用しました</string>
+    <string name="qr_error_start">Webサーバーを起動できません: %s</string>
+    <string name="qr_error_no_ip">ネットワークアドレスが見つかりません。Wi-Fiに接続してください。</string>
+
+    <!-- 診断画面（ping + リンクテスト） -->
+    <string name="diag_title">診断</string>
+    <string name="diag_open">診断: ping とリンクテスト (Diagnostics: ping and link test)</string>
+    <string name="diag_hint">トンネル内からのICMP pingと双方向リンクテストです。VPN接続が必要です。</string>
+    <string name="diag_host_title">サービス（IPまたはDNS名）</string>
+    <string name="diag_foot">ARP解決中は最初のpingが失われることがあります。</string>
+    <string name="toast_updated">スマートフォンから更新しました</string>
+
+    <!-- スマートフォン向けページ -->
+    <string name="web_subtitle">zigEther · スマートフォンから設定</string>
+    <string name="web_link">アドレス</string>
+    <string name="web_password_kept">保存済み - 変更しない場合は空欄</string>
+    <string name="web_finish">完了 (Finish)</string>
+    <string name="web_diag_hint">pingとリンクテストはトンネル内から実行されます。VPN接続が必要です。</string>
+    <string name="web_done_title">完了しました</string>
+    <string name="web_done_text">セッションは終了しました。このページを閉じてください - 端末側のサーバーは停止しています。</string>
+    <string name="web_err_vpn_permission">端末側でVPNを一度許可してから、ここから接続してください。</string>
+    <string name="web_err_need_server">サーバーアドレスが未入力です</string>
+    <string name="qr_short">QR</string>
+    <string name="lbl_auth">認証</string>
+    <string name="auth_anonymous">匿名</string>
+    <string name="auth_standard">パスワード</string>
+    <string name="auth_cert">クライアント証明書</string>
+    <string name="auth_hint_anonymous">ログインはハブのユーザー名です。パスワードは送信されません。</string>
+    <string name="auth_hint_standard">Radius / NT ドメインのユーザーもここを使います。</string>
+    <string name="auth_hint_cert">キーはパスワードなしの PEM が必要です。</string>
+    <string name="btn_cert_choose">証明書を選択 (PEM)</string>
+    <string name="btn_key_choose">秘密鍵を選択 (PEM)</string>
+    <string name="btn_tunnel">トンネル設定 (Tunnel parameters)</string>
+    <string name="btn_tunnel_hide">トンネル設定を閉じる (Hide tunnel parameters)</string>
+    <string name="lbl_events">イベント</string>
+    <string name="cert_none">未選択</string>
+    <string name="cert_pick_failed">ファイルを読み込めません</string>
+    <string name="hint_login_anon">ハブのユーザー名（匿名）</string>
+</resources>

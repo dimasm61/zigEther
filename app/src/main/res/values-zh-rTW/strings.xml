@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Traditional Chinese (Taiwan). Buttons and status labels carry the English word. -->
+<resources>
+    <string name="qr_short">QR</string>
+    <string name="lbl_auth">認證方式</string>
+    <string name="auth_anonymous">匿名</string>
+    <string name="auth_standard">一般密碼</string>
+    <string name="auth_cert">用戶端憑證</string>
+    <string name="auth_hint_anonymous">登入名稱就是 Hub 使用者名稱，不會傳送密碼。</string>
+    <string name="auth_hint_standard">Radius 與 NT 網域使用者也在這裡登入。</string>
+    <string name="auth_hint_cert">金鑰必須是不含密碼的 PEM 檔案。</string>
+    <string name="btn_cert_choose">選擇憑證 (PEM)</string>
+    <string name="btn_key_choose">選擇私密金鑰 (PEM)</string>
+    <string name="btn_tunnel">通道參數 (Tunnel)</string>
+    <string name="btn_tunnel_hide">收起通道參數 (Hide)</string>
+    <string name="hint_login_anon">Hub 使用者名稱（匿名）</string>
+    <string name="lbl_events">事件</string>
+    <string name="cert_none">未選擇檔案</string>
+    <string name="cert_pick_failed">無法讀取所選檔案</string>
+
+    <string name="header_sub_phone">zigEther · 手機用戶端</string>
+    <string name="header_sub_tablet">zigEther · 平板用戶端</string>
+    <string name="settings_title">設定</string>
+    <string name="settings_section_interface">介面</string>
+    <string name="settings_language">語言</string>
+    <string name="settings_about">關於</string>
+    <string name="settings_about_text">以 libsoftether (zig) 為基礎的 SoftEther VPN 用戶端</string>
+
+    <string name="action_ok">確定 (OK)</string>
+    <string name="action_close">關閉 (Close)</string>
+    <string name="action_clear">清除 (Clear)</string>
+    <string name="action_save">儲存 (Save)</string>
+    <string name="action_log">記錄 (Log)</string>
+    <string name="action_connect">連線 (Connect)</string>
+    <string name="action_disconnect">中斷 (Disconnect)</string>
+    <string name="action_ping">Ping</string>
+    <string name="action_test">TEST</string>
+
+    <string name="session_line">工作階段: ↓ %1$s  ↑ %2$s</string>
+    <string name="status_disconnected">● 未連線 (NOT CONNECTED)</string>
+    <string name="status_connecting">● 連線中 (CONNECTING)</string>
+    <string name="status_connected">● 已連線 (CONNECTED)</string>
+    <string name="status_error">● 錯誤 (ERROR)</string>
+    <string name="status_disconnecting">● 中斷中 (DISCONNECTING)</string>
+
+    <string name="card_profile">設定檔</string>
+    <string name="card_address">虛擬位址</string>
+    <string name="card_tunnel">通道參數</string>
+    <string name="card_routing">路由</string>
+    <string name="card_services_tv">家中網路服務 (IP 或 DNS)</string>
+    <string name="card_services_phone">VPN 內的服務 (IP 或 DNS)</string>
+    <string name="card_services_tablet">VPN 內的服務 · Ping 與鏈路測試</string>
+
+    <string name="hint_profile_name">設定檔名稱</string>
+    <string name="hint_server">伺服器 (IP 或 DNS 名稱)</string>
+    <string name="hint_server_short">伺服器 (IP 或 DNS)</string>
+    <string name="hint_port">連接埠</string>
+    <string name="hint_login">登入</string>
+    <string name="hint_password">密碼</string>
+    <string name="hint_hub">Hub</string>
+    <string name="hint_ip">IP</string>
+    <string name="hint_mask">遮罩</string>
+    <string name="hint_gateway">閘道</string>
+    <string name="hint_tcp_conn">TCP 連線數</string>
+    <string name="hint_tcp_short">TCP</string>
+    <string name="hint_dns_vpn">DNS (空白 = 由 VPN 提供)</string>
+    <string name="hint_dns_auto">DNS (空白 = 自動)</string>
+    <string name="hint_splitnet">分割子網路，例如 10.10.7.0/24</string>
+
+    <string name="cb_half">半雙工 (分開 TCP)</string>
+    <string name="cb_compress">壓縮</string>
+    <string name="cb_noudp">不使用 UDP 加速</string>
+    <string name="cb_reconnect">失敗時重新連線</string>
+    <string name="cb_autoconnect">啟動時自動連線</string>
+    <string name="rb_dhcp">DHCP</string>
+    <string name="rb_static">固定</string>
+    <string name="cb_split_tv">僅 VPN 網路</string>
+    <string name="cb_split_phone">僅 VPN 網路 (分割通道)</string>
+
+    <string name="hint_service1">服務 1</string>
+    <string name="hint_service2">服務 2</string>
+    <string name="hint_service3">服務 3</string>
+    <string name="hint_service1_peer">服務 1 (對端 IP)</string>
+    <string name="hint_service2_peer">服務 2 (對端 IP)</string>
+    <string name="hint_service3_peer">服務 3 (對端 IP)</string>
+
+    <string name="dlg_need_server">請輸入伺服器位址</string>
+    <string name="dlg_need_static_ip">固定模式：請輸入有效的 IP 位址</string>
+    <string name="dlg_half_duplex">半雙工會把上傳與下載放在不同的 TCP 連線。只有一條連線時資料不會流動：請設為 2 以上，或關閉半雙工。</string>
+    <string name="dlg_vpn_denied">未授予 VPN 權限</string>
+    <string name="toast_saved">已儲存</string>
+    <string name="log_title">記錄</string>
+    <string name="log_empty">(記錄是空的)</string>
+    <string name="log_read_error">(無法讀取記錄: %s)</string>
+    <string name="version_native_missing">原生程式庫未載入: %s</string>
+    <string name="kind_tv">電視</string>
+    <string name="kind_tablet">平板</string>
+    <string name="kind_phone">手機</string>
+
+    <string name="ping_no_vpn">無 VPN</string>
+    <string name="ping_no_reply">沒有回應</string>
+    <string name="ping_icmp_denied">ICMP 被封鎖</string>
+    <string name="ping_bad_addr">位址錯誤</string>
+    <string name="ping_error">錯誤 %d</string>
+
+    <string name="test_need_ip">請輸入對方用戶端的 IP</string>
+    <string name="test_running_short">測試…</string>
+    <string name="test_running">測試：每個方向 %d MiB…</string>
+    <string name="test_error">錯誤: %s</string>
+    <string name="test_result">↑%1$s %2$s · ↓%3$s %4$s · %5$s · %6$s</string>
+    <string name="test_crc_ok">CRC 正常</string>
+    <string name="test_crc_bad">CRC 不符</string>
+
+    <string name="pad_space">空白</string>
+    <string name="pad_title_port">TCP 連接埠</string>
+    <string name="pad_title_tcp">TCP 連線數</string>
+    <string name="pad_title_static_ip">固定 IP</string>
+    <string name="pad_title_mask">子網路遮罩</string>
+    <string name="pad_title_gateway">閘道</string>
+    <string name="pad_title_dns">DNS 伺服器</string>
+    <string name="pad_title_splitnet">VPN 子網路</string>
+    <string name="pad_title_server">伺服器位址 (IP 或 DNS)</string>
+    <string name="pad_title_service1">服務 1 (IP 或 DNS)</string>
+    <string name="pad_title_service2">服務 2 (IP 或 DNS)</string>
+    <string name="pad_title_service3">服務 3 (IP 或 DNS)</string>
+    <string name="pad_title_login">登入</string>
+    <string name="pad_title_password">密碼</string>
+    <string name="pad_title_hub">Hub</string>
+    <string name="pad_title_profile">設定檔名稱</string>
+
+    <string name="qr_title">用手機設定</string>
+    <string name="qr_hint">用手機相機掃描條碼 - 兩台裝置必須在同一個 Wi-Fi。在頁面上按下完成後（或 5 分鐘後）伺服器就會停止。</string>
+    <string name="qr_left">工作階段將在 %1$d:%2$02d 後結束</string>
+    <string name="qr_again">新的 QR 條碼 (New QR)</string>
+    <string name="qr_expired">工作階段已過期</string>
+    <string name="qr_expired_hint">網頁伺服器已停止。請建立新的 QR 條碼以從手機繼續。</string>
+    <string name="qr_done_toast">已從手機套用設定</string>
+    <string name="qr_error_start">無法啟動網頁伺服器: %s</string>
+    <string name="qr_error_no_ip">找不到網路位址。請將裝置連上 Wi-Fi 再試一次。</string>
+
+    <string name="diag_title">診斷</string>
+    <string name="diag_open">診斷：Ping 與鏈路測試 (Diagnostics)</string>
+    <string name="diag_hint">透過通道進行 ICMP Ping 與雙向鏈路測試。需要 VPN 連線。</string>
+    <string name="diag_host_title">服務 (IP 或 DNS 名稱)</string>
+    <string name="diag_bench">允許傳輸測試 (開啟連接埠 %1$d)</string>
+    <string name="diag_bench_hint">預設關閉：開啟期間，VPN 內的任何人都能連到此連接埠。</string>
+    <string name="diag_results">結果</string>
+    <string name="diag_no_results">尚無資料</string>
+    <string name="channel_line">通道: ↓ %1$s ↑ %2$s · %3$s</string>
+    <string name="channel_never">通道: 尚未測量</string>
+    <string name="ago_now">剛剛</string>
+    <string name="ago_min">%1$d 分鐘前</string>
+    <string name="ago_hour">%1$d 小時前</string>
+    <string name="diag_foot">ARP 解析對端時，第一個 Ping 可能遺失。</string>
+    <string name="toast_updated">已從手機更新</string>
+
+    <string name="lbl_mode">位址模式</string>
+    <string name="btn_show">顯示密碼 (Show)</string>
+    <string name="diag_need_host">請先輸入位址</string>
+    <string name="web_err_save">無法儲存設定</string>
+    <string name="status_connected_short">已連線 (CONNECTED)</string>
+    <string name="status_connecting_short">連線中 (CONNECTING)</string>
+    <string name="status_disconnected_short">未連線 (NOT CONNECTED)</string>
+    <string name="status_error_short">錯誤 (ERROR)</string>
+    <string name="status_reconnecting_short">重新連線中 (RECONNECTING)</string>
+
+    <string name="web_subtitle">zigEther · 從手機設定</string>
+    <string name="web_link">位址</string>
+    <string name="web_password_kept">已儲存，空白 = 不變更</string>
+    <string name="web_finish">完成 (Finish)</string>
+    <string name="web_diag_hint">Ping 與鏈路測試在通道內執行；需要 VPN 連線。</string>
+    <string name="web_done_title">完成 (Done)</string>
+    <string name="web_done_text">工作階段已關閉。可以關閉這個頁面 - 裝置上的伺服器已停止。</string>
+    <string name="web_err_vpn_permission">請先在裝置上允許 VPN 權限，然後從這裡連線。</string>
+    <string name="web_err_need_server">伺服器位址是空的</string>
+</resources>

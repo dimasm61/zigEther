@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Korean. Buttons and the status labels carry the English word in brackets. -->
+<resources>
+    <string name="qr_short">QR</string>
+    <string name="lbl_auth">인증 방식</string>
+    <string name="auth_anonymous">익명</string>
+    <string name="auth_standard">일반 비밀번호</string>
+    <string name="auth_cert">클라이언트 인증서</string>
+    <string name="auth_hint_anonymous">로그인이 허브 사용자 이름이며 비밀번호는 보내지 않습니다.</string>
+    <string name="auth_hint_standard">Radius 및 NT 도메인 사용자도 여기로 접속합니다.</string>
+    <string name="auth_hint_cert">키는 암호가 없는 PEM 파일이어야 합니다.</string>
+    <string name="btn_cert_choose">인증서 선택 (PEM)</string>
+    <string name="btn_key_choose">개인 키 선택 (PEM)</string>
+    <string name="btn_tunnel">터널 설정 (Tunnel)</string>
+    <string name="btn_tunnel_hide">터널 설정 닫기 (Hide)</string>
+    <string name="hint_login_anon">허브 사용자 이름 (익명)</string>
+    <string name="lbl_events">이벤트</string>
+    <string name="cert_none">선택한 파일 없음</string>
+    <string name="cert_pick_failed">선택한 파일을 읽을 수 없습니다</string>
+
+    <string name="header_sub_phone">zigEther · 휴대폰 클라이언트</string>
+    <string name="header_sub_tablet">zigEther · 태블릿 클라이언트</string>
+    <string name="settings_title">설정</string>
+    <string name="settings_section_interface">인터페이스</string>
+    <string name="settings_language">언어</string>
+    <string name="settings_about">정보</string>
+    <string name="settings_about_text">libsoftether(zig) 기반 SoftEther VPN 클라이언트</string>
+
+    <string name="action_ok">확인 (OK)</string>
+    <string name="action_close">닫기 (Close)</string>
+    <string name="action_clear">지우기 (Clear)</string>
+    <string name="action_save">저장 (Save)</string>
+    <string name="action_log">로그 (Log)</string>
+    <string name="action_connect">연결 (Connect)</string>
+    <string name="action_disconnect">연결 끊기 (Disconnect)</string>
+    <string name="action_ping">핑 (Ping)</string>
+    <string name="action_test">TEST</string>
+
+    <string name="session_line">세션: ↓ %1$s  ↑ %2$s</string>
+    <string name="status_disconnected">● 연결 안 됨 (NOT CONNECTED)</string>
+    <string name="status_connecting">● 연결 중 (CONNECTING)</string>
+    <string name="status_connected">● 연결됨 (CONNECTED)</string>
+    <string name="status_error">● 오류 (ERROR)</string>
+    <string name="status_disconnecting">● 연결 해제 중 (DISCONNECTING)</string>
+
+    <string name="card_profile">프로필</string>
+    <string name="card_address">가상 주소</string>
+    <string name="card_tunnel">터널 설정</string>
+    <string name="card_routing">라우팅</string>
+    <string name="card_services_tv">홈 네트워크 서비스 (IP 또는 DNS)</string>
+    <string name="card_services_phone">VPN 내 서비스 (IP 또는 DNS)</string>
+    <string name="card_services_tablet">VPN 내 서비스 · 핑 및 링크 테스트</string>
+
+    <string name="hint_profile_name">프로필 이름</string>
+    <string name="hint_server">서버 (IP 또는 DNS 이름)</string>
+    <string name="hint_server_short">서버 (IP 또는 DNS)</string>
+    <string name="hint_port">포트</string>
+    <string name="hint_login">로그인</string>
+    <string name="hint_password">비밀번호</string>
+    <string name="hint_hub">허브</string>
+    <string name="hint_ip">IP</string>
+    <string name="hint_mask">마스크</string>
+    <string name="hint_gateway">게이트웨이</string>
+    <string name="hint_tcp_conn">TCP 연결 수</string>
+    <string name="hint_tcp_short">TCP</string>
+    <string name="hint_dns_vpn">DNS (비우면 VPN에서 받음)</string>
+    <string name="hint_dns_auto">DNS (비우면 자동)</string>
+    <string name="hint_splitnet">분할 서브넷, 예: 10.10.7.0/24</string>
+
+    <string name="cb_half">반이중 (TCP 분리)</string>
+    <string name="cb_compress">압축</string>
+    <string name="cb_noudp">UDP 가속 사용 안 함</string>
+    <string name="cb_reconnect">실패 시 재연결</string>
+    <string name="cb_autoconnect">시작 시 자동 연결</string>
+    <string name="rb_dhcp">DHCP</string>
+    <string name="rb_static">고정</string>
+    <string name="cb_split_tv">VPN 네트워크만</string>
+    <string name="cb_split_phone">VPN 네트워크만 (분할 터널)</string>
+
+    <string name="hint_service1">서비스 1</string>
+    <string name="hint_service2">서비스 2</string>
+    <string name="hint_service3">서비스 3</string>
+    <string name="hint_service1_peer">서비스 1 (상대 IP)</string>
+    <string name="hint_service2_peer">서비스 2 (상대 IP)</string>
+    <string name="hint_service3_peer">서비스 3 (상대 IP)</string>
+
+    <string name="dlg_need_server">서버 주소를 입력하세요</string>
+    <string name="dlg_need_static_ip">고정 모드: 올바른 IP 주소를 입력하세요</string>
+    <string name="dlg_half_duplex">반이중은 업로드와 다운로드를 서로 다른 TCP 연결로 보냅니다. 연결이 하나면 데이터가 흐르지 않습니다: 2개 이상으로 설정하거나 반이중을 끄세요.</string>
+    <string name="dlg_vpn_denied">VPN 권한이 허용되지 않았습니다</string>
+    <string name="toast_saved">저장했습니다</string>
+    <string name="log_title">로그</string>
+    <string name="log_empty">(로그가 비어 있습니다)</string>
+    <string name="log_read_error">(로그를 읽을 수 없습니다: %s)</string>
+    <string name="version_native_missing">네이티브 라이브러리를 불러오지 못했습니다: %s</string>
+    <string name="kind_tv">TV</string>
+    <string name="kind_tablet">태블릿</string>
+    <string name="kind_phone">휴대폰</string>
+
+    <string name="ping_no_vpn">VPN 없음</string>
+    <string name="ping_no_reply">응답 없음</string>
+    <string name="ping_icmp_denied">ICMP 차단됨</string>
+    <string name="ping_bad_addr">잘못된 주소</string>
+    <string name="ping_error">오류 %d</string>
+
+    <string name="test_need_ip">상대 클라이언트의 IP를 입력하세요</string>
+    <string name="test_running_short">테스트…</string>
+    <string name="test_running">테스트: 각 방향 %d MiB…</string>
+    <string name="test_error">오류: %s</string>
+    <string name="test_result">↑%1$s %2$s · ↓%3$s %4$s · %5$s · %6$s</string>
+    <string name="test_crc_ok">CRC 정상</string>
+    <string name="test_crc_bad">CRC 불일치</string>
+
+    <string name="pad_space">공백</string>
+    <string name="pad_title_port">TCP 포트</string>
+    <string name="pad_title_tcp">TCP 연결 수</string>
+    <string name="pad_title_static_ip">고정 IP</string>
+    <string name="pad_title_mask">서브넷 마스크</string>
+    <string name="pad_title_gateway">게이트웨이</string>
+    <string name="pad_title_dns">DNS 서버</string>
+    <string name="pad_title_splitnet">VPN 서브넷</string>
+    <string name="pad_title_server">서버 주소 (IP 또는 DNS)</string>
+    <string name="pad_title_service1">서비스 1 (IP 또는 DNS)</string>
+    <string name="pad_title_service2">서비스 2 (IP 또는 DNS)</string>
+    <string name="pad_title_service3">서비스 3 (IP 또는 DNS)</string>
+    <string name="pad_title_login">로그인</string>
+    <string name="pad_title_password">비밀번호</string>
+    <string name="pad_title_hub">허브</string>
+    <string name="pad_title_profile">프로필 이름</string>
+
+    <string name="qr_title">휴대폰으로 설정하기</string>
+    <string name="qr_hint">휴대폰 카메라로 코드를 스캔하세요. 두 기기가 같은 Wi-Fi에 있어야 합니다. 페이지에서 완료를 누르면(또는 5분 후) 서버는 멈춥니다.</string>
+    <string name="qr_left">세션 종료까지 %1$d:%2$02d</string>
+    <string name="qr_again">새 QR 코드 (New QR)</string>
+    <string name="qr_expired">세션 만료</string>
+    <string name="qr_expired_hint">웹 서버가 중지되었습니다. 휴대폰에서 계속하려면 새 QR 코드를 만드세요.</string>
+    <string name="qr_done_toast">휴대폰에서 설정을 적용했습니다</string>
+    <string name="qr_error_start">웹 서버를 시작할 수 없습니다: %s</string>
+    <string name="qr_error_no_ip">네트워크 주소를 찾지 못했습니다. 기기를 Wi-Fi에 연결한 뒤 다시 시도하세요.</string>
+
+    <string name="diag_title">진단</string>
+    <string name="diag_open">진단: 핑 및 링크 테스트 (Diagnostics)</string>
+    <string name="diag_hint">터널을 통한 ICMP 핑과 양방향 링크 테스트입니다. VPN 연결이 필요합니다.</string>
+    <string name="diag_host_title">서비스 (IP 또는 DNS 이름)</string>
+    <string name="diag_bench">전송 테스트 허용 (포트 %1$d 열기)</string>
+    <string name="diag_bench_hint">기본값은 꺼짐입니다. 켜져 있는 동안 VPN 안의 누구나 이 포트에 접근할 수 있습니다.</string>
+    <string name="diag_results">결과</string>
+    <string name="diag_no_results">아직 없음</string>
+    <string name="channel_line">채널: ↓ %1$s ↑ %2$s · %3$s</string>
+    <string name="channel_never">채널: 아직 측정 안 됨</string>
+    <string name="ago_now">방금</string>
+    <string name="ago_min">%1$d분 전</string>
+    <string name="ago_hour">%1$d시간 전</string>
+    <string name="diag_foot">ARP가 상대를 찾는 동안 첫 핑이 유실될 수 있습니다.</string>
+    <string name="toast_updated">휴대폰에서 업데이트했습니다</string>
+
+    <string name="lbl_mode">주소 방식</string>
+    <string name="btn_show">비밀번호 표시 (Show)</string>
+    <string name="diag_need_host">먼저 주소를 입력하세요</string>
+    <string name="web_err_save">설정을 저장할 수 없습니다</string>
+    <string name="status_connected_short">연결됨 (CONNECTED)</string>
+    <string name="status_connecting_short">연결 중 (CONNECTING)</string>
+    <string name="status_disconnected_short">연결 안 됨 (NOT CONNECTED)</string>
+    <string name="status_error_short">오류 (ERROR)</string>
+    <string name="status_reconnecting_short">재연결 중 (RECONNECTING)</string>
+
+    <string name="web_subtitle">zigEther · 휴대폰에서 설정</string>
+    <string name="web_link">주소</string>
+    <string name="web_password_kept">저장됨, 비우면 유지</string>
+    <string name="web_finish">완료 (Finish)</string>
+    <string name="web_diag_hint">핑과 링크 테스트는 터널 안에서 실행됩니다. VPN 연결이 필요합니다.</string>
+    <string name="web_done_title">완료 (Done)</string>
+    <string name="web_done_text">세션이 닫혔습니다. 이 페이지를 닫아도 됩니다. 기기의 서버는 중지되었습니다.</string>
+    <string name="web_err_vpn_permission">기기에서 VPN 권한을 한 번 허용한 뒤 여기서 연결하세요.</string>
+    <string name="web_err_need_server">서버 주소가 비어 있습니다</string>
+</resources>

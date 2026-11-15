@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TV -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#101418"
+    android:orientation="vertical">
+
+    <!-- header: outside the ScrollView, so it never scrolls away -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#0C1013"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="16dp">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/header_title"
+                android:textColor="#ECEFF1"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/header_sub_tv"
+                android:textColor="#546E7A"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/btn_qr"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:minWidth="44dp"
+            android:background="@drawable/btn_bg"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:text="@string/qr_short"
+            android:singleLine="true"
+            android:textAllCaps="false"
+            android:textColor="#E0F7FA"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btn_log"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:minWidth="44dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/btn_bg"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:text="@string/action_log"
+            android:singleLine="true"
+            android:textAllCaps="false"
+            android:textColor="#E0F7FA"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btn_settings"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:minWidth="44dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/btn_bg"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:text="⚙"
+            android:textColor="#E0F7FA"
+            android:textSize="16sp" />
+    </LinearLayout>
+
+    <!-- status: always visible, also outside the ScrollView -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="12dp"
+        android:background="@drawable/card_bg"
+        android:orientation="vertical"
+        android:padding="10dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tv_status"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/status_disconnected"
+                android:textColor="#4DD0E1"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_traffic"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#90A4AE"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tv_detail"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="#78909C"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/tv_session"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="#546E7A"
+            android:textSize="10sp" />
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+        <include layout="@layout/form_body" />
+    </ScrollView>
+
+    <!-- actions: fixed at the bottom, always reachable -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#0C1013"
+        android:orientation="horizontal"
+        android:padding="8dp">
+
+        <Button
+            android:id="@+id/btn_connect"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_weight="1"
+            android:background="@drawable/btn_bg"
+            android:text="@string/action_connect"
+            android:textAllCaps="false"
+            android:textColor="#E0F7FA"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/btn_disconnect"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/btn_bg"
+            android:text="@string/action_disconnect"
+            android:textAllCaps="false"
+            android:textColor="#E0F7FA"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/btn_save"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/btn_bg"
+            android:text="@string/action_save"
+            android:textAllCaps="false"
+            android:textColor="#E0F7FA"
+            android:textSize="13sp" />
+    </LinearLayout>
+</LinearLayout>
