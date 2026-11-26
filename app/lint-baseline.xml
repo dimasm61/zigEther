@@ -1,0 +1,2503 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 8.7.3" type="baseline" client="gradle" dependencies="false" name="AGP (8.7.3)" variant="all" version="8.7.3">
+
+    <issue
+        id="DefaultLocale"
+        message="Implicitly using the default locale is a common source of bugs: Use `String.format(Locale, ...)` instead"
+        errorLine1="     msg = String.format(&quot;Data length = %d bits, Max capacity = %d bits&quot;, dataUsedBits, dataCapacityBits);"
+        errorLine2="           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/io/github/dimasm61/zigether/qr/QrCode.java"
+            line="159"
+            column="12"/>
+    </issue>
+
+    <issue
+        id="LocaleFolder"
+        message="The locale folder &quot;`id`&quot; should be called &quot;`in`&quot; instead; see the `java.util.Locale` documentation">
+        <location
+            file="src/main/res/values-id"/>
+    </issue>
+
+    <issue
+        id="MissingLeanbackSupport"
+        message="Expecting `&lt;uses-feature android:name=&quot;android.software.leanback&quot; android:required=&quot;false&quot; />` tag"
+        errorLine1="&lt;manifest xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;>"
+        errorLine2=" ~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="2"
+            column="2"/>
+    </issue>
+
+    <issue
+        id="PrivateApi"
+        message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
+        errorLine1="            Class&lt;?> cls = Class.forName(&quot;android.os.SystemProperties&quot;);"
+        errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/io/github/dimasm61/zigether/ThemePref.java"
+            line="149"
+            column="28"/>
+    </issue>
+
+    <issue
+        id="UnusedAttribute"
+        message="Attribute `banner` is only used in API level 21 and higher (current min is 17)"
+        errorLine1="        android:banner=&quot;@drawable/banner&quot;"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="18"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UnusedAttribute"
+        message="Attribute `networkSecurityConfig` is only used in API level 24 and higher (current min is 17)"
+        errorLine1="        android:networkSecurityConfig=&quot;@xml/network_security_config&quot;"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="22"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UnusedAttribute"
+        message="Attribute `banner` is only used in API level 21 and higher (current min is 17)"
+        errorLine1="            android:banner=&quot;@drawable/banner&quot;"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="27"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="AppBundleLocaleChanges"
+        message="Found dynamic locale changes, but did not find corresponding Play Core library calls for downloading languages and splitting by language is not disabled in the `bundle` configuration"
+        errorLine1="        conf.setLocale(locale);"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/io/github/dimasm61/zigether/LocaleHelper.java"
+            line="93"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="ForegroundServicePermission"
+        message="foregroundServiceType:systemExempted requires permission:[android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED] AND any permission in list:[android.permission.SCHEDULE_EXACT_ALARM, android.permission.USE_EXACT_ALARM]"
+        errorLine1="        &lt;service"
+        errorLine2="        ^">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="53"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;app_name&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish)"
+        errorLine1="    &lt;string name=&quot;app_name&quot;>zigEther (old)&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~">
+        <location
+            file="src/legacy/res/values/strings.xml"
+            line="6"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;header_title&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish)"
+        errorLine1="    &lt;string name=&quot;header_title&quot;>zigEther (old)&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/legacy/res/values/strings.xml"
+            line="8"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;app_name&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish)"
+        errorLine1="    &lt;string name=&quot;app_name&quot;>zigEther&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="27"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;header_title&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish)"
+        errorLine1="    &lt;string name=&quot;header_title&quot;>SoftEther VPN&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="30"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;header_sub_tv&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish)"
+        errorLine1="    &lt;string name=&quot;header_sub_tv&quot;>based on SoftEtherZig&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="31"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;lang_name_en&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish)"
+        errorLine1="    &lt;string name=&quot;lang_name_en&quot;>English&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="39"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;lang_name_ru&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish)"
+        errorLine1="    &lt;string name=&quot;lang_name_ru&quot;>Русский&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="40"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;lang_name_ja&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish)"
+        errorLine1="    &lt;string name=&quot;lang_name_ja&quot;>日本語&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="41"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;lang_name_zh&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish)"
+        errorLine1="    &lt;string name=&quot;lang_name_zh&quot;>中文 (简体)&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="42"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;lang_name_pt&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;lang_name_pt&quot;>Português&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="43"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;lang_name_es&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;lang_name_es&quot;>Español&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="44"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;lang_name_fa&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;lang_name_fa&quot;>فارسی&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="45"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;lang_name_ko&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;lang_name_ko&quot;>한국어&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="46"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;lang_name_zh_tw&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;lang_name_zh_tw&quot;>中文 (繁體)&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="47"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;lang_name_fil&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;lang_name_fil&quot;>Filipino&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="48"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;lang_name_id&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;lang_name_id&quot;>Bahasa Indonesia&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="49"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;lang_name_vi&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;lang_name_vi&quot;>Tiếng Việt&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="50"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;lang_name_th&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;lang_name_th&quot;>ไทย&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="51"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;lang_name_hi&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;lang_name_hi&quot;>हिन्दी&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="52"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;session_line&quot; is not translated in &quot;ru&quot; (Russian) or &quot;ja&quot; (Japanese)"
+        errorLine1="    &lt;string name=&quot;session_line&quot;>session: ↓ %1$s  ↑ %2$s&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="66"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;detail_idle&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;detail_idle&quot;>not connected&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="72"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;hint_mtu&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish)"
+        errorLine1="    &lt;string name=&quot;hint_mtu&quot;>MTU&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="96"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;unit_ms&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish)"
+        errorLine1="    &lt;string name=&quot;unit_ms&quot;>%d ms&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="140"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;test_running_short&quot; is not translated in &quot;ru&quot; (Russian) or &quot;ja&quot; (Japanese)"
+        errorLine1="    &lt;string name=&quot;test_running_short&quot;>test…&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="144"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;err_timeout&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;err_timeout&quot;>timeout (%d s)&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="150"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;err_port_closed&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;err_port_closed&quot;>port %d closed&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="151"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;unit_mib&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish)"
+        errorLine1="    &lt;string name=&quot;unit_mib&quot;>%.1f MiB&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="152"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;unit_sec&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish)"
+        errorLine1="    &lt;string name=&quot;unit_sec&quot;>%.1f s&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="153"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;unit_mbit&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish)"
+        errorLine1="    &lt;string name=&quot;unit_mbit&quot;>%.1f Mbps&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="154"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;st_creating&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;st_creating&quot;>Creating client&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="157"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;st_connecting_to&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;st_connecting_to&quot;>Connecting to %1$s:%2$d&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="158"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;st_wait_dhcp&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;st_wait_dhcp&quot;>Waiting for a virtual IP (DHCP)&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="159"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;st_static_address&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;st_static_address&quot;>Static address&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="160"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;st_tunnel&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;st_tunnel&quot;>Tunnel %s&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="161"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;st_connected&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;st_connected&quot;>Connected · %1$s · gateway %2$s&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="162"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;st_connected_dns&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;st_connected_dns&quot;>Connected · %1$s · gateway %2$s · DNS %3$s&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="163"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;st_reconnecting&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;st_reconnecting&quot;>Reconnecting in %1$d s&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="164"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;st_disconnecting&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;st_disconnecting&quot;>Disconnecting&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="165"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;st_interrupted&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;st_interrupted&quot;>Connection lost (rc=%d)&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="166"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;err_no_server&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;err_no_server&quot;>Server address is not set&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="167"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;err_dns_failed&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;err_dns_failed&quot;>Cannot resolve the server address: %s&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="168"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;err_auth_hint&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;err_auth_hint&quot;>%1$s - hub &quot;%2$s&quot;, user &quot;%3$s&quot;, auth: %4$s - check the hub name, the user and its auth type&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="169"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;err_cert_missing&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;err_cert_missing&quot;>Certificate auth: choose a certificate and key file&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="170"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;err_create_failed&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;err_create_failed&quot;>softether_create() returned NULL&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="171"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;err_bootstrap_failed&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;err_bootstrap_failed&quot;>Cannot create the bootstrap channel: %s&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="172"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;err_connect_failed&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;err_connect_failed&quot;>Connection failed: %s&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="173"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;err_no_dhcp_ip&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;err_no_dhcp_ip&quot;>The server did not assign a virtual IP (DHCP)&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="174"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;err_no_static_ip&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;err_no_static_ip&quot;>Static IP is not set&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="175"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;err_establish_failed&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;err_establish_failed&quot;>establish() error: %s&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="176"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;err_no_permission&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;err_no_permission&quot;>VpnService.establish() = null (no permission)&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="177"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;err_replace_fd&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;err_replace_fd&quot;>replace_tun_fd error %d&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="178"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;err_conn_failed&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;err_conn_failed&quot;>CONN_FAILED (server unreachable?)&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="179"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;err_auth_failed&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;err_auth_failed&quot;>AUTH_FAILED (login/password/hub)&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="180"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;notif_connecting&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;notif_connecting&quot;>Connecting…&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="181"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;notif_error&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;notif_error&quot;>Error: %s&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="182"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;notif_channel&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;notif_channel&quot;>VPN&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="183"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;notif_channel_desc&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;notif_channel_desc&quot;>SoftEther tunnel state&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="184"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;speed_bit&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish)"
+        errorLine1="    &lt;string name=&quot;speed_bit&quot;>%d bit/s&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="187"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;speed_kbit&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish)"
+        errorLine1="    &lt;string name=&quot;speed_kbit&quot;>%d kbps&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="188"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;speed_mbit&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish)"
+        errorLine1="    &lt;string name=&quot;speed_mbit&quot;>%.1f Mbps&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="189"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;bytes_b&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish)"
+        errorLine1="    &lt;string name=&quot;bytes_b&quot;>%d B&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="190"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;bytes_kib&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish)"
+        errorLine1="    &lt;string name=&quot;bytes_kib&quot;>%d KiB&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="191"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;bytes_mib&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish)"
+        errorLine1="    &lt;string name=&quot;bytes_mib&quot;>%.1f MiB&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="192"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;bytes_gib&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish)"
+        errorLine1="    &lt;string name=&quot;bytes_gib&quot;>%.2f GiB&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="193"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;pad_err_ip&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;pad_err_ip&quot;>Enter an address like 10.10.8.40&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="212"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;pad_err_cidr&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;pad_err_cidr&quot;>Enter a subnet like 10.10.8.0/24&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="213"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;diag_bench&quot; is not translated in &quot;ru&quot; (Russian) or &quot;ja&quot; (Japanese)"
+        errorLine1="    &lt;string name=&quot;diag_bench&quot;>Allow transfer test (opens port %1$d)&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="231"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;diag_bench_hint&quot; is not translated in &quot;ru&quot; (Russian) or &quot;ja&quot; (Japanese)"
+        errorLine1="    &lt;string name=&quot;diag_bench_hint&quot;>Off by default: while it is on, anyone inside the VPN can reach this port.&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="232"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;diag_results&quot; is not translated in &quot;ru&quot; (Russian) or &quot;ja&quot; (Japanese)"
+        errorLine1="    &lt;string name=&quot;diag_results&quot;>Results&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="233"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;diag_no_results&quot; is not translated in &quot;ru&quot; (Russian) or &quot;ja&quot; (Japanese)"
+        errorLine1="    &lt;string name=&quot;diag_no_results&quot;>nothing yet&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="234"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;err_port_closed_hint&quot; is not translated in &quot;hi&quot; (Hindi), &quot;ru&quot; (Russian), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;err_port_closed_hint&quot;>port %1$d closed, possible peer has no bench support&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="235"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;channel_line&quot; is not translated in &quot;ru&quot; (Russian) or &quot;ja&quot; (Japanese)"
+        errorLine1="    &lt;string name=&quot;channel_line&quot;>channel: ↓ %1$s ↑ %2$s · %3$s&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="236"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;channel_never&quot; is not translated in &quot;ru&quot; (Russian) or &quot;ja&quot; (Japanese)"
+        errorLine1="    &lt;string name=&quot;channel_never&quot;>channel: not measured yet&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="237"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;ago_now&quot; is not translated in &quot;ru&quot; (Russian) or &quot;ja&quot; (Japanese)"
+        errorLine1="    &lt;string name=&quot;ago_now&quot;>just now&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="238"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;ago_min&quot; is not translated in &quot;ru&quot; (Russian) or &quot;ja&quot; (Japanese)"
+        errorLine1="    &lt;string name=&quot;ago_min&quot;>%1$d min ago&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="239"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;ago_hour&quot; is not translated in &quot;ru&quot; (Russian) or &quot;ja&quot; (Japanese)"
+        errorLine1="    &lt;string name=&quot;ago_hour&quot;>%1$d h ago&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="240"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;lbl_mode&quot; is not translated in &quot;ru&quot; (Russian) or &quot;ja&quot; (Japanese)"
+        errorLine1="    &lt;string name=&quot;lbl_mode&quot;>Address mode&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="245"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;btn_show&quot; is not translated in &quot;ru&quot; (Russian) or &quot;ja&quot; (Japanese)"
+        errorLine1="    &lt;string name=&quot;btn_show&quot;>Show password&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="246"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;diag_need_host&quot; is not translated in &quot;ru&quot; (Russian) or &quot;ja&quot; (Japanese)"
+        errorLine1="    &lt;string name=&quot;diag_need_host&quot;>Enter an address first&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="247"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;web_err_save&quot; is not translated in &quot;ru&quot; (Russian) or &quot;ja&quot; (Japanese)"
+        errorLine1="    &lt;string name=&quot;web_err_save&quot;>Could not save the settings&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="248"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;status_connected_short&quot; is not translated in &quot;ru&quot; (Russian) or &quot;ja&quot; (Japanese)"
+        errorLine1="    &lt;string name=&quot;status_connected_short&quot;>CONNECTED&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="249"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;status_connecting_short&quot; is not translated in &quot;ru&quot; (Russian) or &quot;ja&quot; (Japanese)"
+        errorLine1="    &lt;string name=&quot;status_connecting_short&quot;>CONNECTING&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="250"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;status_disconnected_short&quot; is not translated in &quot;ru&quot; (Russian) or &quot;ja&quot; (Japanese)"
+        errorLine1="    &lt;string name=&quot;status_disconnected_short&quot;>NOT CONNECTED&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="251"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;status_error_short&quot; is not translated in &quot;ru&quot; (Russian) or &quot;ja&quot; (Japanese)"
+        errorLine1="    &lt;string name=&quot;status_error_short&quot;>ERROR&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="252"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;status_reconnecting_short&quot; is not translated in &quot;ru&quot; (Russian) or &quot;ja&quot; (Japanese)"
+        errorLine1="    &lt;string name=&quot;status_reconnecting_short&quot;>RECONNECTING&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="253"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;mcp_short&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;mcp_short&quot;>MCP&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="264"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;mcp_title&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;mcp_title&quot;>MCP for agents&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="265"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;mcp_state_off&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;mcp_state_off&quot;>MCP is off: no port is open.&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="266"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;mcp_state_meta&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;mcp_state_meta&quot;>MCP is up: metadata only (initialize / tools/list). Tool calls are closed.&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="267"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;mcp_state_active&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;mcp_state_active&quot;>Agent window is open: %1$s left.&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="268"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;mcp_url_line&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;mcp_url_line&quot;>Endpoint: %1$s&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="269"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;mcp_key_line&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;mcp_key_line&quot;>Session key (X-MCP-Key): %1$s&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="270"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;mcp_agent_none&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;mcp_agent_none&quot;>No agent has called a tool yet in this window.&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="271"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;mcp_agent_seen&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;mcp_agent_seen&quot;>Agent was here: %1$s, %2$s from %3$s&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="272"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;mcp_start_checkbox&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;mcp_start_checkbox&quot;>Keep MCP running from app start&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="273"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;mcp_stop&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;mcp_stop&quot;>Close window&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="274"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;mcp_activate_5&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;mcp_activate_5&quot;>5 min&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="275"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;mcp_activate_10&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;mcp_activate_10&quot;>10 min&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="276"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;mcp_hint&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;mcp_hint&quot;>The agent takes the key from initialize and sends it back as the X-MCP-Key header.&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="277"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;theme_toggle&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;theme_toggle&quot;>Theme&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="278"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;diag_icmp_blocked&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;diag_icmp_blocked&quot;>This ROM does not let apps send ICMP: ping is disabled on this device. Use the link test, a TCP probe or zigether_http to check the path.&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="279"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;ping_unavailable&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;ping_unavailable&quot;>ICMP blocked by ROM&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="280"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingTranslation"
+        message="&quot;platform_full_tunnel&quot; is not translated in &quot;hi&quot; (Hindi), &quot;vi&quot; (Vietnamese), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;th&quot; (Thai), &quot;ja&quot; (Japanese), &quot;fil&quot; (Filipino; Pilipino), &quot;fa&quot; (Persian), &quot;id&quot; (Indonesian), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
+        errorLine1="    &lt;string name=&quot;platform_full_tunnel&quot;>Platform limitation: this ROM sends all traffic through the VPN, so the split option is ignored here.&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="281"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="Typos"
+        message="&quot;ok&quot; is usually capitalized as &quot;OK&quot;"
+        errorLine1="    &lt;string name=&quot;test_crc_ok&quot;>CRC ok&lt;/string>"
+        errorLine2="                                   ^">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="148"
+            column="36"/>
+    </issue>
+
+    <issue
+        id="PluralsCandidate"
+        message="Formatting %d followed by words (&quot;closed&quot;): This should probably be a plural rather than a string"
+        errorLine1="    &lt;string name=&quot;err_port_closed&quot;>port %d closed&lt;/string>"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="151"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="PluralsCandidate"
+        message="Formatting %d followed by words (&quot;bit&quot;): This should probably be a plural rather than a string"
+        errorLine1="    &lt;string name=&quot;speed_bit&quot;>%d bit/s&lt;/string>"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="187"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="PluralsCandidate"
+        message="Formatting %d followed by words (&quot;closed&quot;): This should probably be a plural rather than a string"
+        errorLine1="    &lt;string name=&quot;err_port_closed_hint&quot;>port %1$d closed, possible peer has no bench support&lt;/string>"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="235"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="TrulyRandom"
+        message="Potentially insecure random numbers on Android 4.3 and older. Read https://android-developers.blogspot.com/2013/08/some-securerandom-thoughts.html for more info."
+        errorLine1="    private final SecureRandom random = new SecureRandom();"
+        errorLine2="                  ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/io/github/dimasm61/zigether/ConfigServer.java"
+            line="79"
+            column="19"/>
+    </issue>
+
+    <issue
+        id="InsecureBaseConfiguration"
+        message="Insecure Base Configuration"
+        errorLine1="    &lt;base-config cleartextTrafficPermitted=&quot;true&quot; />"
+        errorLine2="                                            ~~~~">
+        <location
+            file="src/main/res/xml/network_security_config.xml"
+            line="11"
+            column="45"/>
+    </issue>
+
+    <issue
+        id="DataExtractionRules"
+        message="The attribute `android:allowBackup` is deprecated from Android 12 and higher and may be removed in future versions. Consider adding the attribute `android:dataExtractionRules` specifying an `@xml` resource which configures cloud backups and device transfers on Android 12 and higher."
+        errorLine1="        android:allowBackup=&quot;false&quot;"
+        errorLine2="                             ~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="17"
+            column="30"/>
+    </issue>
+
+    <issue
+        id="StaticFieldLeak"
+        message="Do not place Android context classes in static fields (static reference to `ConfigServer` which has field `app` pointing to `Context`); this is a memory leak"
+        errorLine1="    private static volatile ConfigServer sCurrent;"
+        errorLine2="            ~~~~~~">
+        <location
+            file="src/main/java/io/github/dimasm61/zigether/ConfigServer.java"
+            line="65"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="StaticFieldLeak"
+        message="Do not place Android context classes in static fields; this is a memory leak"
+        errorLine1="    private static Context appCtx;"
+        errorLine2="            ~~~~~~">
+        <location
+            file="src/main/java/io/github/dimasm61/zigether/LogSink.java"
+            line="36"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="StaticFieldLeak"
+        message="Do not place Android context classes in static fields (static reference to `McpServer` which has field `app` pointing to `Context`); this is a memory leak"
+        errorLine1="    private static volatile McpServer sInstance;"
+        errorLine2="            ~~~~~~">
+        <location
+            file="src/main/java/io/github/dimasm61/zigether/McpServer.java"
+            line="74"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="DisableBaselineAlignment"
+        message="Set `android:baselineAligned=&quot;false&quot;` on this element for better performance"
+        errorLine1="    &lt;LinearLayout"
+        errorLine2="     ~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/activity_main_tablet.xml"
+            line="153"
+            column="6"/>
+    </issue>
+
+    <issue
+        id="NestedWeights"
+        message="Nested weights are bad for performance"
+        errorLine1="            android:layout_weight=&quot;1&quot;"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/activity_main_tablet.xml"
+            line="166"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="NestedWeights"
+        message="Nested weights are bad for performance"
+        errorLine1="                android:layout_weight=&quot;1&quot;"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/activity_main_tablet.xml"
+            line="183"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="Overdraw"
+        message="Possible overdraw: Root element paints background `?attr/pal_bg` with a theme that also paints a background (inferred theme is `@style/AppTheme`)"
+        errorLine1="    android:background=&quot;?attr/pal_bg&quot;"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/activity_main_phone.xml"
+            line="6"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="Overdraw"
+        message="Possible overdraw: Root element paints background `?attr/pal_bg` with a theme that also paints a background (inferred theme is `@style/AppTheme`)"
+        errorLine1="    android:background=&quot;?attr/pal_bg&quot;"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/activity_main_tablet.xml"
+            line="6"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="Overdraw"
+        message="Possible overdraw: Root element paints background `?attr/pal_bg` with a theme that also paints a background (inferred theme is `@style/AppTheme`)"
+        errorLine1="    android:background=&quot;?attr/pal_bg&quot;"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/activity_main_tv.xml"
+            line="6"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="Overdraw"
+        message="Possible overdraw: Root element paints background `?attr/pal_bg` with a theme that also paints a background (inferred theme is `@style/AppTheme`)"
+        errorLine1="    android:background=&quot;?attr/pal_bg&quot;"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/activity_qr.xml"
+            line="10"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.color.check_text` appears to be unused"
+        errorLine1="&lt;selector xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;>"
+        errorLine2="^">
+        <location
+            file="src/main/res/color/check_text.xml"
+            line="2"
+            column="1"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.color.check_tint` appears to be unused"
+        errorLine1="&lt;selector xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;>"
+        errorLine2="^">
+        <location
+            file="src/main/res/color/check_tint.xml"
+            line="2"
+            column="1"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.color.bg` appears to be unused"
+        errorLine1="    &lt;color name=&quot;bg&quot;>#FFFFFF&lt;/color>"
+        errorLine2="           ~~~~~~~~~">
+        <location
+            file="src/main/res/values/colors.xml"
+            line="4"
+            column="12"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.color.pane` appears to be unused"
+        errorLine1="    &lt;color name=&quot;pane&quot;>#F4F4F4&lt;/color>"
+        errorLine2="           ~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/colors.xml"
+            line="5"
+            column="12"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.color.row_focus` appears to be unused"
+        errorLine1="    &lt;color name=&quot;row_focus&quot;>#E7F3F6&lt;/color>"
+        errorLine2="           ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/colors.xml"
+            line="9"
+            column="12"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.color.text_alt` appears to be unused"
+        errorLine1="    &lt;color name=&quot;text_alt&quot;>#111111&lt;/color>"
+        errorLine2="           ~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/colors.xml"
+            line="17"
+            column="12"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.color.text_dim2` appears to be unused"
+        errorLine1="    &lt;color name=&quot;text_dim2&quot;>#444444&lt;/color>"
+        errorLine2="           ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/colors.xml"
+            line="19"
+            column="12"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.color.text_dim3` appears to be unused"
+        errorLine1="    &lt;color name=&quot;text_dim3&quot;>#555555&lt;/color>"
+        errorLine2="           ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/colors.xml"
+            line="20"
+            column="12"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.color.text_faint` appears to be unused"
+        errorLine1="    &lt;color name=&quot;text_faint&quot;>#666666&lt;/color>"
+        errorLine2="           ~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/colors.xml"
+            line="21"
+            column="12"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.color.accent_soft` appears to be unused"
+        errorLine1="    &lt;color name=&quot;accent_soft&quot;>#00697A&lt;/color>"
+        errorLine2="           ~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/colors.xml"
+            line="25"
+            column="12"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.drawable.row_bg` appears to be unused"
+        errorLine1="&lt;selector xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;>"
+        errorLine2="^">
+        <location
+            file="src/main/res/drawable/row_bg.xml"
+            line="2"
+            column="1"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.card_services_tv` appears to be unused"
+        errorLine1="    &lt;string name=&quot;card_services_tv&quot;>Home network services (IP or DNS name)&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="79"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.card_services_phone` appears to be unused"
+        errorLine1="    &lt;string name=&quot;card_services_phone&quot;>Services in the VPN (IP or DNS)&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="80"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.card_services_tablet` appears to be unused"
+        errorLine1="    &lt;string name=&quot;card_services_tablet&quot;>Services in the VPN · ping and link test&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="81"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.hint_server` appears to be unused"
+        errorLine1="    &lt;string name=&quot;hint_server&quot;>Server (IP or DNS name)&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="85"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.hint_port` appears to be unused"
+        errorLine1="    &lt;string name=&quot;hint_port&quot;>Port&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="87"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.hint_tcp_short` appears to be unused"
+        errorLine1="    &lt;string name=&quot;hint_tcp_short&quot;>TCP&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="95"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.hint_dns_vpn` appears to be unused"
+        errorLine1="    &lt;string name=&quot;hint_dns_vpn&quot;>DNS (empty = from VPN)&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="97"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.cb_split_tv` appears to be unused"
+        errorLine1="    &lt;string name=&quot;cb_split_tv&quot;>VPN network only&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="109"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.hint_service1_peer` appears to be unused"
+        errorLine1="    &lt;string name=&quot;hint_service1_peer&quot;>Service 1 (peer IP)&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="116"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.hint_service2_peer` appears to be unused"
+        errorLine1="    &lt;string name=&quot;hint_service2_peer&quot;>Service 2 (peer IP)&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="117"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.hint_service3_peer` appears to be unused"
+        errorLine1="    &lt;string name=&quot;hint_service3_peer&quot;>Service 3 (peer IP)&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="118"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.test_need_ip` appears to be unused"
+        errorLine1="    &lt;string name=&quot;test_need_ip&quot;>enter the other client\&apos;s IP&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="143"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.err_port_closed` appears to be unused"
+        errorLine1="    &lt;string name=&quot;err_port_closed&quot;>port %d closed&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="151"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.unit_mbit` appears to be unused"
+        errorLine1="    &lt;string name=&quot;unit_mbit&quot;>%.1f Mbps&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="154"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.pad_title_service1` appears to be unused"
+        errorLine1="    &lt;string name=&quot;pad_title_service1&quot;>Service 1 (IP or DNS name)&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="205"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.pad_title_service2` appears to be unused"
+        errorLine1="    &lt;string name=&quot;pad_title_service2&quot;>Service 2 (IP or DNS name)&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="206"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.pad_title_service3` appears to be unused"
+        errorLine1="    &lt;string name=&quot;pad_title_service3&quot;>Service 3 (IP or DNS name)&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="207"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.web_subtitle` appears to be unused"
+        errorLine1="    &lt;string name=&quot;web_subtitle&quot;>zigEther · settings from your phone&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="254"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.web_link` appears to be unused"
+        errorLine1="    &lt;string name=&quot;web_link&quot;>Address&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="255"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UselessParent"
+        message="This `LinearLayout` layout or its `LinearLayout` parent is possibly unnecessary"
+        errorLine1="                &lt;LinearLayout"
+        errorLine2="                 ~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/activity_main_tablet.xml"
+            line="208"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="IconXmlAndPng"
+        message="The following images appear both as density independent `.xml` files and as bitmap files: src/main/res/drawable-hdpi/ic_stat_vpn.png, src/main/res/drawable-v21/ic_stat_vpn.xml">
+        <location
+            file="src/main/res/drawable/ic_stat_vpn.xml"/>
+        <location
+            file="src/main/res/drawable-xxhdpi/ic_stat_vpn.png"/>
+        <location
+            file="src/main/res/drawable-xhdpi/ic_stat_vpn.png"/>
+        <location
+            file="src/main/res/drawable-v21/ic_stat_vpn.xml"/>
+        <location
+            file="src/main/res/drawable-mdpi/ic_stat_vpn.png"/>
+        <location
+            file="src/main/res/drawable-hdpi/ic_stat_vpn.png"/>
+    </issue>
+
+    <issue
+        id="ButtonStyle"
+        message="Buttons in button bars should be borderless; use `style=&quot;?android:attr/buttonBarButtonStyle&quot;` (and `?android:attr/buttonBarStyle` on the parent)"
+        errorLine1="        &lt;Button"
+        errorLine2="         ~~~~~~">
+        <location
+            file="src/main/res/layout/activity_main_phone.xml"
+            line="155"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="ButtonStyle"
+        message="Buttons in button bars should be borderless; use `style=&quot;?android:attr/buttonBarButtonStyle&quot;` (and `?android:attr/buttonBarStyle` on the parent)"
+        errorLine1="        &lt;Button"
+        errorLine2="         ~~~~~~">
+        <location
+            file="src/main/res/layout/activity_main_phone.xml"
+            line="166"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="ButtonStyle"
+        message="Buttons in button bars should be borderless; use `style=&quot;?android:attr/buttonBarButtonStyle&quot;` (and `?android:attr/buttonBarStyle` on the parent)"
+        errorLine1="        &lt;Button"
+        errorLine2="         ~~~~~~">
+        <location
+            file="src/main/res/layout/activity_main_phone.xml"
+            line="178"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="ButtonStyle"
+        message="Buttons in button bars should be borderless; use `style=&quot;?android:attr/buttonBarButtonStyle&quot;` (and `?android:attr/buttonBarStyle` on the parent)"
+        errorLine1="        &lt;Button"
+        errorLine2="         ~~~~~~">
+        <location
+            file="src/main/res/layout/activity_main_tablet.xml"
+            line="229"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="ButtonStyle"
+        message="Buttons in button bars should be borderless; use `style=&quot;?android:attr/buttonBarButtonStyle&quot;` (and `?android:attr/buttonBarStyle` on the parent)"
+        errorLine1="        &lt;Button"
+        errorLine2="         ~~~~~~">
+        <location
+            file="src/main/res/layout/activity_main_tablet.xml"
+            line="240"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="ButtonStyle"
+        message="Buttons in button bars should be borderless; use `style=&quot;?android:attr/buttonBarButtonStyle&quot;` (and `?android:attr/buttonBarStyle` on the parent)"
+        errorLine1="        &lt;Button"
+        errorLine2="         ~~~~~~">
+        <location
+            file="src/main/res/layout/activity_main_tablet.xml"
+            line="252"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="ButtonStyle"
+        message="Buttons in button bars should be borderless; use `style=&quot;?android:attr/buttonBarButtonStyle&quot;` (and `?android:attr/buttonBarStyle` on the parent)"
+        errorLine1="        &lt;Button"
+        errorLine2="         ~~~~~~">
+        <location
+            file="src/main/res/layout/activity_main_tv.xml"
+            line="169"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="ButtonStyle"
+        message="Buttons in button bars should be borderless; use `style=&quot;?android:attr/buttonBarButtonStyle&quot;` (and `?android:attr/buttonBarStyle` on the parent)"
+        errorLine1="        &lt;Button"
+        errorLine2="         ~~~~~~">
+        <location
+            file="src/main/res/layout/activity_main_tv.xml"
+            line="180"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="ButtonStyle"
+        message="Buttons in button bars should be borderless; use `style=&quot;?android:attr/buttonBarButtonStyle&quot;` (and `?android:attr/buttonBarStyle` on the parent)"
+        errorLine1="        &lt;Button"
+        errorLine2="         ~~~~~~">
+        <location
+            file="src/main/res/layout/activity_main_tv.xml"
+            line="192"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="ButtonStyle"
+        message="Buttons in button bars should be borderless; use `style=&quot;?android:attr/buttonBarButtonStyle&quot;` (and `?android:attr/buttonBarStyle` on the parent)"
+        errorLine1="                &lt;Button"
+        errorLine2="                 ~~~~~~">
+        <location
+            file="src/main/res/layout/activity_qr.xml"
+            line="80"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="ButtonStyle"
+        message="Buttons in button bars should be borderless; use `style=&quot;?android:attr/buttonBarButtonStyle&quot;` (and `?android:attr/buttonBarStyle` on the parent)"
+        errorLine1="                &lt;Button"
+        errorLine2="                 ~~~~~~">
+        <location
+            file="src/main/res/layout/activity_qr.xml"
+            line="93"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="SmallSp"
+        message="Avoid using sizes smaller than `11sp`: `10sp`"
+        errorLine1="            android:textSize=&quot;10sp&quot; />"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/activity_main_phone.xml"
+            line="136"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="SmallSp"
+        message="Avoid using sizes smaller than `11sp`: `10sp`"
+        errorLine1="            android:textSize=&quot;10sp&quot; />"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/activity_main_tablet.xml"
+            line="150"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="SmallSp"
+        message="Avoid using sizes smaller than `11sp`: `10sp`"
+        errorLine1="            android:textSize=&quot;10sp&quot; />"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/activity_main_tv.xml"
+            line="150"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="SmallSp"
+        message="Avoid using sizes smaller than `11sp`: `10sp`"
+        errorLine1="        android:textSize=&quot;10sp&quot; />"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="486"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="Autofill"
+        message="Missing `autofillHints` attribute"
+        errorLine1="        &lt;EditText"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="37"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="Autofill"
+        message="Missing `autofillHints` attribute"
+        errorLine1="        &lt;EditText"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="55"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="Autofill"
+        message="Missing `autofillHints` attribute"
+        errorLine1="        &lt;EditText"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="73"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="Autofill"
+        message="Missing `autofillHints` attribute"
+        errorLine1="        &lt;EditText"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="154"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="Autofill"
+        message="Missing `autofillHints` attribute"
+        errorLine1="        &lt;EditText"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="177"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="Autofill"
+        message="Missing `autofillHints` attribute"
+        errorLine1="        &lt;EditText"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="189"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="Autofill"
+        message="Missing `autofillHints` attribute"
+        errorLine1="        &lt;EditText"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="249"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="Autofill"
+        message="Missing `autofillHints` attribute"
+        errorLine1="        &lt;EditText"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="267"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="Autofill"
+        message="Missing `autofillHints` attribute"
+        errorLine1="        &lt;EditText"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="285"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="Autofill"
+        message="Missing `autofillHints` attribute"
+        errorLine1="        &lt;EditText"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="342"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="Autofill"
+        message="Missing `autofillHints` attribute"
+        errorLine1="        &lt;EditText"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="363"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="Autofill"
+        message="Missing `autofillHints` attribute"
+        errorLine1="        &lt;EditText"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="383"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="Autofill"
+        message="Missing `autofillHints` attribute"
+        errorLine1="        &lt;EditText"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="466"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="ContentDescription"
+        message="Missing `contentDescription` attribute on image"
+        errorLine1="        &lt;ImageButton"
+        errorLine2="         ~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/activity_main_phone.xml"
+            line="80"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="ContentDescription"
+        message="Missing `contentDescription` attribute on image"
+        errorLine1="        &lt;ImageButton"
+        errorLine2="         ~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/activity_main_tablet.xml"
+            line="94"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="ContentDescription"
+        message="Missing `contentDescription` attribute on image"
+        errorLine1="        &lt;ImageButton"
+        errorLine2="         ~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/activity_main_tv.xml"
+            line="94"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="LabelFor"
+        message="Missing accessibility label: provide either a view with an `android:labelFor` that references this view or provide an `android:hint`"
+        errorLine1="        &lt;EditText"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="37"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="LabelFor"
+        message="Missing accessibility label: provide either a view with an `android:labelFor` that references this view or provide an `android:hint`"
+        errorLine1="        &lt;EditText"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="55"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="LabelFor"
+        message="Missing accessibility label: provide either a view with an `android:labelFor` that references this view or provide an `android:hint`"
+        errorLine1="        &lt;EditText"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="73"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="LabelFor"
+        message="Missing accessibility label: provide either a view with an `android:labelFor` that references this view or provide an `android:hint`"
+        errorLine1="        &lt;EditText"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="154"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="LabelFor"
+        message="Missing accessibility label: provide either a view with an `android:labelFor` that references this view or provide an `android:hint`"
+        errorLine1="        &lt;EditText"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="177"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="LabelFor"
+        message="Missing accessibility label: provide either a view with an `android:labelFor` that references this view or provide an `android:hint`"
+        errorLine1="        &lt;EditText"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="189"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="LabelFor"
+        message="Missing accessibility label: provide either a view with an `android:labelFor` that references this view or provide an `android:hint`"
+        errorLine1="        &lt;EditText"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="249"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="LabelFor"
+        message="Missing accessibility label: provide either a view with an `android:labelFor` that references this view or provide an `android:hint`"
+        errorLine1="        &lt;EditText"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="267"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="LabelFor"
+        message="Missing accessibility label: provide either a view with an `android:labelFor` that references this view or provide an `android:hint`"
+        errorLine1="        &lt;EditText"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="285"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="LabelFor"
+        message="Missing accessibility label: provide either a view with an `android:labelFor` that references this view or provide an `android:hint`"
+        errorLine1="        &lt;EditText"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="342"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="LabelFor"
+        message="Missing accessibility label: provide either a view with an `android:labelFor` that references this view or provide an `android:hint`"
+        errorLine1="        &lt;EditText"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="363"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="LabelFor"
+        message="Missing accessibility label: provide either a view with an `android:labelFor` that references this view or provide an `android:hint`"
+        errorLine1="        &lt;EditText"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="383"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="LabelFor"
+        message="Missing accessibility label: provide either a view with an `android:labelFor` that references this view or provide an `android:hint`"
+        errorLine1="        &lt;EditText"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/res/layout/form_body.xml"
+            line="466"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="            tvVersion.setText(&quot;libsoftether &quot; + SeNative.version()"
+        errorLine2="                              ^">
+        <location
+            file="src/main/java/io/github/dimasm61/zigether/MainActivity.java"
+            line="242"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="            tvVersion.setText(&quot;libsoftether &quot; + SeNative.version()"
+        errorLine2="                              ~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/io/github/dimasm61/zigether/MainActivity.java"
+            line="242"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="                    + &quot; · zigEther · &quot;"
+        errorLine2="                      ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/io/github/dimasm61/zigether/MainActivity.java"
+            line="243"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="            ((Button) btn).setText((show ? getString(R.string.btn_tunnel_hide)"
+        errorLine2="                                   ^">
+        <location
+            file="src/main/java/io/github/dimasm61/zigether/MainActivity.java"
+            line="467"
+            column="36"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="                tvTraffic.setText(&quot;↓ &quot; + Units.speed(this, rxSpeed)"
+        errorLine2="                                  ^">
+        <location
+            file="src/main/java/io/github/dimasm61/zigether/MainActivity.java"
+            line="677"
+            column="35"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="        about.setText(getString(R.string.settings_about) + &quot;: &quot;"
+        errorLine2="                      ^">
+        <location
+            file="src/main/java/io/github/dimasm61/zigether/MainActivity.java"
+            line="1073"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="        ok.setText(&quot;OK&quot;);"
+        errorLine2="                   ~~~~">
+        <location
+            file="src/main/java/io/github/dimasm61/zigether/TextPad.java"
+            line="165"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="HardcodedText"
+        message="Hardcoded string &quot;1&quot;, should use `@string` resource"
+        errorLine1="            android:text=&quot;1&quot; />"
+        errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/dialog_numpad.xml"
+            line="44"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="HardcodedText"
+        message="Hardcoded string &quot;2&quot;, should use `@string` resource"
+        errorLine1="            android:text=&quot;2&quot; />"
+        errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/dialog_numpad.xml"
+            line="49"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="HardcodedText"
+        message="Hardcoded string &quot;3&quot;, should use `@string` resource"
+        errorLine1="            android:text=&quot;3&quot; />"
+        errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/dialog_numpad.xml"
+            line="54"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="HardcodedText"
+        message="Hardcoded string &quot;4&quot;, should use `@string` resource"
+        errorLine1="            android:text=&quot;4&quot; />"
+        errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/dialog_numpad.xml"
+            line="59"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="HardcodedText"
+        message="Hardcoded string &quot;5&quot;, should use `@string` resource"
+        errorLine1="            android:text=&quot;5&quot; />"
+        errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/dialog_numpad.xml"
+            line="64"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="HardcodedText"
+        message="Hardcoded string &quot;6&quot;, should use `@string` resource"
+        errorLine1="            android:text=&quot;6&quot; />"
+        errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/dialog_numpad.xml"
+            line="69"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="HardcodedText"
+        message="Hardcoded string &quot;7&quot;, should use `@string` resource"
+        errorLine1="            android:text=&quot;7&quot; />"
+        errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/dialog_numpad.xml"
+            line="74"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="HardcodedText"
+        message="Hardcoded string &quot;8&quot;, should use `@string` resource"
+        errorLine1="            android:text=&quot;8&quot; />"
+        errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/dialog_numpad.xml"
+            line="79"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="HardcodedText"
+        message="Hardcoded string &quot;9&quot;, should use `@string` resource"
+        errorLine1="            android:text=&quot;9&quot; />"
+        errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/dialog_numpad.xml"
+            line="84"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="HardcodedText"
+        message="Hardcoded string &quot;.&quot;, should use `@string` resource"
+        errorLine1="            android:text=&quot;.&quot; />"
+        errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/dialog_numpad.xml"
+            line="89"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="HardcodedText"
+        message="Hardcoded string &quot;0&quot;, should use `@string` resource"
+        errorLine1="            android:text=&quot;0&quot; />"
+        errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/dialog_numpad.xml"
+            line="94"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="HardcodedText"
+        message="Hardcoded string &quot;⌫&quot;, should use `@string` resource"
+        errorLine1="            android:text=&quot;⌫&quot; />"
+        errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/dialog_numpad.xml"
+            line="99"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="HardcodedText"
+        message="Hardcoded string &quot;/&quot;, should use `@string` resource"
+        errorLine1="            android:text=&quot;/&quot; />"
+        errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/dialog_numpad.xml"
+            line="112"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="HardcodedText"
+        message="Hardcoded string &quot;Очистить&quot;, should use `@string` resource"
+        errorLine1="            android:text=&quot;Очистить&quot; />"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/dialog_numpad.xml"
+            line="118"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="HardcodedText"
+        message="Hardcoded string &quot;OK&quot;, should use `@string` resource"
+        errorLine1="            android:text=&quot;OK&quot; />"
+        errorLine2="            ~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/layout/dialog_numpad.xml"
+            line="124"
+            column="13"/>
+    </issue>
+
+</issues>
