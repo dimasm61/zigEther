@@ -83,6 +83,12 @@ public class MainActivity extends Activity {
         setTheme(ThemePref.themeId(this));
         super.onCreate(savedInstanceState);
         LogSink.init(this);
+        // Debug builds only: a bench run can prove the crash trail end to end
+        //   adb shell am start -n <pkg>/.MainActivity --ez crash_test true
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+                && getIntent().getBooleanExtra("crash_test", false)) {
+            throw new RuntimeException("crash drill: deliberate uncaught exception (debug build)");
+        }
         tv = isTelevision();
         boolean tablet = !tv
                 && getResources().getConfiguration().smallestScreenWidthDp >= 600;
@@ -1105,7 +1111,9 @@ public class MainActivity extends Activity {
         tv.setTypeface(android.graphics.Typeface.MONOSPACE);
         tv.setTextColor(pc(R.attr.pal_text_alt));
         tv.setPadding(20, 20, 20, 20);
-        tv.setText(LogSink.read(600));
+        String tail = LogSink.read(600);
+        String crash = Crash.read(120);
+        tv.setText(crash.length() == 0 ? tail : tail + "\n==== crash reports ====\n" + crash);
         tv.setFocusable(true);          // lets the D-pad scroll the log
         tv.setMovementMethod(new ScrollingMovementMethod());
 
@@ -1113,19 +1121,18 @@ public class MainActivity extends Activity {
         sv.addView(tv, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         sv.setBackgroundColor(pc(R.attr.pal_field_disabled));
-        // start at the newest lines
-        tv.post(() -> {
-            android.text.Layout l = tv.getLayout();
-            if (l != null) {
-                tv.scrollTo(0, l.getHeight());
-            }
-        });
+        // start at the newest lines: scroll the container, not the text view — scrolling
+        // the text view by its full height lands past the last line and shows a blank page
+        sv.post(() -> sv.fullScroll(android.view.View.FOCUS_DOWN));
 
         AlertDialog dlg = new AlertDialog.Builder(this)
                 .setTitle(R.string.log_title)
                 .setView(sv)
                 .setPositiveButton(R.string.action_close, null)
-                .setNeutralButton(R.string.action_clear, (d, w) -> LogSink.clear())
+                .setNeutralButton(R.string.action_clear, (d, w) -> {
+                    LogSink.clear();
+                    Crash.clear();
+                })
                 .create();
         dlg.show();
         Window w = dlg.getWindow();

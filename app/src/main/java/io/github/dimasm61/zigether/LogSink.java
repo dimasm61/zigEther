@@ -93,8 +93,7 @@ public final class LogSink {
     }
 
     private static void write(String line) {
-        File f = file;
-        if (f == null) {
+        if (file == null) {
             return;
         }
         String row;
@@ -107,6 +106,23 @@ public final class LogSink {
             }
             TAIL.addLast(row.trim());
         }
+        append(row);
+    }
+
+    /** Multi-line block for the file only (crash reports): no per-line timestamps and
+     *  no MCP tail entry, so a forty-frame stack does not flood the panel. */
+    public static void raw(String text) {
+        if (text == null || text.length() == 0 || file == null) {
+            return;
+        }
+        append(text.endsWith("\n") ? text : text + "\n");
+    }
+
+    private static void append(String data) {
+        File f = file;
+        if (f == null) {
+            return;
+        }
         synchronized (LOCK) {
             try {
                 if (f.length() > MAX_BYTES) {
@@ -118,13 +134,20 @@ public final class LogSink {
                 }
                 FileOutputStream out = new FileOutputStream(f, true);
                 try {
-                    out.write(row.getBytes("UTF-8"));
+                    out.write(data.getBytes("UTF-8"));
                 } finally {
                     out.close();
                 }
             } catch (Exception ignored) {
                 // never let logging break the tunnel
             }
+        }
+    }
+
+    /** True when the in-memory tail holds at least one line (crash reports attach it as context). */
+    public static boolean hasTail() {
+        synchronized (TAIL) {
+            return !TAIL.isEmpty();
         }
     }
 
