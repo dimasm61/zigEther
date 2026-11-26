@@ -234,11 +234,17 @@ public class MainActivity extends Activity {
             recreate();
         });
         findViewById(R.id.btn_settings).setOnClickListener(v -> showSettings());
-        // No QR tile in the phone layout: there the system keyboard is the
-        // right tool, the session only adds a button that can be hit by accident
+        // QR / "set up from the phone" is a TV-only affordance: with a remote there is no
+        // keyboard, on a phone or tablet the system keyboard is the right tool and the tile
+        // only adds a button that can be hit by accident. The layouts no longer carry it
+        // outside the TV one; this guard covers a layout that does.
         View qrButton = findViewById(R.id.btn_qr);
         if (qrButton != null) {
-            qrButton.setOnClickListener(v -> startActivity(new Intent(this, QrActivity.class)));
+            if (tv) {
+                qrButton.setOnClickListener(v -> startActivity(new Intent(this, QrActivity.class)));
+            } else {
+                qrButton.setVisibility(View.GONE);
+            }
         }
 
         final String kind = tv ? getString(R.string.kind_tv)
