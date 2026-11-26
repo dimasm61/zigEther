@@ -7,7 +7,7 @@
     android:id="@+id/qr_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#101418"
+    android:background="?attr/pal_bg"
     android:baselineAligned="false"
     android:gravity="center_vertical"
     android:orientation="horizontal"
@@ -39,7 +39,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/qr_title"
-                android:textColor="#ECEFF1"
+                android:textColor="?attr/pal_text"
                 android:textSize="19sp"
                 android:textStyle="bold" />
 
@@ -49,7 +49,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:text="@string/qr_hint"
-                android:textColor="#90A4AE"
+                android:textColor="?attr/pal_text_dim"
                 android:textSize="14sp" />
 
             <TextView
@@ -58,7 +58,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
                 android:fontFamily="monospace"
-                android:textColor="#4DD0E1"
+                android:textColor="?attr/pal_accent"
                 android:textIsSelectable="true"
                 android:textSize="15sp" />
 
@@ -67,7 +67,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:textColor="#4DD0E1"
+                android:textColor="?attr/pal_accent"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 

@@ -209,6 +209,8 @@
     <string name="pad_title_password">Password</string>
     <string name="pad_title_hub">Hub</string>
     <string name="pad_title_profile">Profile name</string>
+    <string name="pad_err_ip">Enter an address like 10.10.8.40</string>
+    <string name="pad_err_cidr">Enter a subnet like 10.10.8.0/24</string>
 
     <!-- QR session: configure the client from a phone -->
     <string name="qr_title">Set up from your phone</string>
@@ -258,4 +260,23 @@
     <string name="web_done_text">The session is closed. Close this page - the server on the device is stopped.</string>
     <string name="web_err_vpn_permission">Grant the VPN permission on the device once, then connect from here.</string>
     <string name="web_err_need_server">Server address is empty</string>
+
+    <string name="mcp_short">MCP</string>
+    <string name="mcp_title">MCP for agents</string>
+    <string name="mcp_state_off">MCP is off: no port is open.</string>
+    <string name="mcp_state_meta">MCP is up: metadata only (initialize / tools/list). Tool calls are closed.</string>
+    <string name="mcp_state_active">Agent window is open: %1$s left.</string>
+    <string name="mcp_url_line">Endpoint: %1$s</string>
+    <string name="mcp_key_line">Session key (X-MCP-Key): %1$s</string>
+    <string name="mcp_agent_none">No agent has called a tool yet in this window.</string>
+    <string name="mcp_agent_seen">Agent was here: %1$s, %2$s from %3$s</string>
+    <string name="mcp_start_checkbox">Keep MCP running from app start</string>
+    <string name="mcp_stop">Close window</string>
+    <string name="mcp_activate_5">5 min</string>
+    <string name="mcp_activate_10">10 min</string>
+    <string name="mcp_hint">The agent takes the key from initialize and sends it back as the X-MCP-Key header.</string>
+    <string name="theme_toggle">Theme</string>
+    <string name="diag_icmp_blocked">This ROM does not let apps send ICMP: ping is disabled on this device. Use the link test, a TCP probe or zigether_http to check the path.</string>
+    <string name="ping_unavailable">ICMP blocked by ROM</string>
+    <string name="platform_full_tunnel">Platform limitation: this ROM sends all traffic through the VPN, so the split option is ignored here.</string>
 </resources>

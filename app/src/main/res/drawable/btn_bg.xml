@@ -2,28 +2,28 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
         <shape android:shape="rectangle">
-            <solid android:color="#4DD0E1" />
-            <stroke android:width="2dp" android:color="#E0F7FA" />
+            <solid android:color="@color/accent" />
+            <stroke android:width="2dp" android:color="@color/text_value" />
             <corners android:radius="6dp" />
         </shape>
     </item>
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
-            <solid android:color="#26C6DA" />
+            <solid android:color="@color/accent_pressed" />
             <corners android:radius="6dp" />
         </shape>
     </item>
     <item android:state_enabled="false">
         <shape android:shape="rectangle">
-            <solid android:color="#1B2229" />
-            <stroke android:width="1dp" android:color="#2C3944" />
+            <solid android:color="@color/btn_face_disabled" />
+            <stroke android:width="1dp" android:color="@color/btn_edge_disabled" />
             <corners android:radius="6dp" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#263238" />
-            <stroke android:width="1dp" android:color="#37474F" />
+            <solid android:color="@color/btn_face" />
+            <stroke android:width="1dp" android:color="@color/btn_edge" />
             <corners android:radius="6dp" />
         </shape>
     </item>

@@ -142,6 +142,8 @@
     <string name="pad_title_password">Пароль</string>
     <string name="pad_title_hub">Хаб</string>
     <string name="pad_title_profile">Название профиля</string>
+    <string name="pad_err_ip">Введите адрес вида 10.10.8.40</string>
+    <string name="pad_err_cidr">Введите подсеть вида 10.10.8.0/24</string>
 
     <!-- QR-сеанс: настройка клиента с телефона -->
     <string name="qr_title">Настройка с телефона</string>
@@ -188,4 +190,23 @@
     <string name="cert_none">файл не выбран</string>
     <string name="cert_pick_failed">Не удалось прочитать выбранный файл</string>
     <string name="hint_login_anon">Имя пользователя на хабе (анонимно)</string>
+
+    <string name="mcp_short">MCP</string>
+    <string name="mcp_title">MCP для агентов</string>
+    <string name="mcp_state_off">MCP выключен: порт не открыт.</string>
+    <string name="mcp_state_meta">MCP работает: только метаданные (initialize / tools/list). Вызовы инструментов закрыты.</string>
+    <string name="mcp_state_active">Окно для агента открыто: осталось %1$s.</string>
+    <string name="mcp_url_line">Адрес: %1$s</string>
+    <string name="mcp_key_line">Ключ сессии (X-MCP-Key): %1$s</string>
+    <string name="mcp_agent_none">В этом окне агент ещё не вызывал инструменты.</string>
+    <string name="mcp_agent_seen">Агент подключался: %1$s, %2$s с %3$s</string>
+    <string name="mcp_start_checkbox">Держать MCP включённым с запуска приложения</string>
+    <string name="mcp_stop">Закрыть окно</string>
+    <string name="mcp_activate_5">5 мин</string>
+    <string name="mcp_activate_10">10 мин</string>
+    <string name="mcp_hint">Ключ агент получает в ответе initialize и присылает обратно заголовком X-MCP-Key.</string>
+    <string name="theme_toggle">Тема</string>
+    <string name="diag_icmp_blocked">Прошивка не разрешает приложениям ICMP: пинг на этом устройстве отключён. Для проверки пути используйте тест канала, TCP-пробу или zigether_http.</string>
+    <string name="ping_unavailable">ICMP запрещён прошивкой</string>
+    <string name="platform_full_tunnel">Ограничение платформы: эта прошивка заворачивает весь трафик в VPN, режим split здесь не работает.</string>
 </resources>

@@ -1,0 +1,140 @@
+<resources>
+<!-- API 21+: Material themes -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">?attr/pal_bg</item>
+        <item name="pal_bg">#FFFFFF</item>
+        <item name="pal_pane">#F4F4F4</item>
+        <item name="pal_field">#FFFFFF</item>
+        <item name="pal_field_focus">#E7F3F6</item>
+        <item name="pal_field_disabled">#F0F0F0</item>
+        <item name="pal_row_focus">#E7F3F6</item>
+        <item name="pal_btn_face">#FFFFFF</item>
+        <item name="pal_btn_face_disabled">#F0F0F0</item>
+        <item name="pal_btn_edge">#A8A8A8</item>
+        <item name="pal_btn_edge_disabled">#C4C4C4</item>
+        <item name="pal_card_edge">#D2D2D2</item>
+        <item name="pal_text">#000000</item>
+        <item name="pal_text_value">#000000</item>
+        <item name="pal_text_alt">#111111</item>
+        <item name="pal_text_dim">#444444</item>
+        <item name="pal_text_dim2">#444444</item>
+        <item name="pal_text_dim3">#555555</item>
+        <item name="pal_text_faint">#666666</item>
+        <item name="pal_text_disabled">#9A9A9A</item>
+        <item name="pal_accent">#00697A</item>
+        <item name="pal_accent_pressed">#00838F</item>
+        <item name="pal_accent_soft">#00697A</item>
+        <item name="pal_on_accent">#FFFFFF</item>
+        <item name="pal_ok">#2E7D32</item>
+        <item name="pal_warn">#F9A825</item>
+        <item name="pal_err">#C62828</item>
+        <item name="android:alertDialogTheme">@style/AppThemeDialog</item>
+        <item name="android:colorPrimary">?attr/pal_bg</item>
+        <item name="android:colorPrimaryDark">?attr/pal_pane</item>
+    </style>
+
+    <style name="AppThemeDialog" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:windowBackground">?attr/pal_field</item>
+        <item name="android:colorBackground">?attr/pal_field</item>
+        <item name="android:textColorPrimary">?attr/pal_text</item>
+        <item name="android:textColorSecondary">?attr/pal_text_dim</item>
+    </style>
+
+    <style name="AppTheme.Dark" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">?attr/pal_bg</item>
+        <item name="pal_bg">#101418</item>
+        <item name="pal_pane">#0C1013</item>
+        <item name="pal_field">#1D242B</item>
+        <item name="pal_field_focus">#12303A</item>
+        <item name="pal_field_disabled">#161B20</item>
+        <item name="pal_row_focus">#13262D</item>
+        <item name="pal_btn_face">#263238</item>
+        <item name="pal_btn_face_disabled">#1B2229</item>
+        <item name="pal_btn_edge">#37474F</item>
+        <item name="pal_btn_edge_disabled">#2C3944</item>
+        <item name="pal_card_edge">#232B33</item>
+        <item name="pal_text">#ECEFF1</item>
+        <item name="pal_text_value">#E0F7FA</item>
+        <item name="pal_text_alt">#CFD8DC</item>
+        <item name="pal_text_dim">#90A4AE</item>
+        <item name="pal_text_dim2">#78909C</item>
+        <item name="pal_text_dim3">#607D8B</item>
+        <item name="pal_text_faint">#546E7A</item>
+        <item name="pal_text_disabled">#5A6B75</item>
+        <item name="pal_accent">#4DD0E1</item>
+        <item name="pal_accent_pressed">#26C6DA</item>
+        <item name="pal_accent_soft">#80DEEA</item>
+        <item name="pal_on_accent">#06232B</item>
+        <item name="pal_ok">#66BB6A</item>
+        <item name="pal_warn">#FFD54F</item>
+        <item name="pal_err">#EF5350</item>
+        <item name="android:alertDialogTheme">@style/AppTheme.DarkDialog</item>
+        <item name="android:colorPrimary">?attr/pal_bg</item>
+        <item name="android:colorPrimaryDark">?attr/pal_pane</item>
+    </style>
+
+    <style name="AppTheme.DarkDialog" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">?attr/pal_field</item>
+        <item name="android:colorBackground">?attr/pal_field</item>
+        <item name="android:textColorPrimary">?attr/pal_text</item>
+        <item name="android:textColorSecondary">?attr/pal_text_dim</item>
+    </style>
+
+    <style name="AppTheme.Eink" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">?attr/pal_bg</item>
+        <item name="pal_bg">#000000</item>
+        <item name="pal_pane">#000000</item>
+        <item name="pal_field">#141414</item>
+        <item name="pal_field_focus">#2A2A2A</item>
+        <item name="pal_field_disabled">#0A0A0A</item>
+        <item name="pal_row_focus">#2A2A2A</item>
+        <item name="pal_btn_face">#141414</item>
+        <item name="pal_btn_face_disabled">#0A0A0A</item>
+        <item name="pal_btn_edge">#8A8A8A</item>
+        <item name="pal_btn_edge_disabled">#4A4A4A</item>
+        <item name="pal_card_edge">#8A8A8A</item>
+        <item name="pal_text">#FFFFFF</item>
+        <item name="pal_text_value">#FFFFFF</item>
+        <item name="pal_text_alt">#FFFFFF</item>
+        <item name="pal_text_dim">#E6E6E6</item>
+        <item name="pal_text_dim2">#DCDCDC</item>
+        <item name="pal_text_dim3">#D0D0D0</item>
+        <item name="pal_text_faint">#C4C4C4</item>
+        <item name="pal_text_disabled">#909090</item>
+        <item name="pal_accent">#FFFFFF</item>
+        <item name="pal_accent_pressed">#D0D0D0</item>
+        <item name="pal_accent_soft">#FFFFFF</item>
+        <item name="pal_on_accent">#000000</item>
+        <item name="pal_ok">#FFFFFF</item>
+        <item name="pal_warn">#D0D0D0</item>
+        <item name="pal_err">#FFFFFF</item>
+        <item name="android:alertDialogTheme">@style/AppTheme.EinkDialog</item>
+        <item name="android:colorPrimary">?attr/pal_bg</item>
+        <item name="android:colorPrimaryDark">?attr/pal_pane</item>
+    </style>
+
+    <style name="AppTheme.EinkDialog" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">?attr/pal_field</item>
+        <item name="android:colorBackground">?attr/pal_field</item>
+        <item name="android:textColorPrimary">?attr/pal_text</item>
+        <item name="android:textColorSecondary">?attr/pal_text_dim</item>
+    </style>
+
+
+    <!-- Keys of the on-screen numeric pad (TV only). -->
+    <style name="NumKey">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">36dp</item>
+        <item name="android:layout_columnWeight">1</item>
+        <item name="android:layout_margin">2dp</item>
+        <item name="android:background">@drawable/btn_bg</item>
+        <item name="android:textColor">@color/btn_text</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:padding">0dp</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:focusableInTouchMode">true</item>
+    </style>
+</resources>
