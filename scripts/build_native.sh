@@ -13,6 +13,10 @@
 #   flavor          - modern | legacy (default: legacy for api < 21, modern otherwise);
 #                     the .so lands in app/src/<flavor>/jniLibs/<abi>, so one gradle
 #                     build carries a library built for its own API floor
+#
+# Env: ANDROID_NDK_HOME (any NDK whose sysroot has usr/lib/<triple>/<api>),
+#      ZIG (zig binary), CPU (optional -Dcpu value for a non-default core, e.g.
+#      baseline for ARMv6-class chips; see docs/custom-targets.md).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,6 +25,7 @@ ABIARG="${2:-armv7}"
 API="${3:-21}"
 FLAVOR_EXPLICIT="${4:-}"
 ZIG="${ZIG:-zig}"
+CPU="${CPU:-}"
 
 case "$ABIARG" in
   armv7) ABI=armeabi-v7a; ZTARGET=arm-linux-androideabi;  CLANG_PREFIX=armv7a-linux-androideabi;  TRIPLE=arm-linux-androideabi ;;
@@ -102,10 +107,15 @@ echo "==> libsoftether.so ($MODE, $ABI, API $API)"
 # ANDROID_API_LEVEL drives both __ANDROID_API__ and the LinkerSysRoot lib dir in
 # build.zig; the dangling-pointer bug that made this variable unusable is fixed
 # in our patch, so it is safe (and required) to set it here.
+ZIG_ARGS=(-Dtarget="$ZTARGET.$API" -Dopt="$MODE")
+# Optional core tuning: zig's default for the armv7 triple is generic v7-A; a
+# device without NEON (ARMv6/ARM1136 boards) needs an explicit baseline, and a
+# build for a musl target needs the CPU too.  Empty = zig's default.
+[ -n "$CPU" ] && ZIG_ARGS+=(-Dcpu="$CPU")
 (
   cd "$ROOT/softetherzig"
   env ANDROID_API_LEVEL="$API" ANDROID_NDK_HOME="$NDK" \
-    "$ZIG" build shared-lib -Dtarget="$ZTARGET.$API" -Dopt="$MODE"
+    "$ZIG" build shared-lib "${ZIG_ARGS[@]}"
 )
 cp "$ROOT/softetherzig/zig-out/lib/libsoftether.so" "$OUT/libsoftether.so"
 

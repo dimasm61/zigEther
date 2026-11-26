@@ -52,6 +52,7 @@ engine is fetched separately (see `docs/build.md`); local engine changes live in
 | `docs/build.md` | full build instructions (native libs, ABIs, release signing) |
 | `docs/architecture.md` | engine / platform-host / UI split |
 | `docs/testing.md` | what was tested, on which device, and the results |
+| `docs/custom-targets.md` | building for other APIs, ABIs (ARMv6/musl) and CPUs |
 | `docs/ru/` | Russian copies of the same documents |
 
 ## License
