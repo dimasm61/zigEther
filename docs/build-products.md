@@ -1,0 +1,64 @@
+# Two products from one tree: `modern` and `legacy`
+
+`app/` is the only source of truth. It is built twice through product flavors:
+
+| | `modern` | `legacy` |
+|---|---|---|
+| goes to | Google Play (AAB) | sideload only |
+| `applicationId` | `io.github.dimasm61.zigether` | `io.github.dimasm61.zigether.legacy` |
+| `minSdk` / `targetSdk` | 21 / 35 | 17 / 34 |
+| `versionName` | `0.1` | `0.1-legacy` |
+| name / icon | zigEther | zigEther (old), own launcher icon (`app/src/legacy/res`) |
+| native libs | `app/src/modern/jniLibs/<abi>` (built at API 21) | `app/src/legacy/jniLibs/<abi>` (built at API 17) |
+
+Both install side by side on the same device: different package id, different
+name, own `/data/data` directory. **The profiles and settings are not shared** —
+the legacy product starts with an empty profile.
+
+## Legacy in one paragraph
+
+«zigEther (old)» — the same client for **Android 4.2–4.4** (API 17–19) and
+**e-ink readers**. It is the only variant that runs there: the store build
+requires Android 5.0. Tested on BOYUE T80S (4.2.2, e-ink), Lenovo A7600-H
+(4.4.2), Neffos Y5L (6.0.1), Samsung SM-A405FM / DEXP K48 (11). On e-ink the
+palette switches to the light scheme automatically, the header icons are PNGs
+(the reader's font has no ☾/⚙), and radio buttons are drawn from the palette
+because `android:buttonTint` is API 21+. On a ROM that denies raw ICMP
+(the BOYUE) the Ping buttons are disabled with an explanation, and on a ROM
+that ignores split routing (the Lenovo) the split switch is locked on — both
+report the reason through MCP (`icmp_denied`, `platform_full_tunnel`).
+
+## Build
+
+```bash
+# native libraries first: one build per API floor
+scripts/build_native.sh ReleaseSmall armv7 17   # -> app/src/legacy/jniLibs
+scripts/build_native.sh ReleaseSmall armv7 21   # -> app/src/modern/jniLibs
+zig/common: ANDROID_NDK_HOME=<ndk with sysroot for that API>, ZIG=<zig binary>
+
+# both products + the API-floor lint gate
+scripts/build_all.sh            # modern/legacy debug + lint
+scripts/build_all.sh release    # release APKs (needs keystore/keystore.properties)
+
+# single product
+gradle assembleModernDebug
+gradle assembleLegacyDebug
+```
+
+Outputs: `app/build/outputs/apk/<flavor>/<buildType>/app-<flavor>-<buildType>.apk`.
+
+## Rules that keep `minSdk 17` alive
+
+1. **No dependency with `minSdk 21`** — no AndroidX, no Compose, no Kotlin
+   stdlib. Today the project has zero external dependencies; that is what makes
+   API 17 possible at all.
+2. **`lint` is the gate.** `NewApi` and `InlinedApi` are errors, `abortOnError`
+   is on, and `app/lint-baseline.xml` holds only today's translation / unused
+   resource noise. Shared code must stay legal on API 17; a new API call fails
+   the build instead of crashing on a 4.x device.
+3. **API differences live in resource qualifiers** (`values/` vs `values-v21/`)
+   and in runtime detection (e-ink, ROM quirks) — never in per-flavor copies.
+4. **`versionCode` is one counter for both products.** `versionNameSuffix`
+   tells them apart in the UI and in `dumpsys package`.
+5. Play receives **only `modern`**. A bundle carries one `minSdk` per version,
+   so the legacy floor cannot ride along.
