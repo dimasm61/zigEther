@@ -7,7 +7,10 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.RandomAccessFile;
 import java.text.SimpleDateFormat;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -22,6 +25,11 @@ public final class LogSink {
     private static final long MAX_BYTES = 512 * 1024;
     private static final Object LOCK = new Object();
     private static final SimpleDateFormat TS = new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US);
+
+    /** In-memory tail for the MCP tool: file reads would need no permission but
+     *  are rate-limited by the flash; an agent polling logs must not touch it. */
+    private static final int TAIL_MAX = 200;
+    private static final ArrayDeque<String> TAIL = new ArrayDeque<String>();
 
     private static File file;
     /** Application context, only used to localize the few strings the log dialog shows. */
@@ -93,6 +101,12 @@ public final class LogSink {
         synchronized (TS) {
             row = TS.format(new Date()) + " " + line + "\n";
         }
+        synchronized (TAIL) {
+            if (TAIL.size() >= TAIL_MAX) {
+                TAIL.removeFirst();
+            }
+            TAIL.addLast(row.trim());
+        }
         synchronized (LOCK) {
             try {
                 if (f.length() > MAX_BYTES) {
@@ -112,6 +126,21 @@ public final class LogSink {
                 // never let logging break the tunnel
             }
         }
+    }
+
+    /** In-memory tail, newest last: what the MCP tool returns. */
+    public static String tail(int maxLines) {
+        int n = Math.max(1, Math.min(maxLines, TAIL_MAX));
+        List<String> copy;
+        synchronized (TAIL) {
+            copy = new ArrayList<String>(TAIL);
+        }
+        int from = Math.max(0, copy.size() - n);
+        StringBuilder sb = new StringBuilder();
+        for (int i = from; i < copy.size(); i++) {
+            sb.append(copy.get(i)).append('\n');
+        }
+        return sb.length() == 0 ? s(R.string.log_empty) : sb.toString();
     }
 
     /** Tail of the log, newest last. */
