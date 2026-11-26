@@ -10,14 +10,15 @@ android {
         applicationId 'io.github.dimasm61.zigether'
         versionCode 1
         versionName '0.1'
-        ndk {
-            // Sony Bravia W80C and the Neffos test phone are 32-bit ARM only.
-            // 64-bit-only test phones need an arm64 APK; build the matching
-            // native libs first (scripts/build_native.sh ReleaseSmall arm64):
-            //   gradle assembleModernDebug -Pabis=arm64-v8a
-            //   gradle assembleModernDebug -Pabis=armeabi-v7a,arm64-v8a   (universal)
-            (project.findProperty('abis') ?: 'armeabi-v7a').toString()
-                .split(',').each { abiFilters.add(it.trim()) }
+        // No abiFilters by default: everything present in app/src/<flavor>/jniLibs is
+        // packaged, i.e. modern ships armeabi-v7a + arm64-v8a (Play requires the 64-bit
+        // library) and legacy ships armeabi-v7a only. Narrow it explicitly when needed:
+        //   gradle assembleModernDebug -Pabis=armeabi-v7a      (32-bit-only unit)
+        //   gradle assembleModernDebug -Pabis=arm64-v8a        (64-bit-only unit)
+        if (project.hasProperty('abis')) {
+            ndk {
+                project.property('abis').toString().split(',').each { abiFilters.add(it.trim()) }
+            }
         }
     }
 

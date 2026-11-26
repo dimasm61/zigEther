@@ -13,16 +13,27 @@ Set `ANDROID_HOME` or `sdk.dir` in `local.properties`.
 
 ## Native libraries
 
-`scripts/build_native.sh` builds both libraries and drops them into
-`app/src/main/jniLibs/<abi>/`:
+`scripts/build_native.sh` builds both libraries into the flavor's own folder,
+`app/src/<flavor>/jniLibs/<abi>/`:
 
-1. `libsoftether.so` — the SoftEtherZig engine (Zig, `ReleaseSmall`, API 21).
-2. `libsejni.so` — the JNI bridge (NDK clang, API 21).
+1. `libsoftether.so` — the SoftEtherZig engine (Zig, `ReleaseSmall`).
+2. `libsejni.so` — the JNI bridge (NDK clang).
+
+Both are built against the sysroot of the requested API and audited: every
+GLOBAL undefined symbol must exist in that API's stub libraries, otherwise the
+build fails.
 
 ```bash
-./scripts/build_native.sh                      # armeabi-v7a (TV, Neffos, DEXP, A40)
-./scripts/build_native.sh ReleaseSmall arm64   # arm64-v8a (modern 64-bit phones)
+# [mode] [abi] [api] [flavor]  — the level goes to zig, to the clang wrapper and to the audit
+./scripts/build_native.sh ReleaseSmall armv7 17 legacy   # app/src/legacy/jniLibs/armeabi-v7a
+./scripts/build_native.sh ReleaseSmall armv7 21 modern   # app/src/modern/jniLibs/armeabi-v7a
+./scripts/build_native.sh ReleaseSmall arm64 21 modern   # app/src/modern/jniLibs/arm64-v8a
 ```
+
+`ANDROID_NDK_HOME` may point at any NDK whose sysroot carries the requested level
+(r23 for 16–18, r25 for 19–20, r26 for 21+); the script picks the first suitable
+one and says so when there is none. For other APIs, ABIs, ARMv6 or musl see
+[custom-targets.md](custom-targets.md).
 
 ### Vendored engine
 

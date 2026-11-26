@@ -9,7 +9,7 @@
 | `minSdk` / `targetSdk` | 21 / 35 | 17 / 34 |
 | `versionName` | `0.1` | `0.1-legacy` |
 | name / icon | zigEther | zigEther (old), own launcher icon (`app/src/legacy/res`) |
-| native libs | `app/src/modern/jniLibs/<abi>` (built at API 21) | `app/src/legacy/jniLibs/<abi>` (built at API 17) |
+| native libs | `app/src/modern/jniLibs/{armeabi-v7a,arm64-v8a}` (built at API 21) | `app/src/legacy/jniLibs/armeabi-v7a` (built at API 17) |
 
 Both install side by side on the same device: different package id, different
 name, own `/data/data` directory. **The profiles and settings are not shared** —
@@ -31,9 +31,10 @@ report the reason through MCP (`icmp_denied`, `platform_full_tunnel`).
 ## Build
 
 ```bash
-# native libraries first: one build per API floor
-scripts/build_native.sh ReleaseSmall armv7 17   # -> app/src/legacy/jniLibs
-scripts/build_native.sh ReleaseSmall armv7 21   # -> app/src/modern/jniLibs
+# native libraries first: one build per API floor (and per ABI)
+scripts/build_native.sh ReleaseSmall armv7 17   # -> app/src/legacy/jniLibs/armeabi-v7a
+scripts/build_native.sh ReleaseSmall armv7 21   # -> app/src/modern/jniLibs/armeabi-v7a
+scripts/build_native.sh ReleaseSmall arm64 21   # -> app/src/modern/jniLibs/arm64-v8a
 zig/common: ANDROID_NDK_HOME=<ndk with sysroot for that API>, ZIG=<zig binary>
 
 # both products + the API-floor lint gate
@@ -46,6 +47,11 @@ gradle assembleLegacyDebug
 ```
 
 Outputs: `app/build/outputs/apk/<flavor>/<buildType>/app-<flavor>-<buildType>.apk`.
+
+There are no `abiFilters` by default, so a flavor packages every ABI present in its
+`jniLibs` — that is how `modern` gets its 64-bit library, which Play requires.
+Narrow it for a single unit with `-Pabis=armeabi-v7a` (or `-Pabis=arm64-v8a`).
+Other API levels, ARMv6 and musl targets: [custom-targets.md](custom-targets.md).
 
 ## Rules that keep `minSdk 17` alive
 
