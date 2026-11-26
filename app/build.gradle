@@ -69,8 +69,15 @@ android {
     }
 
     lint {
-        abortOnError false
+        // One source set, two products: shared code is compiled once but has to
+        // stay legal on the oldest API (17). NewApi/InlinedApi are hard errors,
+        // and abortOnError makes every issue that is not in lint-baseline.xml
+        // fail the build (the baseline holds today's translation / unused
+        // resource noise, generated on 2026-11-26).
+        baseline file('lint-baseline.xml')
+        abortOnError true
         checkReleaseBuilds false
+        error 'NewApi', 'InlinedApi'
     }
 }
 
