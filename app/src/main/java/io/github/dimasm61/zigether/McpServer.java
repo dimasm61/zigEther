@@ -731,7 +731,9 @@ final class McpServer {
             new Tool("zigether_ping", "diagnostics",
                     "ICMP echo through whatever routing the app has (works with the tunnel down too). "
                             + "host=\"gateway\" pings the VPN gateway; reports the resolved address, "
-                            + "RTTs, loss and whether the tunnel was up.",
+                            + "RTTs, loss and whether the tunnel was up. Always callable; on a ROM "
+                            + "that denies ping sockets to apps it answers with icmp_denied and "
+                            + "inconclusive instead of a fake 100% loss.",
                     "{\"type\":\"object\",\"properties\":{\"host\":{\"type\":\"string\"},"
                             + "\"count\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":10,"
                             + "\"default\":3}},\"required\":[\"host\"]}",
@@ -750,10 +752,11 @@ final class McpServer {
                     "{\"type\":\"object\",\"properties\":{}}",
                     (app, args) -> toolArp()),
             new Tool("zigether_http", "diagnostics",
-                    "Fetch a URL through whatever route the device uses (curl-like). The "
-                            + "fallback when ICMP is blocked: an HTTP status proves the path end "
-                            + "to end. Returns status, elapsed ms, byte count and the first bytes "
-                            + "of the body.",
+                    "Fetch a URL through whatever route the device uses (curl-like): status, "
+                            + "elapsed ms, byte count and the first bytes of the body. An "
+                            + "independent probe, not a replacement for zigether_ping - it tells "
+                            + "whether the application path works, ICMP tells whether the host "
+                            + "answers at the network layer; both are always available.",
                     "{\"type\":\"object\",\"properties\":{\"url\":{\"type\":\"string\"},"
                             + "\"method\":{\"type\":\"string\",\"enum\":[\"GET\",\"HEAD\",\"POST\"]},"
                             + "\"timeout_ms\":{\"type\":\"integer\",\"default\":5000},"
@@ -1259,31 +1262,31 @@ final class McpServer {
                 ok++;
             }
         }
-        boolean icmpDenied = ok == 0 && !Diag.icmpAllowed();
-        if (ok == 0) {
-            r.put("icmp_allowed", Diag.icmpAllowed());
-        }
+        boolean icmpAllowed = Diag.icmpAllowed();
         r.put("rtts", rtts);
         r.put("ok", ok > 0);
         r.put("received", ok);
         r.put("sent", count);
         r.put("loss_percent", (count - ok) * 100 / count);
-        if (ok == 0) {
-            if (icmpDenied) {
-                r.put("icmp_denied", true);
-                r.put("hint", "this ROM denies raw ICMP to apps, so ping proves "
-                        + "nothing here - use zigether_http or zigether_tcp_probe");
-            } else {
-                r.put("hint", "no reply: check routes (zigether_routes), the gateway, "
-                        + "and whether ICMP is allowed on the path; TCP may still work - "
-                        + "try zigether_tcp_probe");
-            }
+        r.put("icmp_allowed", icmpAllowed);
+        if (!icmpAllowed) {
+            // The probe stays available: on a ROM that denies ping sockets to apps it simply
+            // cannot answer for the path, and saying so beats reporting a fake 100% loss.
+            r.put("icmp_denied", true);
+            r.put("inconclusive", true);
+            r.put("hint", "this ROM denies raw ICMP to apps (net.ipv4.ping_group_range), so "
+                    + "these numbers say nothing about the host or the route. Prove the path "
+                    + "with zigether_tcp_probe or zigether_http, which do not need ICMP.");
+        } else if (ok == 0) {
+            r.put("hint", "no reply: check routes (zigether_routes) and the gateway; ICMP may "
+                    + "also be filtered further along the path - TCP may still work, try "
+                    + "zigether_tcp_probe");
         }
         return r;
     }
 
 
-    /** curl-like fetch: the honest "does the path work" probe when ICMP is denied. */
+    /** curl-like fetch: an application-path probe, independent of zigether_ping. */
     private static JSONObject toolHttp(JSONObject args) throws Exception {
         String url = args.optString("url", "").trim();
         String method = args.optString("method", "GET").trim().toUpperCase(java.util.Locale.US);
