@@ -104,7 +104,7 @@ public final class BitBuffer implements Cloneable {
 	 * would make bitLength exceed Integer.MAX_VALUE
 	 */
 	public void appendData(BitBuffer bb) {
-		Objects.requireNonNull(bb);
+		Req.nn(bb);
 		if (Integer.MAX_VALUE - bitLength < bb.bitLength)
 			throw new IllegalStateException("Maximum length reached");
 		for (int i = 0; i < bb.bitLength; i++, bitLength++)  // Append bit by bit

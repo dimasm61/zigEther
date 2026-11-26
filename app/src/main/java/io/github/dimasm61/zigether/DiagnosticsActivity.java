@@ -46,6 +46,10 @@ public class DiagnosticsActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private AutoCompleteTextView[] hosts;
     private TextView[] pingOut;
+    private android.widget.Button[] pingBtn;
+    private TextView tvHint;
+    /** The ROM refuses ICMP from app uids: ping is not a usable probe here. */
+    private boolean noIcmp;
     private TextView[] testOut;
     private TextView tvState;
     private TextView tvChannel;
@@ -57,17 +61,24 @@ public class DiagnosticsActivity extends Activity {
 
     @Override
     protected void attachBaseContext(Context base) {
-        super.attachBaseContext(LocaleHelper.wrapCurrent(base));
+        super.attachBaseContext(ThemePref.wrap(LocaleHelper.wrapCurrent(base)));
+    }
+
+    /** Palette slot of the current theme (safe inside inner classes too). */
+    private int pc(int attr) {
+        return Pal.c(this, attr);
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        setTheme(ThemePref.themeId(this));
         super.onCreate(savedInstanceState);
         LogSink.init(this);
         tv = isTelevision();
         setContentView(build());
         loadValues();
         handler.post(tick);
+        probeIcmp();
     }
 
     // ------------------------------------------------------------------ ui
@@ -77,7 +88,7 @@ public class DiagnosticsActivity extends Activity {
 
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setBackgroundColor(0xFF101418);
+        page.setBackgroundColor(pc(R.attr.pal_bg));
 
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.HORIZONTAL);
@@ -105,26 +116,27 @@ public class DiagnosticsActivity extends Activity {
         head.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = new TextView(this);
         title.setText(R.string.diag_title);
-        title.setTextColor(0xFFECEFF1);
+        title.setTextColor(pc(R.attr.pal_text));
         title.setTextSize(18);
         title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         head.addView(title, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         tvState = new TextView(this);
-        tvState.setTextColor(0xFF9E9E9E);
+        tvState.setTextColor(pc(R.attr.pal_text_disabled));
         tvState.setTextSize(13);
         head.addView(tvState);
         root.addView(head, match());
 
         TextView hint = new TextView(this);
+        tvHint = hint;
         hint.setText(R.string.diag_hint);
-        hint.setTextColor(0xFF90A4AE);
+        hint.setTextColor(pc(R.attr.pal_text_dim));
         hint.setTextSize(12);
         hint.setPadding(0, dp(4), 0, dp(4));
         root.addView(hint, match());
 
         tvChannel = new TextView(this);
-        tvChannel.setTextColor(0xFF4DD0E1);
+        tvChannel.setTextColor(pc(R.attr.pal_accent));
         tvChannel.setTextSize(12);
         tvChannel.setPadding(0, 0, 0, dp(8));
         root.addView(tvChannel, match());
@@ -138,6 +150,7 @@ public class DiagnosticsActivity extends Activity {
 
         hosts = new AutoCompleteTextView[3];
         pingOut = new TextView[3];
+        pingBtn = new android.widget.Button[3];
         testOut = new TextView[3];
         for (int i = 0; i < 3; i++) {
             final int idx = i;
@@ -149,8 +162,8 @@ public class DiagnosticsActivity extends Activity {
             AutoCompleteTextView host = new AutoCompleteTextView(this);
             host.setHint(getString(i == 0 ? R.string.hint_service1
                     : i == 1 ? R.string.hint_service2 : R.string.hint_service3));
-            host.setTextColor(0xFFECEFF1);
-            host.setHintTextColor(0xFF607D8B);
+            host.setTextColor(pc(R.attr.pal_text));
+            host.setHintTextColor(pc(R.attr.pal_text_faint));
             host.setTextSize(14);
             host.setSingleLine(true);
             host.setThreshold(1);
@@ -188,21 +201,24 @@ public class DiagnosticsActivity extends Activity {
             row.addView(host, new LinearLayout.LayoutParams(0,
                     ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-            row.addView(smallButton(R.string.action_ping, v -> ping(idx)));
+            android.widget.Button pingButton =
+                    smallButton(R.string.action_ping, v -> ping(idx));
+            pingBtn[i] = pingButton;
+            row.addView(pingButton);
             row.addView(smallButton(R.string.action_test, v -> test(idx)));
             card.addView(row, match());
 
             LinearLayout outs = new LinearLayout(this);
             outs.setOrientation(LinearLayout.HORIZONTAL);
             TextView pingText = new TextView(this);
-            pingText.setTextColor(0xFF90A4AE);
+            pingText.setTextColor(pc(R.attr.pal_text_dim));
             pingText.setTextSize(12);
             pingText.setText("—");
             pingText.setPadding(dp(2), 0, 0, dp(6));
             outs.addView(pingText, new LinearLayout.LayoutParams(0,
                     ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             TextView testText = new TextView(this);
-            testText.setTextColor(0xFF90A4AE);
+            testText.setTextColor(pc(R.attr.pal_text_dim));
             testText.setTextSize(12);
             testText.setPadding(0, 0, dp(2), dp(6));
             outs.addView(testText, new LinearLayout.LayoutParams(0,
@@ -215,7 +231,7 @@ public class DiagnosticsActivity extends Activity {
         // ---- bench listener toggle
         cbBench = new CheckBox(this);
         cbBench.setText(getString(R.string.diag_bench, SpeedTest.PORT));
-        cbBench.setTextColor(0xFFCFD8DC);
+        cbBench.setTextColor(pc(R.attr.pal_text_alt));
         cbBench.setTextSize(13);
         cbBench.setPadding(0, dp(10), 0, 0);
         cbBench.setChecked(Profile.load(this).benchServer);
@@ -235,7 +251,7 @@ public class DiagnosticsActivity extends Activity {
 
         TextView benchHint = new TextView(this);
         benchHint.setText(R.string.diag_bench_hint);
-        benchHint.setTextColor(0xFF546E7A);
+        benchHint.setTextColor(pc(R.attr.pal_text_faint));
         benchHint.setTextSize(11);
         root.addView(benchHint, match());
 
@@ -245,7 +261,7 @@ public class DiagnosticsActivity extends Activity {
 
         TextView foot = new TextView(this);
         foot.setText(R.string.diag_foot);
-        foot.setTextColor(0xFF546E7A);
+        foot.setTextColor(pc(R.attr.pal_text_faint));
         foot.setTextSize(11);
         foot.setPadding(0, dp(10), 0, dp(6));
         root.addView(foot, match());
@@ -261,6 +277,35 @@ public class DiagnosticsActivity extends Activity {
         return page;
     }
 
+    /** Ping needs a raw ICMP socket; some 4.x ROMs deny it to apps outright. */
+    private void probeIcmp() {
+        new Thread(() -> {
+            final boolean allowed = Diag.icmpAllowed();
+            if (allowed) {
+                return;
+            }
+            runOnUiThread(this::applyNoIcmp);
+        }, "icmp-probe").start();
+    }
+
+    private void applyNoIcmp() {
+        noIcmp = true;
+        if (tvHint != null) {
+            tvHint.setText(R.string.diag_icmp_blocked);
+            tvHint.setTextColor(pc(R.attr.pal_warn));
+        }
+        for (int i = 0; i < 3; i++) {
+            if (pingBtn[i] != null) {
+                pingBtn[i].setEnabled(false);
+                pingBtn[i].setAlpha(0.4f);
+            }
+            if (pingOut[i] != null) {
+                pingOut[i].setText(R.string.ping_unavailable);
+                pingOut[i].setTextColor(pc(R.attr.pal_text_disabled));
+            }
+        }
+    }
+
     /** Card with the running log of pings and tests (left column on tablets). */
     private View buildResultsPane() {
         LinearLayout pane = new LinearLayout(this);
@@ -274,7 +319,7 @@ public class DiagnosticsActivity extends Activity {
 
         TextView label = new TextView(this);
         label.setText(R.string.diag_results);
-        label.setTextColor(0xFF90A4AE);
+        label.setTextColor(pc(R.attr.pal_text_dim));
         label.setTextSize(12);
         label.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         pane.addView(label, match());
@@ -282,7 +327,7 @@ public class DiagnosticsActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         tvResults = new TextView(this);
         tvResults.setText(R.string.diag_no_results);
-        tvResults.setTextColor(0xFF90A4AE);
+        tvResults.setTextColor(pc(R.attr.pal_text_dim));
         tvResults.setTextSize(11);
         tvResults.setTypeface(android.graphics.Typeface.MONOSPACE);
         tvResults.setTextIsSelectable(true);
@@ -427,23 +472,23 @@ public class DiagnosticsActivity extends Activity {
             switch (st) {
                 case SeVpnService.STATE_CONNECTED:
                     label = getString(R.string.status_connected);
-                    color = 0xFF2E7D32;
+                    color = pc(R.attr.pal_ok);
                     break;
                 case SeVpnService.STATE_RECONNECTING:
                     label = getString(R.string.status_connecting);
-                    color = 0xFFF9A825;
+                    color = pc(R.attr.pal_warn);
                     break;
                 case SeVpnService.STATE_CONNECTING:
                     label = getString(R.string.status_connecting);
-                    color = 0xFFF9A825;
+                    color = pc(R.attr.pal_warn);
                     break;
                 case SeVpnService.STATE_ERROR:
                     label = getString(R.string.status_error);
-                    color = 0xFFC62828;
+                    color = pc(R.attr.pal_err);
                     break;
                 default:
                     label = getString(R.string.status_disconnected);
-                    color = 0xFF9E9E9E;
+                    color = pc(R.attr.pal_text_disabled);
                     break;
             }
             tvState.setText(label);
@@ -455,19 +500,22 @@ public class DiagnosticsActivity extends Activity {
     };
 
     private void ping(final int i) {
+        if (noIcmp) {
+            return;
+        }
         final String host = hosts[i].getText().toString().trim();
         saveValues();
         if (host.isEmpty()) {
-            setResult(pingOut[i], "—", 0xFF9E9E9E);
+            setResult(pingOut[i], "—", pc(R.attr.pal_text_disabled));
             return;
         }
-        setResult(pingOut[i], "…", 0xFFF9A825);
+        setResult(pingOut[i], "…", pc(R.attr.pal_warn));
         new Thread(() -> {
             final int rtt = Diag.ping(host);
             final String txt = Diag.pingText(DiagnosticsActivity.this, rtt);
             LogSink.i(TAG, "ping " + host + " -> " + txt);
             runOnUiThread(() -> {
-                setResult(pingOut[i], txt, Diag.pingOk(rtt) ? 0xFF2E7D32 : 0xFFC62828);
+                setResult(pingOut[i], txt, Diag.pingOk(rtt) ? pc(R.attr.pal_ok) : pc(R.attr.pal_err));
                 addResult(host + "  ping: " + txt);
             });
         }, "diag-ping").start();
@@ -477,11 +525,11 @@ public class DiagnosticsActivity extends Activity {
         final String host = hosts[i].getText().toString().trim();
         saveValues();
         if (host.isEmpty()) {
-            setResult(testOut[i], "", 0xFF9E9E9E);
+            setResult(testOut[i], "", pc(R.attr.pal_text_disabled));
             return;
         }
         setResult(testOut[i], getString(R.string.test_running, SpeedTest.BYTES / 1048576),
-                0xFFF9A825);
+                pc(R.attr.pal_warn));
         new Thread(() -> {
             final SpeedTest.Result r = SpeedTest.run(host);
             final String txt = Diag.testText(DiagnosticsActivity.this, r);
@@ -493,7 +541,7 @@ public class DiagnosticsActivity extends Activity {
                 p.save(this);
             }
             runOnUiThread(() -> {
-                setResult(testOut[i], txt, Diag.testOk(r) ? 0xFF2E7D32 : 0xFFC62828);
+                setResult(testOut[i], txt, Diag.testOk(r) ? pc(R.attr.pal_ok) : pc(R.attr.pal_err));
                 addResult(host + "  test: " + txt);
                 showChannel(Profile.load(DiagnosticsActivity.this));
             });
@@ -526,7 +574,7 @@ public class DiagnosticsActivity extends Activity {
 
     private void setResult(TextView v, String text, int color) {
         v.setText(text);
-        v.setTextColor(color == 0xFF9E9E9E ? Color.LTGRAY : color);
+        v.setTextColor(color == pc(R.attr.pal_text_disabled) ? Color.LTGRAY : color);
     }
 
     @Override

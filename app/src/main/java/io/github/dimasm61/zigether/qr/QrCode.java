@@ -67,8 +67,8 @@ public final class QrCode {
 	 * largest version QR Code at the ECL, which means it is too long
 	 */
 	public static QrCode encodeText(CharSequence text, Ecc ecl) {
-		Objects.requireNonNull(text);
-		Objects.requireNonNull(ecl);
+		Req.nn(text);
+		Req.nn(ecl);
 		List<QrSegment> segs = QrSegment.makeSegments(text);
 		return encodeSegments(segs, ecl);
 	}
@@ -87,8 +87,8 @@ public final class QrCode {
 	 * largest version QR Code at the ECL, which means it is too long
 	 */
 	public static QrCode encodeBinary(byte[] data, Ecc ecl) {
-		Objects.requireNonNull(data);
-		Objects.requireNonNull(ecl);
+		Req.nn(data);
+		Req.nn(ecl);
 		QrSegment seg = QrSegment.makeBytes(data);
 		return encodeSegments(Arrays.asList(seg), ecl);
 	}
@@ -141,8 +141,8 @@ public final class QrCode {
 	 * the maxVersion QR Code at the ECL, which means they are too long
 	 */
 	public static QrCode encodeSegments(List<QrSegment> segs, Ecc ecl, int minVersion, int maxVersion, int mask, boolean boostEcl) {
-		Objects.requireNonNull(segs);
-		Objects.requireNonNull(ecl);
+		Req.nn(segs);
+		Req.nn(ecl);
 		if (!(MIN_VERSION <= minVersion && minVersion <= maxVersion && maxVersion <= MAX_VERSION) || mask < -1 || mask > 7)
 			throw new IllegalArgumentException("Invalid value");
 		
@@ -253,8 +253,8 @@ public final class QrCode {
 			throw new IllegalArgumentException("Mask value out of range");
 		version = ver;
 		size = ver * 4 + 17;
-		errorCorrectionLevel = Objects.requireNonNull(ecl);
-		Objects.requireNonNull(dataCodewords);
+		errorCorrectionLevel = Req.nn(ecl);
+		Req.nn(dataCodewords);
 		modules    = new boolean[size][size];  // Initially all light
 		isFunction = new boolean[size][size];
 		
@@ -426,7 +426,7 @@ public final class QrCode {
 	// Returns a new byte string representing the given data with the appropriate error correction
 	// codewords appended to it, based on this object's version and error correction level.
 	private byte[] addEccAndInterleave(byte[] data) {
-		Objects.requireNonNull(data);
+		Req.nn(data);
 		if (data.length != getNumDataCodewords(version, errorCorrectionLevel))
 			throw new IllegalArgumentException();
 		
@@ -467,7 +467,7 @@ public final class QrCode {
 	// Draws the given sequence of 8-bit codewords (data and error correction) onto the entire
 	// data area of this QR Code. Function modules need to be marked off before this is called.
 	private void drawCodewords(byte[] data) {
-		Objects.requireNonNull(data);
+		Req.nn(data);
 		if (data.length != getNumRawDataModules(version) / 8)
 			throw new IllegalArgumentException();
 		
@@ -677,8 +677,8 @@ public final class QrCode {
 	
 	// Returns the Reed-Solomon error correction codeword for the given data and divisor polynomials.
 	private static byte[] reedSolomonComputeRemainder(byte[] data, byte[] divisor) {
-		Objects.requireNonNull(data);
-		Objects.requireNonNull(divisor);
+		Req.nn(data);
+		Req.nn(divisor);
 		byte[] result = new byte[divisor.length];
 		for (byte b : data) {  // Polynomial division
 			int factor = (b ^ result[0]) & 0xFF;
