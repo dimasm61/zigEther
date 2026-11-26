@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The MCP diagnostics probe (zigether_http) is a curl-like tool: it fetches a URL
+  through whatever route the device uses, and those URLs are plain HTTP on the
+  VPN subnet or the LAN (the hub's web UI, an NAS page, a router). Android 9+
+  refuses cleartext by default, which turns an honest "is the path alive" check
+  into "Cleartext HTTP traffic is not permitted". The tunnel itself is TCP/UDP
+  inside VpnService and is not affected by this setting.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

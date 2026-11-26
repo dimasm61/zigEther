@@ -12,7 +12,25 @@ final class Diag {
     /** {@link #ping(String)} result when there is no tunnel at all. */
     static final int NO_TUNNEL = -100;
 
+    /** Cached answer to "may this ROM send ICMP from an app at all?". */
+    private static volatile Boolean icmpAllowed;
+
     private Diag() {
+    }
+
+    /**
+     * Some 4.x ROMs deny the ping socket to app uids, so every ICMP probe
+     * fails with "denied" no matter what the network does (the 4.2.2 reader
+     * does; 6.0.1 does not). Probe loopback once: it needs no routing, so a
+     * denial here is the platform, not the tunnel.
+     */
+    static boolean icmpAllowed() {
+        Boolean cached = icmpAllowed;
+        if (cached == null) {
+            cached = Boolean.valueOf(SeNative.ping("127.0.0.1", 300) != -2);
+            icmpAllowed = cached;
+        }
+        return cached.booleanValue();
     }
 
     static boolean tunnelUp() {

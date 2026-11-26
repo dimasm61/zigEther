@@ -64,6 +64,17 @@ public class SeVpnService extends VpnService {
     public static volatile long sTx = 0;
     /** Live throughput in bit/s, recomputed by the ticker (0 when idle). */
     public static volatile long sRxSpeed = 0;
+    /** What the app asked VpnService to route ("10.10.8.0/24"), newest tunnel.
+     *  The kernel side of the same question lives in /proc/net/route; the MCP
+     *  tool compares the two - LinkProperties reports what the framework
+     *  accepted, not what we requested. */
+    public static volatile java.util.List<String> sRoutes =
+            java.util.Collections.emptyList();
+    /** Prefix length of the assigned address (28/24/16 as the server said). */
+    public static volatile int sPrefix = 0;
+    /** Gateway and DNS the SoftEther server handed out ("0.0.0.0" = none). */
+    public static volatile String sGw = "";
+    public static volatile String sDns = "";
     public static volatile long sTxSpeed = 0;
 
     private volatile long handle = 0;
@@ -86,7 +97,7 @@ public class SeVpnService extends VpnService {
     private volatile boolean foreground = false;
     private BroadcastReceiver netReceiver;
     /** Network the live tunnel was built on (null until connected). */
-    private Network lastNetwork;
+    private Object lastNetwork;   // android.net.Network only exists from API 21
     /** Context bound to the UI language picked in settings. */
     private volatile Context localized;
 
@@ -175,7 +186,7 @@ public class SeVpnService extends VpnService {
      */
     private void onNetworkEvent() {
         ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
-        Network cur = null;
+        Object cur = null;          // held as Object: the class is API 21+
         if (cm != null && Build.VERSION.SDK_INT >= 23) {
             try {
                 cur = cm.getActiveNetwork();
@@ -495,23 +506,36 @@ public class SeVpnService extends VpnService {
         String routed;
         if (p.splitTunnel) {
             String cidr = p.splitNet.trim().isEmpty() ? "10.10.7.0/24" : p.splitNet.trim();
-            String addr = cidr;
-            int netPrefix = 24;
             int slash = cidr.indexOf('/');
-            if (slash > 0) {
-                addr = cidr.substring(0, slash);
-                netPrefix = parseSmallInt(cidr.substring(slash + 1), 24);
-            }
-            if (ipToInt(addr) == 0) {
-                addr = ipStr;
+            String addr = slash > 0 ? cidr.substring(0, slash) : cidr;
+            int netPrefix = slash > 0 ? parseSmallInt(cidr.substring(slash + 1), 24) : 24;
+            int raw = ipToInt(addr);
+            if (raw == 0) {
+                // A profile edited by hand (or an old NumPad that dropped the
+                // dots) can hold anything. Route the address we were actually
+                // given instead of dropping the traffic, but say so in the log:
+                // this branch used to feed a HOST address to addRoute().
+                LogSink.i(TAG, "splitNet invalid: '" + cidr + "' -> fallback "
+                        + ipStr + "/" + prefix);
+                raw = ip;
                 netPrefix = prefix;
             }
-            b.addRoute(addr, netPrefix);
-            routed = addr + "/" + netPrefix + " (split)";
+            // Always hand addRoute() the NETWORK address: on API 24 LinkAddress
+            // rejects non-zero host bits ("Bad address") and the service then
+            // crash-loops on every reconnect. Newer APIs mask it themselves,
+            // which is why this only ever broke on the Bravia.
+            int netMask = netPrefix == 0 ? 0 : (int) (0xFFFFFFFFL << (32 - netPrefix));
+            int network = raw & netMask;
+            b.addRoute(ipString(network), netPrefix);
+            routed = ipString(network) + "/" + netPrefix + " (split)";
         } else {
             b.addRoute("0.0.0.0", 0);
             routed = "0.0.0.0/0 (full)";
         }
+        sRoutes = java.util.Collections.singletonList(routed.startsWith("0.0.0.0/0")
+                ? "0.0.0.0/0" : routed.substring(0, routed.indexOf(' ')));
+        sGw = gwStr;
+        sPrefix = prefix;
         LogSink.i(TAG, "route: " + routed);
 
         // DNS: explicit override > DHCP option > virtual gateway.
@@ -542,7 +566,12 @@ public class SeVpnService extends VpnService {
             }
         }
         dns = dnsServers.isEmpty() ? "" : android.text.TextUtils.join(", ", dnsServers);
-        b.setMtu(p.mtu);
+        sDns = dns;
+        // Builder.setMtu() only exists from API 21: on 4.x the tun keeps
+        // the default MTU, so the engine is told 1500 (see Profile.mtu).
+        if (Build.VERSION.SDK_INT >= 21) {
+            b.setMtu(p.mtu);
+        }
         // NOTE: the app itself stays *inside* the tunnel (no
         // addDisallowedApplication) so the built-in ping can reach home
         // services; libsoftether protects its own sockets via
@@ -563,6 +592,7 @@ public class SeVpnService extends VpnService {
             return;
         }
         tun = t;
+        schedulePlatformRouteCheck(p.splitTunnel, p.splitNet);
         int rrc = SeNative.replaceTunFd(h, t.getFd());
         LogSink.i(TAG, "replace_tun_fd -> " + rrc);
         if (rrc != 0) {
@@ -816,6 +846,35 @@ public class SeVpnService extends VpnService {
     }
 
     // ------------------------------------------------------------- status/UI
+
+    /**
+     * The framework installs routes when establish() returns, but some ROMs add
+     * a default route on top of the ones we asked for. Look at the kernel table
+     * twice (immediately and after a few seconds) and remember the verdict.
+     */
+    private void schedulePlatformRouteCheck(final boolean splitRequested, final String splitNet) {
+        if (!splitRequested) {
+            return;
+        }
+        android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        Runnable check = () -> {
+            try {
+                boolean forced = PlatformNotes.kernelRoutesEverything(this, splitNet);
+                boolean known = PlatformNotes.forcesFullTunnel(this);
+                if (forced && !known) {
+                    LogSink.i(TAG, "platform note: tun carries a default route although split "
+                            + splitNet + " was requested - this ROM ignores split routing");
+                }
+                if (forced) {
+                    PlatformNotes.setForcesFullTunnel(this, true);
+                }
+            } catch (Throwable e) {
+                LogSink.w(TAG, "platform route check: " + e);
+            }
+        };
+        h.postDelayed(check, 1500);
+        h.postDelayed(check, 6000);
+    }
 
     private static void setState(int state, String detail) {
         sState = state;

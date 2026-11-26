@@ -44,6 +44,10 @@ import java.util.regex.Pattern;
  * - see {@link QrSegmentAdvanced} for full kanji support.</p>
  */
 public final class QrSegment {
+
+	/** UTF-8 has no {@code StandardCharsets} before API 19. */
+	private static final java.nio.charset.Charset UTF8 =
+			java.nio.charset.Charset.forName("UTF-8");
 	
 	/*---- Static factory functions (mid level) ----*/
 	
@@ -51,13 +55,13 @@ public final class QrSegment {
 	 * Returns a segment representing the specified binary data
 	 * encoded in byte mode. All input byte arrays are acceptable.
 	 * <p>Any text string can be converted to UTF-8 bytes ({@code
-	 * s.getBytes(StandardCharsets.UTF_8)}) and encoded as a byte mode segment.</p>
+	 * s.getBytes(UTF8)}) and encoded as a byte mode segment.</p>
 	 * @param data the binary data (not {@code null})
 	 * @return a segment (not {@code null}) containing the data
 	 * @throws NullPointerException if the array is {@code null}
 	 */
 	public static QrSegment makeBytes(byte[] data) {
-		Objects.requireNonNull(data);
+		Req.nn(data);
 		BitBuffer bb = new BitBuffer();
 		for (byte b : data)
 			bb.appendBits(b & 0xFF, 8);
@@ -73,7 +77,7 @@ public final class QrSegment {
 	 * @throws IllegalArgumentException if the string contains non-digit characters
 	 */
 	public static QrSegment makeNumeric(CharSequence digits) {
-		Objects.requireNonNull(digits);
+		Req.nn(digits);
 		if (!isNumeric(digits))
 			throw new IllegalArgumentException("String contains non-numeric characters");
 		
@@ -97,7 +101,7 @@ public final class QrSegment {
 	 * @throws IllegalArgumentException if the string contains non-encodable characters
 	 */
 	public static QrSegment makeAlphanumeric(CharSequence text) {
-		Objects.requireNonNull(text);
+		Req.nn(text);
 		if (!isAlphanumeric(text))
 			throw new IllegalArgumentException("String contains unencodable characters in alphanumeric mode");
 		
@@ -122,7 +126,7 @@ public final class QrSegment {
 	 * @throws NullPointerException if the text is {@code null}
 	 */
 	public static List<QrSegment> makeSegments(CharSequence text) {
-		Objects.requireNonNull(text);
+		Req.nn(text);
 		
 		// Select the most efficient segment encoding automatically
 		List<QrSegment> result = new ArrayList<>();
@@ -132,7 +136,7 @@ public final class QrSegment {
 		else if (isAlphanumeric(text))
 			result.add(makeAlphanumeric(text));
 		else
-			result.add(makeBytes(text.toString().getBytes(StandardCharsets.UTF_8)));
+			result.add(makeBytes(text.toString().getBytes(UTF8)));
 		return result;
 	}
 	
@@ -217,8 +221,8 @@ public final class QrSegment {
 	 * @throws IllegalArgumentException if the character count is negative
 	 */
 	public QrSegment(Mode md, int numCh, BitBuffer data) {
-		mode = Objects.requireNonNull(md);
-		Objects.requireNonNull(data);
+		mode = Req.nn(md);
+		Req.nn(data);
 		if (numCh < 0)
 			throw new IllegalArgumentException("Invalid value");
 		numChars = numCh;
@@ -241,10 +245,10 @@ public final class QrSegment {
 	// Returns a non-negative number if successful. Otherwise returns -1 if a segment has too
 	// many characters to fit its length field, or the total bits exceeds Integer.MAX_VALUE.
 	static int getTotalBits(List<QrSegment> segs, int version) {
-		Objects.requireNonNull(segs);
+		Req.nn(segs);
 		long result = 0;
 		for (QrSegment seg : segs) {
-			Objects.requireNonNull(seg);
+			Req.nn(seg);
 			int ccbits = seg.mode.numCharCountBits(version);
 			if (seg.numChars >= (1 << ccbits))
 				return -1;  // The segment's length doesn't fit the field's bit width
