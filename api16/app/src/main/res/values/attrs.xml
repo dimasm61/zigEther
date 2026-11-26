@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Palette slots: every theme (light / dark / e-ink dark) supplies a value, -->
+    <!-- layouts refer to them as ?attr/pal_* so the palette can switch at runtime. -->
+    <attr name="pal_bg" format="color" />
+    <attr name="pal_pane" format="color" />
+    <attr name="pal_field" format="color" />
+    <attr name="pal_field_focus" format="color" />
+    <attr name="pal_field_disabled" format="color" />
+    <attr name="pal_row_focus" format="color" />
+    <attr name="pal_btn_face" format="color" />
+    <attr name="pal_btn_face_disabled" format="color" />
+    <attr name="pal_btn_edge" format="color" />
+    <attr name="pal_btn_edge_disabled" format="color" />
+    <attr name="pal_card_edge" format="color" />
+    <attr name="pal_text" format="color" />
+    <attr name="pal_text_value" format="color" />
+    <attr name="pal_text_alt" format="color" />
+    <attr name="pal_text_dim" format="color" />
+    <attr name="pal_text_dim2" format="color" />
+    <attr name="pal_text_dim3" format="color" />
+    <attr name="pal_text_faint" format="color" />
+    <attr name="pal_text_disabled" format="color" />
+    <attr name="pal_accent" format="color" />
+    <attr name="pal_accent_pressed" format="color" />
+    <attr name="pal_accent_soft" format="color" />
+    <attr name="pal_on_accent" format="color" />
+    <attr name="pal_ok" format="color" />
+    <attr name="pal_warn" format="color" />
+    <attr name="pal_err" format="color" />
+</resources>

@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>{{title}}</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#101418;color:#ECEFF1;font:15px/1.35 -apple-system,Roboto,'Segoe UI',sans-serif}
+a{color:#4DD0E1}
+/* ---- fixed top area: header + actions ---- */
+.top{position:fixed;left:0;right:0;top:0;z-index:20;background:#0C1013;border-bottom:1px solid #1D242B}
+.top .row{display:flex;align-items:center;padding:6px 8px}
+.top .row+.row{padding-top:0}
+.t{flex:1;min-width:0;padding:0 6px;font-weight:bold;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{font-size:11px;padding:3px 7px;border-radius:10px;background:#232B33;color:#90A4AE;white-space:nowrap}
+.pill.ok{background:#14351f;color:#7BE495}
+.pill.warn{background:#3a2f10;color:#FFD166}
+.pill.err{background:#3a1414;color:#FF7B72}
+button,select{font:inherit;color:#E0F7FA;background:#1D242B;border:1px solid #2C3944;border-radius:8px;padding:7px 9px;margin:0 0 0 5px}
+button:first-child{margin-left:0}
+button.pri{background:#12303A;border-color:#4DD0E1;color:#B2EBF2;font-weight:bold}
+button:disabled{opacity:.45}
+button.ico{padding:7px 10px}
+select{padding:6px}
+/* Narrow phone screens: "zigEther" was cut to "SoftEt..." next to the
+   state pill and the language picker. Let the title wrap and move the picker
+   to its own line instead of truncating the app name. */
+@media (max-width:430px){
+  .top .row:first-child{flex-wrap:wrap}
+  .t{white-space:normal;overflow:visible;text-overflow:clip}
+  #lang{flex:1 1 100%;margin:5px 0 0}
+}
+/* ---- content ---- */
+.det{background:#0C1013;color:#78909C;font-size:11px;padding:0 10px 6px;margin:0}
+main{padding:112px 12px 20px}
+h2{margin:14px 0 6px;font-size:13px;color:#90A4AE;text-transform:none;letter-spacing:.02em}
+.card{background:#161B20;border:1px solid #232B33;border-radius:10px;padding:10px}
+label,.lbl{display:block;font-size:11px;color:#78909C;margin:8px 0 3px}
+label:first-child,.lbl:first-child{margin-top:0}
+input[type=text],input[type=password],input[type=number],select.full,textarea{width:100%;background:#1D242B;border:1px solid #2C3944;border-radius:8px;color:#ECEFF1;padding:9px;font:inherit}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#4DD0E1}
+input[type=file]{color:#CFD8DC;font-size:13px}
+input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px;accent-color:#4DD0E1}
+.chk{display:block;padding:7px 0;font-size:14px;color:#CFD8DC}
+.two{display:flex;gap:6px}
+.two>*{flex:1;min-width:0}
+.hint{font-size:11px;color:#607D8B;margin-top:4px}
+.pass{position:relative}
+.pass input{padding-left:38px}
+.pass .eye{position:absolute;left:4px;top:50%;margin:-16px 0 0;width:30px;height:32px;padding:0;line-height:30px;text-align:center}
+.hidden{display:none}
+.res{margin-top:10px;background:#101418;border:1px solid #1D242B;border-radius:8px;padding:8px;min-height:60px;font:12px/1.5 monospace;color:#90A4AE;white-space:pre-wrap}
+.ok{color:#7BE495}.bad{color:#FF7B72}.wait{color:#FFD166}
+/* ---- overlay for the ended session ---- */
+.ov{position:fixed;left:0;right:0;top:0;bottom:0;background:rgba(8,11,14,.94);z-index:40;display:none;padding:24px;text-align:center}
+.ov.on{display:block}
+.ov h1{font-size:19px;margin:40px 0 10px}
+.ov p{color:#90A4AE;font-size:14px}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="row">
+    <button class="ico" id="back" type="button">&#8592;</button>
+    <div class="t">{{title}}</div>
+    <span class="pill" id="pill">{{state}}</span>
+    <select id="lang" title="{{lbl_language}}">
+      {{lang_options}}
+    </select>
+  </div>
+  <div class="row">
+    <button class="pri" id="save" type="button">{{btn_save}}</button>
+    <button id="conn" type="button">{{btn_connect}}</button>
+    <button id="finish" type="button">{{btn_finish}}</button>
+    <button id="totest" type="button">{{btn_test}}</button>
+    <span class="pill" id="clock">{{clock}}</span>
+  </div>
+  <div class="det" id="det"></div>
+</div>
+
+<main>
+<form id="f" onsubmit="return false">
+
+  <!-- ================= page: profile ================= -->
+  <section id="p-main">
+    <h2>{{card_profile}}</h2>
+    <div class="card">
+      <label for="name">{{lbl_name}}</label>
+      <input type="text" id="name" name="name" value="{{v_name}}">
+
+      <label for="authMode">{{lbl_auth}}</label>
+      <select class="full" id="authMode" name="authMode">
+        <option value="0"{{sel_auth_anon}}>{{auth_anonymous}}</option>
+        <option value="1"{{sel_auth_pass}}>{{auth_standard}}</option>
+        <option value="3"{{sel_auth_cert}}>{{auth_cert}}</option>
+      </select>
+      <div class="hint" id="authhint">{{auth_hint_standard}}</div>
+
+      <div id="rowLogin">
+        <label for="user">{{lbl_login}}</label>
+        <input type="text" id="user" name="user" value="{{v_user}}">
+      </div>
+
+      <div id="rowPass">
+        <label for="pass">{{lbl_password}}</label>
+        <div class="pass">
+          <button class="eye" id="eye" type="button" title="{{btn_show}}">&#128065;</button>
+          <input type="password" id="pass" name="password" value="" placeholder="{{ph_password}}">
+        </div>
+      </div>
+
+      <div id="rowCert" class="hidden">
+        <label for="certFile">{{btn_cert_choose}}</label>
+        <input type="file" id="certFile" accept=".pem,.crt,.cer,text/plain">
+        <div class="hint" id="certName">{{cert_none}}</div>
+        <label for="keyFile">{{btn_key_choose}}</label>
+        <input type="file" id="keyFile" accept=".pem,.key,text/plain">
+        <div class="hint" id="keyName">{{cert_none}}</div>
+        <textarea id="certPem" name="certPem" rows="2" class="hidden"></textarea>
+        <textarea id="keyPem" name="keyPem" rows="2" class="hidden"></textarea>
+      </div>
+
+      <label for="hub">{{lbl_hub}}</label>
+      <input type="text" id="hub" name="hub" value="{{v_hub}}">
+
+      <label for="server">{{lbl_server}}</label>
+      <div class="two">
+        <input type="text" id="server" name="server" value="{{v_server}}">
+        <input type="number" id="port" name="port" value="{{v_port}}">
+      </div>
+    </div>
+
+    <h2>{{card_address}}</h2>
+    <div class="card">
+      <label for="ipMode">{{lbl_mode}}</label>
+      <select class="full" id="ipMode" name="ipMode">
+        <option value="dhcp"{{sel_dhcp}}>{{rb_dhcp}}</option>
+        <option value="static"{{sel_static}}>{{rb_static}}</option>
+      </select>
+      <div id="rowStatic">
+        <label for="staticIp">{{lbl_ip}}</label>
+        <input type="text" id="staticIp" name="staticIp" value="{{v_ip}}">
+        <div class="two">
+          <div>
+            <label for="staticMask">{{lbl_mask}}</label>
+            <input type="text" id="staticMask" name="staticMask" value="{{v_mask}}">
+          </div>
+          <div>
+            <label for="staticGw">{{lbl_gw}}</label>
+            <input type="text" id="staticGw" name="staticGw" value="{{v_gw}}">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:14px">
+      <button type="button" id="gotunnel" style="width:100%;margin:0">{{btn_tunnel}} &#8250;</button>
+    </div>
+  </section>
+
+  <!-- ================= page: tunnel parameters ================= -->
+  <section id="p-tunnel" class="hidden">
+    <h2>{{card_tunnel}}</h2>
+    <div class="card">
+      <div class="two">
+        <div>
+          <label for="maxConn">{{lbl_tcp}}</label>
+          <input type="number" id="maxConn" name="maxConn" value="{{v_maxconn}}">
+        </div>
+        <div>
+          <label for="mtu">{{lbl_mtu}}</label>
+          <input type="number" id="mtu" name="mtu" value="{{v_mtu}}">
+        </div>
+      </div>
+      <label for="dns">{{lbl_dns}}</label>
+      <input type="text" id="dns" name="dns" value="{{v_dns}}">
+      <label class="chk"><input type="checkbox" id="halfDuplex" name="halfDuplex"{{chk_half}}>{{cb_half}}</label>
+      <label class="chk"><input type="checkbox" id="compress" name="compress"{{chk_compress}}>{{cb_compress}}</label>
+      <label class="chk"><input type="checkbox" id="noUdp" name="noUdp"{{chk_noudp}}>{{cb_noudp}}</label>
+      <label class="chk"><input type="checkbox" id="reconnect" name="reconnect"{{chk_reconnect}}>{{cb_reconnect}}</label>
+      <label class="chk"><input type="checkbox" id="autoconnect" name="autoconnect"{{chk_autoconnect}}>{{cb_autoconnect}}</label>
+    </div>
+
+    <h2>{{card_routing}}</h2>
+    <div class="card">
+      <label class="chk"><input type="checkbox" id="splitTunnel" name="splitTunnel"{{chk_split}}>{{cb_split}}</label>
+      <label for="splitNet">{{lbl_splitnet}}</label>
+      <input type="text" id="splitNet" name="splitNet" value="{{v_splitnet}}">
+    </div>
+
+    <div style="margin-top:14px">
+      <button type="button" id="gotest" style="width:100%;margin:0">{{btn_test}} &#8250;</button>
+    </div>
+  </section>
+
+  <!-- ================= page: ping and link test ================= -->
+  <section id="p-diag" class="hidden">
+    <h2>{{diag_title}}</h2>
+    <div class="card">
+      <div class="hint" style="margin-top:0">{{web_diag_hint}}</div>
+      <label for="host">{{diag_host_title}}</label>
+      <input type="text" id="host" name="host" autocomplete="off" placeholder="10.10.8.36">
+      <div class="two" style="margin-top:8px">
+        <button type="button" id="ping" style="margin:0">{{btn_ping}}</button>
+        <button type="button" id="test" style="margin:0">{{btn_test}}</button>
+      </div>
+      <div class="res" id="res">{{diag_no_results}}</div>
+    </div>
+  </section>
+
+</form>
+</main>
+
+<div class="ov" id="ov">
+  <h1>{{web_done_title}}</h1>
+  <p>{{web_done_text}}</p>
+</div>
+
+<script>
+(function () {
+  var ROOT = '{{root}}';
+  var STATE = {{state_num}};
+  var L = {
+    ok: '{{status_connected_short}}', wait: '{{status_connecting_short}}',
+    off: '{{status_disconnected_short}}', err: '{{status_error_short}}',
+    rec: '{{status_reconnecting_short}}',
+    saved: '{{toast_saved}}', errSave: '{{web_err_save}}',
+    needHost: '{{diag_need_host}}', running: '{{test_running}}',
+    done: '{{web_done_title}}', expired: '{{qr_expired}}'
+  };
+
+  function $(id) { return document.getElementById(id); }
+  function enc(s) { return encodeURIComponent(s); }
+
+  // ---------- page switching (hash routing: works in old browsers) ----------
+  var PAGES = { '': 'p-main', 'tunnel': 'p-tunnel', 'diag': 'p-diag' };
+  var history_ = [];
+
+  function show(page) {
+    var names = ['p-main', 'p-tunnel', 'p-diag'];
+    for (var i = 0; i < names.length; i++) {
+      $(names[i]).className = (names[i] === page) ? '' : 'hidden';
+    }
+    $('back').style.visibility = (page === 'p-main') ? 'hidden' : 'visible';
+    window.scrollTo(0, 0);
+    history_ = (page === 'p-main' && history_.length > 0) ? [page] : [page];
+  }
+
+  function go(page) { history_.push(page); show(page); }
+
+  function back() {
+    if (history_.length > 1) { history_.pop(); show(history_[history_.length - 1]); }
+    else { show('p-main'); }
+  }
+
+  function route() {
+    var h = (location.hash || '').replace('#', '');
+    var p = PAGES[h] || 'p-main';
+    show(p);
+  }
+
+  $('back').onclick = function () { back(); };
+  $('gotunnel').onclick = function () { go('p-tunnel'); };
+  $('gotest').onclick = function () { go('p-diag'); };
+  $('totest').onclick = function () { go('p-diag'); };
+
+  // ---------- auth mode ----------
+  function applyAuth() {
+    var v = $('authMode').value;
+    var anon = (v === '0'), cert = (v === '3');
+    $('rowPass').className = (anon || cert) ? 'hidden' : '';
+    $('rowCert').className = cert ? '' : 'hidden';
+    $('authhint').innerHTML = anon ? '{{auth_hint_anonymous}}'
+      : cert ? '{{auth_hint_cert}}' : '{{auth_hint_standard}}';
+  }
+  $('authMode').onchange = applyAuth;
+
+  // ---------- static ip ----------
+  function applyMode() {
+    $('rowStatic').className = ($('ipMode').value === 'static') ? '' : 'hidden';
+  }
+  $('ipMode').onchange = applyMode;
+
+  // ---------- password eye ----------
+  $('eye').onclick = function () {
+    var p = $('pass');
+    p.type = (p.type === 'password') ? 'text' : 'password';
+    $('eye').innerHTML = (p.type === 'password') ? '&#128065;' : '&#128064;';
+  };
+
+  // ---------- cert / key files: read as text, send as a normal field ----------
+  function readInto(fileInput, nameEl, textId) {
+    if (!fileInput.files || !fileInput.files[0]) { return; }
+    var f = fileInput.files[0];
+    nameEl.innerHTML = f.name;
+    if (!window.FileReader) { return; }
+    var r = new FileReader();
+    r.onload = function () { $(textId).value = r.result; };
+    r.readAsText(f);
+  }
+  $('certFile').onchange = function () { readInto(this, $('certName'), 'certPem'); };
+  $('keyFile').onchange = function () { readInto(this, $('keyName'), 'keyPem'); };
+
+  // ---------- form -> urlencoded body ----------
+  function formBody() {
+    var f = $('f'), els = f.elements, out = [];
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i];
+      if (!e.name) { continue; }
+      if (e.type === 'checkbox') {
+        out.push(enc(e.name) + '=' + (e.checked ? 'on' : 'off'));
+      } else if (e.name === 'certPem' || e.name === 'keyPem') {
+        if (e.value) { out.push(enc(e.name) + '=' + enc(e.value)); }
+      } else {
+        out.push(enc(e.name) + '=' + enc(e.value));
+      }
+    }
+    return out.join('&');
+  }
+
+  function post(path, body, cb) {
+    var x = new XMLHttpRequest();
+    x.open('POST', ROOT + '/' + path, true);
+    x.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+    x.onreadystatechange = function () {
+      if (x.readyState === 4) { if (cb) { cb(x.responseText); } }
+    };
+    x.send(body || '');
+  }
+
+  function busy(on) {
+    var ids = ['save', 'conn', 'finish'];
+    for (var i = 0; i < ids.length; i++) { $(ids[i]).disabled = on; }
+  }
+
+  $('save').onclick = function () {
+    var b = $('save'); b.disabled = true;
+    post('save', formBody(), function () { b.disabled = false; flash(L.saved); });
+  };
+
+  function flash(text) {
+    var p = $('pill'), old = p.innerHTML;
+    p.innerHTML = text;
+    setTimeout(function () { p.innerHTML = old; }, 1500);
+  }
+
+  // ---------- connect / disconnect ----------
+  $('conn').onclick = function () {
+    var label = $('conn').innerHTML, isOff = $('conn').getAttribute('data-on') !== '1';
+    busy(true);
+    var done = function (txt) {
+      var o = null;
+      try { o = JSON.parse(txt); } catch (e) { }
+      if (o && !o.ok && o.err) { alert(o.err); busy(false); }
+      // on success stay locked: the state poll unlocks once CONNECTING is over
+      poll();
+    };
+    if (isOff) { post('connect', formBody(), done); }
+    else { post('disconnect', '', done); }
+    // safety net: never leave the bar dead (the state poll re-enables earlier)
+    setTimeout(function () { busy(false); }, 10000);
+  };
+
+  // ---------- finish ----------
+  var finished = false;
+  $('finish').onclick = function () {
+    finished = true;
+    busy(true);
+    post('finish', '', function () { $('ov').className = 'ov on'; busy(false); });
+  };
+
+  // ---------- ping / test ----------
+  $('ping').onclick = function () {
+    var h = $('host').value; if (!h) { alert(L.needHost); return; }
+    $('res').innerHTML = '…';
+    post('ping', 'host=' + enc(h), function (t) {
+      var r = null; try { r = JSON.parse(t); } catch (e) { }
+      if (!r) { $('res').innerHTML = t; return; }
+      $('res').innerHTML = '<span class="' + (r.ok ? 'ok' : 'bad') + '">'
+        + h + ' · ' + r.text + '</span>';
+    });
+  };
+
+  $('test').onclick = function () {
+    var h = $('host').value; if (!h) { alert(L.needHost); return; }
+    $('res').innerHTML = '<span class="wait">' + L.running + '</span>';
+    post('test', 'host=' + enc(h), function (t) {
+      var r = null; try { r = JSON.parse(t); } catch (e) { }
+      if (!r) { $('res').innerHTML = t; return; }
+      $('res').innerHTML = '<span class="' + (r.ok ? 'ok' : 'bad') + '">'
+        + h + ' · ' + r.text + '</span>';
+    });
+  };
+
+  // ---------- language ----------
+  $('lang').onchange = function () {
+    post('lang', 'code=' + enc(this.value), function () { location.reload(); });
+  };
+
+  // ---------- state polling ----------
+  function setPill(s, detail) {
+    var p = $('pill');
+    var cls = s === 2 ? 'pill ok' : s === 3 ? 'pill err'
+      : (s === 1 || s === 5) ? 'pill warn' : 'pill';
+    p.className = cls;
+    p.innerHTML = s === 2 ? L.ok : s === 3 ? L.err : s === 5 ? L.rec
+      : s === 1 ? L.wait : L.off;
+    p.title = detail || '';
+    var d = $('det');
+    if (d) { d.innerHTML = detail ? detail : ''; }
+    var on = (s === 2 || s === 1 || s === 5);
+    $('conn').setAttribute('data-on', on ? '1' : '0');
+    $('conn').innerHTML = on ? '{{btn_disconnect}}' : '{{btn_connect}}';
+  }
+
+  function poll() {
+    var x = new XMLHttpRequest();
+    x.open('GET', ROOT + '/state', true);
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4) { return; }
+      if (x.status !== 200) { finishOverlay(); return; }
+      var o = null; try { o = JSON.parse(x.responseText); } catch (e) { return; }
+      setPill(o.s, o.detail);
+      if (o.left !== undefined) { tick(o.left); }
+      busy(o.s === 1);
+    };
+    x.send();
+  }
+
+  function finishOverlay() {
+    $('ov').className = 'ov on';
+    if (!finished) {
+      $('ov').getElementsByTagName('h1')[0].innerHTML = L.expired;
+    }
+  }
+
+  // ---------- countdown ----------
+  var left = {{left}};
+  function tick(v) {
+    if (v !== undefined) { left = v; }
+    var m = Math.floor(left / 60), s = left % 60;
+    $('clock').innerHTML = m + ':' + (s < 10 ? '0' : '') + s;
+    if (left <= 0) { finishOverlay(); }
+  }
+  setInterval(function () { if (left > 0) { left--; tick(); } }, 1000);
+
+  // ---------- init ----------
+  applyAuth();
+  applyMode();
+  setPill(STATE, '');
+  tick();
+  window.onhashchange = route;
+  route();
+  setInterval(poll, 2000);
+  poll();
+})();
+</script>
+</body>
+</html>

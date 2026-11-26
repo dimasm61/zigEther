@@ -1,0 +1,73 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'io.github.dimasm61.zigether'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'io.github.dimasm61.zigether'
+        minSdk 17
+        targetSdk 34
+        versionCode 1
+        versionName '0.1-api16'
+        ndk {
+            // Sony Bravia W80C and the Neffos test phone are 32-bit ARM only.
+            // 64-bit-only test phones need an arm64 APK; build the matching
+            // native libs first (scripts/build_native.sh ReleaseSmall arm64):
+            //   gradle assembleDebug -Pabis=arm64-v8a
+            //   gradle assembleDebug -Pabis=armeabi-v7a,arm64-v8a   (universal)
+            (project.findProperty('abis') ?: 'armeabi-v7a').toString()
+                .split(',').each { abiFilters.add(it.trim()) }
+        }
+    }
+
+    buildTypes {
+        debug {
+            // keep package id identical to release so profiles survive upgrades
+            applicationIdSuffix ''
+        }
+        release {
+            minifyEnabled false
+            shrinkResources false
+            // signed with a self-signed key, see scripts/make_keystore.sh
+            signingConfigs {
+                // configured below if keystore.properties exists
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    packaging {
+        // compress the ~5 MB .so in the APK and let the installer extract it
+        jniLibs {
+            useLegacyPackaging true
+        }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+// Optional release signing: keystore/keystore.properties (not committed)
+def ksProps = new Properties()
+def ksFile = rootProject.file('keystore/keystore.properties')
+if (ksFile.exists()) {
+    ksFile.withInputStream { ksProps.load(it) }
+    android.signingConfigs {
+        release {
+            storeFile rootProject.file(ksProps['storeFile'])
+            storePassword ksProps['storePassword']
+            keyAlias ksProps['keyAlias']
+            keyPassword ksProps['keyPassword']
+        }
+    }
+    android.buildTypes.release.signingConfig = android.signingConfigs.release
+}
