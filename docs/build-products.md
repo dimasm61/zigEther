@@ -62,3 +62,22 @@ Outputs: `app/build/outputs/apk/<flavor>/<buildType>/app-<flavor>-<buildType>.ap
    tells them apart in the UI and in `dumpsys package`.
 5. Play receives **only `modern`**. A bundle carries one `minSdk` per version,
    so the legacy floor cannot ride along.
+
+## Diagnostics on a unit without adb
+
+Two files in the app's private `files/` directory, both reachable from the Log
+dialog in the header and, on debug builds, from
+`adb shell run-as <pkg> cat files/<name>`:
+
+| file | what | rotation |
+|---|---|---|
+| `softether.log` | every state change, MCP call and engine line | 512 KB → `.1` |
+| `crash.log` | uncaught exceptions: time, thread, `versionName`, API, model, full stack, last 25 log lines | 256 KB → `.1` |
+
+The Log dialog shows the live tail and the crash reports below it, `Clear` wipes
+both. This matters on the old units: a 4.2 ROM has no crash buffer at all
+(`/dev/log/crash` is missing), its logcat ring is minutes deep, and
+`/data/tombstones` / `/data/system/dropbox` need root the production build does
+not have — so these two files are the only post-mortem there is. A debug build
+can prove the trail works: `am start -n <pkg>/.MainActivity --ez crash_test true`
+throws on purpose and the report appears on the next start.
