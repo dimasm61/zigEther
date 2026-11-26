@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Legacy product: same client, built for Android 4.2-4.4 and e-ink readers.
+         A separate name and a separate package id make it installable next to
+         the Play build on the same device. -->
+    <string name="app_name">zigEther (old)</string>
+    <!-- the in-app header follows the product name, not the brand -->
+    <string name="header_title">zigEther (old)</string>
+</resources>
