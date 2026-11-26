@@ -368,6 +368,14 @@ pub fn build(b: *std.Build) void {
                     .file = builder.path("../native/android_shim.c"),
                     .flags = &.{ "-std=c99", "-fno-sanitize=undefined" },
                 });
+                // Shims whose names carry NDK availability annotations
+                // (open64/mmap64/sendfile64/__cmsg_nxthdr/wait4): the file is
+                // guarded by __ANDROID_API__ < 21 itself, so adding it is a
+                // no-op for the API-21 build.
+                step.addCSourceFile(.{
+                    .file = builder.path("../native/android_shim_legacy.c"),
+                    .flags = &.{ "-std=c99", "-fno-sanitize=undefined" },
+                });
                 step.linkSystemLibrary2("ssl", .{ .use_pkg_config = .no, .preferred_link_mode = .static });
                 step.linkSystemLibrary2("crypto", .{ .use_pkg_config = .no, .preferred_link_mode = .static });
                 step.linkSystemLibrary2("log", .{ .use_pkg_config = .no, .preferred_link_mode = .dynamic });
