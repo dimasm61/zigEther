@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Persian (Farsi). RTL: the layout already uses start/end. No English brackets. -->
+<resources>
+    <string name="qr_short">QR</string>
+    <string name="lbl_auth">احراز هویت</string>
+    <string name="auth_anonymous">ناشناس</string>
+    <string name="auth_standard">گذرواژه معمولی</string>
+    <string name="auth_cert">گواهی کلاینت</string>
+    <string name="auth_hint_anonymous">نام ورود همان نام کاربری روی هاب است؛ گذرواژه ارسال نمی‌شود.</string>
+    <string name="auth_hint_standard">کاربران RADIUS و دامنه NT هم از همین‌جا وارد می‌شوند.</string>
+    <string name="auth_hint_cert">کلید باید فایل PEM بدون گذرواژه باشد.</string>
+    <string name="btn_cert_choose">انتخاب گواهی (PEM)</string>
+    <string name="btn_key_choose">انتخاب کلید خصوصی (PEM)</string>
+    <string name="btn_tunnel">پارامترهای تونل</string>
+    <string name="btn_tunnel_hide">بستن پارامترهای تونل</string>
+    <string name="hint_login_anon">نام کاربری روی هاب (ناشناس)</string>
+    <string name="lbl_events">رویدادها</string>
+    <string name="cert_none">فایلی انتخاب نشده</string>
+    <string name="cert_pick_failed">خواندن فایل انتخاب‌شده ممکن نشد</string>
+
+    <string name="header_sub_phone">zigEther · کلاینت گوشی</string>
+    <string name="header_sub_tablet">zigEther · کلاینت تبلت</string>
+    <string name="settings_title">تنظیمات</string>
+    <string name="settings_section_interface">رابط</string>
+    <string name="settings_language">زبان</string>
+    <string name="settings_about">درباره</string>
+    <string name="settings_about_text">کلاینت SoftEther VPN روی libsoftether (zig)</string>
+
+    <string name="action_ok">تأیید</string>
+    <string name="action_close">بستن</string>
+    <string name="action_clear">پاک کردن</string>
+    <string name="action_save">ذخیره</string>
+    <string name="action_log">گزارش</string>
+    <string name="action_connect">اتصال</string>
+    <string name="action_disconnect">قطع اتصال</string>
+    <string name="action_ping">پینگ</string>
+    <string name="action_test">TEST</string>
+
+    <string name="session_line">نشست: ↓ %1$s  ↑ %2$s</string>
+    <string name="status_disconnected">● قطع</string>
+    <string name="status_connecting">● در حال اتصال</string>
+    <string name="status_connected">● متصل</string>
+    <string name="status_error">● خطا</string>
+    <string name="status_disconnecting">● در حال قطع</string>
+
+    <string name="card_profile">نمایه</string>
+    <string name="card_address">نشانی مجازی</string>
+    <string name="card_tunnel">پارامترهای تونل</string>
+    <string name="card_routing">مسیریابی</string>
+    <string name="card_services_tv">سرویس‌های شبکه خانه (IP یا DNS)</string>
+    <string name="card_services_phone">سرویس‌های داخل VPN (IP یا DNS)</string>
+    <string name="card_services_tablet">سرویس‌های داخل VPN · پینگ و آزمون پیوند</string>
+
+    <string name="hint_profile_name">نام نمایه</string>
+    <string name="hint_server">سرور (IP یا نام DNS)</string>
+    <string name="hint_server_short">سرور (IP یا DNS)</string>
+    <string name="hint_port">درگاه</string>
+    <string name="hint_login">نام ورود</string>
+    <string name="hint_password">گذرواژه</string>
+    <string name="hint_hub">هاب</string>
+    <string name="hint_ip">IP</string>
+    <string name="hint_mask">ماسک</string>
+    <string name="hint_gateway">دروازه</string>
+    <string name="hint_tcp_conn">اتصال‌های TCP</string>
+    <string name="hint_tcp_short">TCP</string>
+    <string name="hint_dns_vpn">DNS (خالی = از VPN)</string>
+    <string name="hint_dns_auto">DNS (خالی = خودکار)</string>
+    <string name="hint_splitnet">زیرشبکه جدا، مثلاً 10.10.7.0/24</string>
+
+    <string name="cb_half">نیمه‌دوطرفه (TCP جدا)</string>
+    <string name="cb_compress">فشرده‌سازی</string>
+    <string name="cb_noudp">بدون شتاب UDP</string>
+    <string name="cb_reconnect">اتصال مجدد در صورت خطا</string>
+    <string name="cb_autoconnect">اتصال هنگام راه‌اندازی</string>
+    <string name="rb_dhcp">DHCP</string>
+    <string name="rb_static">ثابت</string>
+    <string name="cb_split_tv">فقط شبکه VPN</string>
+    <string name="cb_split_phone">فقط شبکه VPN (تونل جدا)</string>
+
+    <string name="hint_service1">سرویس ۱</string>
+    <string name="hint_service2">سرویس ۲</string>
+    <string name="hint_service3">سرویس ۳</string>
+    <string name="hint_service1_peer">سرویس ۱ (IP طرف مقابل)</string>
+    <string name="hint_service2_peer">سرویس ۲ (IP طرف مقابل)</string>
+    <string name="hint_service3_peer">سرویس ۳ (IP طرف مقابل)</string>
+
+    <string name="dlg_need_server">نشانی سرور را وارد کنید</string>
+    <string name="dlg_need_static_ip">حالت ثابت: یک نشانی IP معتبر وارد کنید</string>
+    <string name="dlg_half_duplex">نیمه‌دوطرفه ارسال و دریافت را روی دو اتصال TCP جدا می‌گذارد. با یک اتصال داده‌ای جریان نمی‌یابد: ۲ یا بیشتر بگذارید یا نیمه‌دوطرفه را خاموش کنید.</string>
+    <string name="dlg_vpn_denied">اجازه VPN داده نشد</string>
+    <string name="toast_saved">ذخیره شد</string>
+    <string name="log_title">گزارش</string>
+    <string name="log_empty">(گزارش خالی است)</string>
+    <string name="log_read_error">(خواندن گزارش ممکن نشد: %s)</string>
+    <string name="version_native_missing">کتابخانه بومی بارگذاری نشد: %s</string>
+    <string name="kind_tv">تلویزیون</string>
+    <string name="kind_tablet">تبلت</string>
+    <string name="kind_phone">گوشی</string>
+
+    <string name="ping_no_vpn">بدون VPN</string>
+    <string name="ping_no_reply">بدون پاسخ</string>
+    <string name="ping_icmp_denied">ICMP مسدود است</string>
+    <string name="ping_bad_addr">نشانی نادرست</string>
+    <string name="ping_error">خطا %d</string>
+
+    <string name="test_need_ip">IP کلاینت مقابل را وارد کنید</string>
+    <string name="test_running_short">آزمون…</string>
+    <string name="test_running">آزمون: %d MiB در هر جهت…</string>
+    <string name="test_error">خطا: %s</string>
+    <string name="test_result">↑%1$s %2$s · ↓%3$s %4$s · %5$s · %6$s</string>
+    <string name="test_crc_ok">CRC درست</string>
+    <string name="test_crc_bad">CRC ناهمخوان</string>
+
+    <string name="pad_space">فاصله</string>
+    <string name="pad_title_port">درگاه TCP</string>
+    <string name="pad_title_tcp">اتصال‌های TCP</string>
+    <string name="pad_title_static_ip">IP ثابت</string>
+    <string name="pad_title_mask">ماسک زیرشبکه</string>
+    <string name="pad_title_gateway">دروازه</string>
+    <string name="pad_title_dns">سرور DNS</string>
+    <string name="pad_title_splitnet">زیرشبکه VPN</string>
+    <string name="pad_title_server">نشانی سرور (IP یا DNS)</string>
+    <string name="pad_title_service1">سرویس ۱ (IP یا DNS)</string>
+    <string name="pad_title_service2">سرویس ۲ (IP یا DNS)</string>
+    <string name="pad_title_service3">سرویس ۳ (IP یا DNS)</string>
+    <string name="pad_title_login">نام ورود</string>
+    <string name="pad_title_password">گذرواژه</string>
+    <string name="pad_title_hub">هاب</string>
+    <string name="pad_title_profile">نام نمایه</string>
+
+    <string name="qr_title">تنظیم از گوشی</string>
+    <string name="qr_hint">کد را با دوربین گوشی بخوانید - هر دو دستگاه باید در یک Wi-Fi باشند. پس از زدن پایان در صفحه (یا پس از ۵ دقیقه) سرور خاموش می‌شود.</string>
+    <string name="qr_left">نشست تا %1$d:%2$02d دیگر پایان می‌یابد</string>
+    <string name="qr_again">کد QR جدید</string>
+    <string name="qr_expired">نشست منقضی شد</string>
+    <string name="qr_expired_hint">سرور وب متوقف شد. برای ادامه از گوشی، کد QR جدید بسازید.</string>
+    <string name="qr_done_toast">تنظیمات از گوشی اعمال شد</string>
+    <string name="qr_error_start">راه‌اندازی سرور وب ممکن نشد: %s</string>
+    <string name="qr_error_no_ip">نشانی شبکه پیدا نشد. دستگاه را به Wi-Fi وصل کنید و دوباره تلاش کنید.</string>
+
+    <string name="diag_title">عیب‌یابی</string>
+    <string name="diag_open">عیب‌یابی: پینگ و آزمون پیوند</string>
+    <string name="diag_hint">پینگ ICMP و آزمون پیوند دوطرفه از داخل تونل. اتصال VPN لازم است.</string>
+    <string name="diag_host_title">سرویس (IP یا نام DNS)</string>
+    <string name="diag_bench">اجازه آزمون انتقال (درگاه %1$d را باز می‌کند)</string>
+    <string name="diag_bench_hint">به‌طور پیش‌فرض خاموش است: تا وقتی روشن است، هر کسی داخل VPN به این درگاه دسترسی دارد.</string>
+    <string name="diag_results">نتایج</string>
+    <string name="diag_no_results">هنوز چیزی نیست</string>
+    <string name="channel_line">کانال: ↓ %1$s ↑ %2$s · %3$s</string>
+    <string name="channel_never">کانال: هنوز اندازه‌گیری نشده</string>
+    <string name="ago_now">همین حالا</string>
+    <string name="ago_min">%1$d دقیقه پیش</string>
+    <string name="ago_hour">%1$d ساعت پیش</string>
+    <string name="diag_foot">اولین پینگ ممکن است هنگام یافتن طرف مقابل با ARP از دست برود.</string>
+    <string name="toast_updated">از گوشی به‌روزرسانی شد</string>
+
+    <string name="lbl_mode">حالت نشانی</string>
+    <string name="btn_show">نمایش گذرواژه</string>
+    <string name="diag_need_host">اول یک نشانی وارد کنید</string>
+    <string name="web_err_save">ذخیره تنظیمات ممکن نشد</string>
+    <string name="status_connected_short">متصل</string>
+    <string name="status_connecting_short">در حال اتصال</string>
+    <string name="status_disconnected_short">قطع</string>
+    <string name="status_error_short">خطا</string>
+    <string name="status_reconnecting_short">اتصال مجدد</string>
+
+    <string name="web_subtitle">zigEther · تنظیمات از گوشی</string>
+    <string name="web_link">نشانی</string>
+    <string name="web_password_kept">ذخیره شده، خالی = بدون تغییر</string>
+    <string name="web_finish">پایان</string>
+    <string name="web_diag_hint">پینگ و آزمون پیوند داخل تونل اجرا می‌شوند؛ اتصال VPN لازم است.</string>
+    <string name="web_done_title">انجام شد</string>
+    <string name="web_done_text">نشست بسته شد. می‌توانید این صفحه را ببندید - سرور روی دستگاه متوقف شده است.</string>
+    <string name="web_err_vpn_permission">یک بار اجازه VPN را روی دستگاه بدهید، سپس از اینجا وصل شوید.</string>
+    <string name="web_err_need_server">نشانی سرور خالی است</string>
+</resources>

@@ -29,9 +29,21 @@ final class NumPad {
     static final int MODE_IP = 1;
     static final int MODE_CIDR = 2;
 
-    /** FieldMode.NUM -> NumPad mode (identity; kept for readability). */
+    /**
+     * FieldMode value -> pad mode. Fields with dots/slashes used to fall into
+     * MODE_NUMBER, which dropped them: the CIDR and IP modes were written but
+     * never reachable from the form, so a subnet could not be typed with the
+     * remote at all.
+     */
     static int modeOf(int fieldMode) {
-        return MODE_NUMBER;
+        switch (fieldMode) {
+            case FieldMode.IP:
+                return MODE_IP;
+            case FieldMode.CIDR:
+                return MODE_CIDR;
+            default:
+                return MODE_NUMBER;
+        }
     }
 
     interface OnValue {
@@ -132,8 +144,20 @@ final class NumPad {
         root.findViewById(R.id.np_ok).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                String value = sb.toString();
+                String err = invalidReason(activity, value, mode);
+                if (err != null) {
+                    // keep the pad open: the value has to be retyped, and a
+                    // centered dialog with OK is the only thing that survives
+                    // being read from the sofa
+                    new AlertDialog.Builder(activity)
+                            .setMessage(err)
+                            .setPositiveButton(android.R.string.ok, null)
+                            .show();
+                    return;
+                }
                 dlg.dismiss();
-                done.onValue(sb.toString());
+                done.onValue(value);
             }
         });
 
@@ -160,6 +184,60 @@ final class NumPad {
     }
 
     // ---------------------------------------------------------------- logic
+
+    /** Localized complaint for a value the mode cannot accept, or null. */
+    private static String invalidReason(Activity a, String value, int mode) {
+        String v = value.trim();
+        if (v.isEmpty()) {
+            // an empty field is legitimate: it means "use the default"
+            return null;
+        }
+        if (mode == MODE_IP) {
+            return isIpv4(v) ? null : a.getString(R.string.pad_err_ip);
+        }
+        if (mode == MODE_CIDR) {
+            int slash = v.indexOf('/');
+            String addr = slash >= 0 ? v.substring(0, slash) : v;
+            if (!isIpv4(addr)) {
+                return a.getString(R.string.pad_err_cidr);
+            }
+            if (slash >= 0) {
+                String p = v.substring(slash + 1);
+                try {
+                    int prefix = Integer.parseInt(p);
+                    if (prefix < 0 || prefix > 32) {
+                        return a.getString(R.string.pad_err_cidr);
+                    }
+                } catch (Exception e) {
+                    return a.getString(R.string.pad_err_cidr);
+                }
+            }
+            return null;
+        }
+        return null;
+    }
+
+    /** "10.10.8.40" - four octets, each 0..255, no empty or long part. */
+    static boolean isIpv4(String s) {
+        String[] parts = s.split("\\.");
+        if (parts.length != 4) {
+            return false;
+        }
+        for (String part : parts) {
+            if (part.isEmpty() || part.length() > 3) {
+                return false;
+            }
+            for (int i = 0; i < part.length(); i++) {
+                if (!Character.isDigit(part.charAt(i))) {
+                    return false;
+                }
+            }
+            if (Integer.parseInt(part) > 255) {
+                return false;
+            }
+        }
+        return true;
+    }
 
     /**
      * Applies one keystroke to {@code value} and returns the new value. Used by

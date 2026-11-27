@@ -25,6 +25,13 @@ public class BootReceiver extends BroadcastReceiver {
         Profile p = Profile.load(ctx);
         LogSink.i("BootReceiver", "boot: wasConnected=" + p.wasConnected
                 + " autoconnect=" + p.autoconnect);
+        if (McpServer.atStart(ctx)) {
+            try {
+                McpServer.start(ctx);
+            } catch (Exception e) {
+                LogSink.e("BootReceiver", "MCP start failed", e);
+            }
+        }
         if (!p.wasConnected || !p.autoconnect) {
             return;
         }

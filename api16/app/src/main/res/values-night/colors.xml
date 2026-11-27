@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<!-- Dark palette (night mode, the TV look). -->
+    <color name="bg">#101418</color>
+    <color name="pane">#0C1013</color>
+    <color name="field">#1D242B</color>
+    <color name="field_focus">#12303A</color>
+    <color name="field_disabled">#161B20</color>
+    <color name="row_focus">#13262D</color>
+    <color name="btn_face">#263238</color>
+    <color name="btn_face_disabled">#1B2229</color>
+    <color name="btn_edge">#37474F</color>
+    <color name="btn_edge_disabled">#2C3944</color>
+    <color name="card_edge">#232B33</color>
+    <color name="text">#ECEFF1</color>
+    <color name="text_value">#E0F7FA</color>
+    <color name="text_alt">#CFD8DC</color>
+    <color name="text_dim">#90A4AE</color>
+    <color name="text_dim2">#78909C</color>
+    <color name="text_dim3">#607D8B</color>
+    <color name="text_faint">#546E7A</color>
+    <color name="text_disabled">#5A6B75</color>
+    <color name="accent">#4DD0E1</color>
+    <color name="accent_pressed">#26C6DA</color>
+    <color name="accent_soft">#80DEEA</color>
+    <color name="on_accent">#06232B</color>
+</resources>

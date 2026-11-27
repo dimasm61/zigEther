@@ -8,25 +8,44 @@ android {
 
     defaultConfig {
         applicationId 'io.github.dimasm61.zigether'
-        minSdk 21
-        targetSdk 34
         versionCode 1
         versionName '0.1'
-        ndk {
-            // Sony Bravia W80C and the Neffos test phone are 32-bit ARM only.
-            // 64-bit-only test phones need an arm64 APK; build the matching
-            // native libs first (scripts/build_native.sh ReleaseSmall arm64):
-            //   gradle assembleDebug -Pabis=arm64-v8a
-            //   gradle assembleDebug -Pabis=armeabi-v7a,arm64-v8a   (universal)
-            (project.findProperty('abis') ?: 'armeabi-v7a').toString()
-                .split(',').each { abiFilters.add(it.trim()) }
+        // No abiFilters by default: everything present in app/src/<flavor>/jniLibs is
+        // packaged, i.e. modern ships armeabi-v7a + arm64-v8a (Play requires the 64-bit
+        // library) and legacy ships armeabi-v7a only. Narrow it explicitly when needed:
+        //   gradle assembleModernDebug -Pabis=armeabi-v7a      (32-bit-only unit)
+        //   gradle assembleModernDebug -Pabis=arm64-v8a        (64-bit-only unit)
+        if (project.hasProperty('abis')) {
+            ndk {
+                project.property('abis').toString().split(',').each { abiFilters.add(it.trim()) }
+            }
+        }
+    }
+
+    // One tree, two products (see docs/build-products.md):
+    //   modern - Google Play, minSdk 21, targetSdk 35, keeps the store package id
+    //   legacy - sideload for Android 4.2-4.4 and e-ink readers, minSdk 17,
+    //            own package id / name / icon, native libs built at API 17
+    flavorDimensions 'platform'
+    productFlavors {
+        modern {
+            dimension 'platform'
+            minSdk 21
+            targetSdk 35
+        }
+        legacy {
+            dimension 'platform'
+            minSdk 17
+            targetSdk 34
+            applicationIdSuffix '.legacy'
+            versionNameSuffix '-legacy'
         }
     }
 
     buildTypes {
         debug {
-            // keep package id identical to release so profiles survive upgrades
-            applicationIdSuffix ''
+            // no extra id suffix: the flavor already decides the package
+            // (modern keeps the store id so profiles survive upgrades)
         }
         release {
             minifyEnabled false
@@ -51,8 +70,15 @@ android {
     }
 
     lint {
-        abortOnError false
+        // One source set, two products: shared code is compiled once but has to
+        // stay legal on the oldest API (17). NewApi/InlinedApi are hard errors,
+        // and abortOnError makes every issue that is not in lint-baseline.xml
+        // fail the build (the baseline holds today's translation / unused
+        // resource noise, generated on 2026-11-26).
+        baseline file('lint-baseline.xml')
+        abortOnError true
         checkReleaseBuilds false
+        error 'NewApi', 'InlinedApi'
     }
 }
 

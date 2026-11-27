@@ -7,7 +7,10 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.RandomAccessFile;
 import java.text.SimpleDateFormat;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -22,6 +25,11 @@ public final class LogSink {
     private static final long MAX_BYTES = 512 * 1024;
     private static final Object LOCK = new Object();
     private static final SimpleDateFormat TS = new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US);
+
+    /** In-memory tail for the MCP tool: file reads would need no permission but
+     *  are rate-limited by the flash; an agent polling logs must not touch it. */
+    private static final int TAIL_MAX = 200;
+    private static final ArrayDeque<String> TAIL = new ArrayDeque<String>();
 
     private static File file;
     /** Application context, only used to localize the few strings the log dialog shows. */
@@ -85,13 +93,35 @@ public final class LogSink {
     }
 
     private static void write(String line) {
-        File f = file;
-        if (f == null) {
+        if (file == null) {
             return;
         }
         String row;
         synchronized (TS) {
             row = TS.format(new Date()) + " " + line + "\n";
+        }
+        synchronized (TAIL) {
+            if (TAIL.size() >= TAIL_MAX) {
+                TAIL.removeFirst();
+            }
+            TAIL.addLast(row.trim());
+        }
+        append(row);
+    }
+
+    /** Multi-line block for the file only (crash reports): no per-line timestamps and
+     *  no MCP tail entry, so a forty-frame stack does not flood the panel. */
+    public static void raw(String text) {
+        if (text == null || text.length() == 0 || file == null) {
+            return;
+        }
+        append(text.endsWith("\n") ? text : text + "\n");
+    }
+
+    private static void append(String data) {
+        File f = file;
+        if (f == null) {
+            return;
         }
         synchronized (LOCK) {
             try {
@@ -104,7 +134,7 @@ public final class LogSink {
                 }
                 FileOutputStream out = new FileOutputStream(f, true);
                 try {
-                    out.write(row.getBytes("UTF-8"));
+                    out.write(data.getBytes("UTF-8"));
                 } finally {
                     out.close();
                 }
@@ -112,6 +142,28 @@ public final class LogSink {
                 // never let logging break the tunnel
             }
         }
+    }
+
+    /** True when the in-memory tail holds at least one line (crash reports attach it as context). */
+    public static boolean hasTail() {
+        synchronized (TAIL) {
+            return !TAIL.isEmpty();
+        }
+    }
+
+    /** In-memory tail, newest last: what the MCP tool returns. */
+    public static String tail(int maxLines) {
+        int n = Math.max(1, Math.min(maxLines, TAIL_MAX));
+        List<String> copy;
+        synchronized (TAIL) {
+            copy = new ArrayList<String>(TAIL);
+        }
+        int from = Math.max(0, copy.size() - n);
+        StringBuilder sb = new StringBuilder();
+        for (int i = from; i < copy.size(); i++) {
+            sb.append(copy.get(i)).append('\n');
+        }
+        return sb.length() == 0 ? s(R.string.log_empty) : sb.toString();
     }
 
     /** Tail of the log, newest last. */

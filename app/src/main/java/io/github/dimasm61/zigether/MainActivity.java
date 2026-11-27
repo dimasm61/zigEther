@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.net.VpnService;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -47,6 +48,9 @@ public class MainActivity extends Activity {
     private RadioButton rbDhcp, rbStatic;
     private CheckBox cbHalf, cbCompress, cbDisableUdp, cbReconnect, cbAutoconnect, cbSplit;
     private EditText etSplitNet;
+    private TextView tvSplitHint;
+    /** Set once the platform note moved the split switch to "on, locked". */
+    private boolean platformNoteShown;
     private TextView tvStatus, tvDetail, tvTraffic, tvSession, tvVersion;
     private Button btnConnect, btnDisconnect;
     private Spinner spAuth;
@@ -66,13 +70,25 @@ public class MainActivity extends Activity {
     /** Every getString() in this activity resolves to the chosen language. */
     @Override
     protected void attachBaseContext(Context base) {
-        super.attachBaseContext(LocaleHelper.wrapCurrent(base));
+        super.attachBaseContext(ThemePref.wrap(LocaleHelper.wrapCurrent(base)));
+    }
+
+    /** Palette slot of the current theme (safe inside inner classes too). */
+    private int pc(int attr) {
+        return Pal.c(this, attr);
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        setTheme(ThemePref.themeId(this));
         super.onCreate(savedInstanceState);
         LogSink.init(this);
+        // Debug builds only: a bench run can prove the crash trail end to end
+        //   adb shell am start -n <pkg>/.MainActivity --ez crash_test true
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+                && getIntent().getBooleanExtra("crash_test", false)) {
+            throw new RuntimeException("crash drill: deliberate uncaught exception (debug build)");
+        }
         tv = isTelevision();
         boolean tablet = !tv
                 && getResources().getConfiguration().smallestScreenWidthDp >= 600;
@@ -110,6 +126,7 @@ public class MainActivity extends Activity {
         cbReconnect = (CheckBox) findViewById(R.id.cb_reconnect);
         cbAutoconnect = (CheckBox) findViewById(R.id.cb_autoconnect);
         cbSplit = (CheckBox) findViewById(R.id.cb_split);
+        tvSplitHint = (TextView) findViewById(R.id.tv_split_hint);
         etSplitNet = (EditText) findViewById(R.id.et_splitnet);
         tvStatus = (TextView) findViewById(R.id.tv_status);
         tvDetail = (TextView) findViewById(R.id.tv_detail);
@@ -141,11 +158,11 @@ public class MainActivity extends Activity {
             FieldMode.bind(etPort, getString(R.string.pad_title_port), FieldMode.NUM, 5);
             FieldMode.bind(etMaxConn, getString(R.string.pad_title_tcp), FieldMode.NUM, 2);
             FieldMode.bind(etMtu, "MTU", FieldMode.NUM, 4);
-            FieldMode.bind(etStaticIp, getString(R.string.pad_title_static_ip), FieldMode.NUM, 15);
-            FieldMode.bind(etStaticMask, getString(R.string.pad_title_mask), FieldMode.NUM, 15);
-            FieldMode.bind(etStaticGw, getString(R.string.pad_title_gateway), FieldMode.NUM, 15);
+            FieldMode.bind(etStaticIp, getString(R.string.pad_title_static_ip), FieldMode.IP, 15);
+            FieldMode.bind(etStaticMask, getString(R.string.pad_title_mask), FieldMode.IP, 15);
+            FieldMode.bind(etStaticGw, getString(R.string.pad_title_gateway), FieldMode.IP, 15);
             FieldMode.bind(etDns, getString(R.string.pad_title_dns), FieldMode.HOST, 60);
-            FieldMode.bind(etSplitNet, getString(R.string.pad_title_splitnet), FieldMode.NUM, 18);
+            FieldMode.bind(etSplitNet, getString(R.string.pad_title_splitnet), FieldMode.CIDR, 18);
             bindText(etServer, getString(R.string.pad_title_server), false, 120);
             bindText(etUser, getString(R.string.pad_title_login), false, 60);
             bindText(etPass, getString(R.string.pad_title_password), true, 60);
@@ -193,10 +210,42 @@ public class MainActivity extends Activity {
             saveForm();
             toast(getString(R.string.toast_saved));
         });
+        btnMcp = (Button) findViewById(R.id.btn_mcp);
+        if (btnMcp != null) {
+            btnMcp.setOnClickListener(v -> showMcp());
+        }
+        // The listener is opt-in: no port is opened unless the user asked for it
+        // in the settings, or an activation window needs it.
+        if (McpServer.atStart(this)) {
+            try {
+                McpServer.start(this);
+            } catch (java.io.IOException e) {
+                LogSink.e(TAG, "MCP listener failed", e);
+            }
+        }
         findViewById(R.id.btn_log).setOnClickListener(v -> showLog());
+        android.widget.ImageButton btnTheme =
+                (android.widget.ImageButton) findViewById(R.id.btn_theme);
+        // the icon shows the mode the button switches TO
+        btnTheme.setImageResource(ThemePref.isDark(this)
+                ? R.drawable.ic_sun : R.drawable.ic_moon);
+        btnTheme.setOnClickListener(v -> {
+            ThemePref.toggle(this);
+            recreate();
+        });
         findViewById(R.id.btn_settings).setOnClickListener(v -> showSettings());
-        findViewById(R.id.btn_qr).setOnClickListener(v ->
-                startActivity(new Intent(this, QrActivity.class)));
+        // QR / "set up from the phone" is a TV-only affordance: with a remote there is no
+        // keyboard, on a phone or tablet the system keyboard is the right tool and the tile
+        // only adds a button that can be hit by accident. The layouts no longer carry it
+        // outside the TV one; this guard covers a layout that does.
+        View qrButton = findViewById(R.id.btn_qr);
+        if (qrButton != null) {
+            if (tv) {
+                qrButton.setOnClickListener(v -> startActivity(new Intent(this, QrActivity.class)));
+            } else {
+                qrButton.setVisibility(View.GONE);
+            }
+        }
 
         final String kind = tv ? getString(R.string.kind_tv)
                 : getString(getResources().getConfiguration().smallestScreenWidthDp >= 600
@@ -204,7 +253,9 @@ public class MainActivity extends Activity {
         try {
             tvVersion.setText("libsoftether " + SeNative.version()
                     + " · zigEther · "
-                    + (android.os.Process.is64Bit() ? "arm64-v8a" : "armeabi-v7a")
+                    // Process.is64Bit() is API 23; everything else here is 32-bit
+                    + ((Build.VERSION.SDK_INT >= 23 && android.os.Process.is64Bit())
+                            ? "arm64-v8a" : "armeabi-v7a")
                     + " · " + kind);
         } catch (Throwable t) {
             LogSink.e(TAG, "native load failed", t);
@@ -216,7 +267,7 @@ public class MainActivity extends Activity {
         // request dismisses the VPN consent dialog and the user gets
         // "VPN permission was not granted" on a fresh install.
         if (needsNotificationPermission()) {
-            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIFY);
+            requestNotificationPermission();
         }
 
         // "autoconnect if it was connected when the device was switched off".
@@ -296,7 +347,9 @@ public class MainActivity extends Activity {
         if (intent == null) {
             return;
         }
-        if (intent.getBooleanExtra("qr", false)) {
+        // QR/ConfigServer is a TV-only affordance (the remote has no keyboard).
+        // Phones and tablets ignore the hook even when adb fires it.
+        if (tv && intent.getBooleanExtra("qr", false)) {
             intent.removeExtra("qr");
             startActivity(new Intent(this, QrActivity.class));
         }
@@ -364,7 +417,11 @@ public class MainActivity extends Activity {
 
     /** Certificate / key picker: copies the chosen PEM into filesDir/certs. */
     private void pickPem(final boolean isCert) {
-        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        // ACTION_OPEN_DOCUMENT only exists from API 19: on 4.2 the picker
+        // would throw ActivityNotFoundException and the user could never
+        // choose a client certificate.
+        Intent i = new Intent(Build.VERSION.SDK_INT >= 19
+                ? Intent.ACTION_OPEN_DOCUMENT : Intent.ACTION_GET_CONTENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("*/*");
         try {
@@ -415,8 +472,29 @@ public class MainActivity extends Activity {
     private void toggleTunnel() {
         boolean show = containerTunnel.getVisibility() != View.VISIBLE;
         containerTunnel.setVisibility(show ? View.VISIBLE : View.GONE);
-        ((Button) findViewById(R.id.btn_tunnel))
-                .setText(show ? R.string.btn_tunnel_hide : R.string.btn_tunnel);
+        final View btn = findViewById(R.id.btn_tunnel);
+        if (btn instanceof Button) {
+            // explicit state: the label alone was too easy to miss, especially
+            // when the revealed panel sits below the fold
+            ((Button) btn).setText((show ? getString(R.string.btn_tunnel_hide)
+                    : getString(R.string.btn_tunnel)) + (show ? " \u25B4" : " \u25BE"));
+        }
+        if (show) {
+            // The panel opens *below* the button: without moving the screen the
+            // tap looks like it did nothing (seen on a phone, 2026-11-25).
+            final View panel = containerTunnel;
+            panel.post(() -> {
+                View scroller = panel;
+                while (scroller.getParent() instanceof View
+                        && !(scroller.getParent() instanceof android.widget.ScrollView)) {
+                    scroller = (View) scroller.getParent();
+                }
+                if (scroller.getParent() instanceof android.widget.ScrollView) {
+                    ((android.widget.ScrollView) scroller.getParent())
+                            .smoothScrollTo(0, btn.getTop());
+                }
+            });
+        }
     }
 
     /**
@@ -491,6 +569,9 @@ public class MainActivity extends Activity {
         handler.removeCallbacks(pollTask);
         super.onDestroy();
     }
+
+    /** MCP entry point in the header: label carries the window countdown. */
+    private Button btnMcp;
 
     private final Runnable pollTask = new Runnable() {
         @Override
@@ -567,27 +648,31 @@ public class MainActivity extends Activity {
         switch (st) {
             case SeVpnService.STATE_CONNECTED:
                 label = getString(R.string.status_connected);
-                color = 0xFF2E7D32;
+                color = pc(R.attr.pal_ok);
                 break;
             case SeVpnService.STATE_CONNECTING:
                 label = getString(R.string.status_connecting);
-                color = 0xFFF9A825;
+                color = pc(R.attr.pal_warn);
                 break;
             case SeVpnService.STATE_ERROR:
                 label = getString(R.string.status_error);
-                color = 0xFFC62828;
+                color = pc(R.attr.pal_err);
                 break;
             case SeVpnService.STATE_DISCONNECTING:
                 label = getString(R.string.status_disconnecting);
-                color = 0xFFF9A825;
+                color = pc(R.attr.pal_warn);
                 break;
             default:
                 label = getString(R.string.status_disconnected);
-                color = 0xFF9E9E9E;
+                color = pc(R.attr.pal_text_disabled);
                 break;
         }
         tvStatus.setText(label);
         tvStatus.setTextColor(color);
+        if (!platformNoteShown && PlatformNotes.forcesFullTunnel(this)) {
+            platformNoteShown = true;
+            applySplitUi();
+        }
         if (st == SeVpnService.STATE_CONNECTED) {
             // Volume since connect in КиБ/МиБ; the live throughput in Мбит/с goes on
             // the detail line - mixing them in one "50.2 MB" was the bug
@@ -628,12 +713,153 @@ public class MainActivity extends Activity {
         } else if (!btnDisconnect.isEnabled() && btnDisconnect.isFocused()) {
             btnConnect.requestFocus();
         }
+        renderMcpButton();
+    }
+
+    /** Header label: "MCP" / "MCP 4:37" plus a dot once an agent called a tool. */
+    private void renderMcpButton() {
+        if (btnMcp == null) {
+            return;
+        }
+        int left = McpServer.windowLeftSec();
+        boolean up = McpServer.current() != null;
+        boolean agent = McpServer.agentLastCallAt() > 0;
+        String label = getString(R.string.mcp_short);
+        if (left > 0) {
+            label += " " + (left / 60) + ":" + String.format(java.util.Locale.US, "%02d", left % 60);
+        }
+        if (agent) {
+            label += " \u2022";
+        }
+        btnMcp.setText(label);
+        btnMcp.setTextColor(left > 0 ? pc(R.attr.pal_accent_soft) : up ? pc(R.attr.pal_text_dim) : pc(R.attr.pal_text_faint));
+    }
+
+    private static String mmss(int sec) {
+        return (sec / 60) + ":" + String.format(java.util.Locale.US, "%02d", sec % 60);
+    }
+
+    /**
+     * MCP dialog: state, endpoint, key, the start-up checkbox and the two
+     * activation windows. Landing here is the only way to open execution.
+     */
+    private void showMcp() {
+        final float dp = getResources().getDisplayMetrics().density;
+        final LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding((int) (18 * dp), (int) (8 * dp), (int) (18 * dp), 0);
+
+        final TextView status = new TextView(this);
+        status.setTextSize(13);
+        status.setTypeface(android.graphics.Typeface.MONOSPACE);
+        status.setTextColor(pc(R.attr.pal_text_alt));
+        status.setTextIsSelectable(true);   // the key can be copied
+        box.addView(status);
+
+        final CheckBox cb = new CheckBox(this);
+        cb.setText(R.string.mcp_start_checkbox);
+        cb.setTextColor(pc(R.attr.pal_text));
+        cb.setChecked(McpServer.atStart(this));
+        cb.setOnCheckedChangeListener((v, on) -> {
+            McpServer.applyAtStart(this, on);
+            updateMcpStatus(status);
+        });
+        box.addView(cb);
+
+        Button stop = new Button(this);
+        stop.setText(R.string.mcp_stop);
+        stop.setOnClickListener(v -> {
+            McpServer.closeWindow("user");
+            updateMcpStatus(status);
+            renderMcpButton();
+        });
+        box.addView(stop);
+
+        AlertDialog dlg = new AlertDialog.Builder(this)
+                .setTitle(R.string.mcp_title)
+                .setView(box)
+                .setPositiveButton(R.string.mcp_activate_5, (d, w) -> {
+                    McpServer.openWindow(this, McpServer.MINUTES_5);
+                    updateMcpStatus(status);
+                    renderMcpButton();
+                })
+                .setNeutralButton(R.string.mcp_activate_10, (d, w) -> {
+                    McpServer.openWindow(this, McpServer.MINUTES_10);
+                    updateMcpStatus(status);
+                    renderMcpButton();
+                })
+                .setNegativeButton(R.string.action_close, null)
+                .create();
+        dlg.show();
+        updateMcpStatus(status);
+        // live countdown while the dialog is on screen
+        final Runnable tick = new Runnable() {
+            @Override
+            public void run() {
+                if (!dlg.isShowing()) {
+                    return;
+                }
+                updateMcpStatus(status);
+                handler.postDelayed(this, 1000);
+            }
+        };
+        handler.postDelayed(tick, 1000);
+    }
+
+    private void updateMcpStatus(TextView tv) {
+        StringBuilder sb = new StringBuilder();
+        int left = McpServer.windowLeftSec();
+        boolean up = McpServer.current() != null;
+        if (!up) {
+            sb.append(getString(R.string.mcp_state_off));
+        } else if (left <= 0) {
+            sb.append(getString(R.string.mcp_state_meta));
+        } else {
+            sb.append(getString(R.string.mcp_state_active, mmss(left)));
+        }
+        sb.append('\n');
+        if (up) {
+            String ip = ConfigServer.localIpv4();
+            int port = McpServer.port();
+            sb.append(getString(R.string.mcp_url_line,
+                    ip == null ? "http://<ip>:" + port + "/mcp"
+                            : "http://" + ip + ":" + port + "/mcp")).append('\n');
+            String key = McpServer.sessionKey();
+            if (!key.isEmpty()) {
+                sb.append(getString(R.string.mcp_key_line, key)).append('\n');
+            }
+        }
+        long at = McpServer.agentLastCallAt();
+        if (at > 0) {
+            sb.append(getString(R.string.mcp_agent_seen,
+                    android.text.format.DateFormat.format("HH:mm:ss", at),
+                    McpServer.agentLastTool(),
+                    McpServer.agentLastFrom()));
+        } else {
+            sb.append(getString(R.string.mcp_agent_none));
+        }
+        sb.append('\n').append(getString(R.string.mcp_hint));
+        tv.setText(sb.toString());
     }
 
     private void applySplitUi() {
         boolean split = cbSplit.isChecked();
-        etSplitNet.setEnabled(split);
-        etSplitNet.setAlpha(split ? 1f : 0.4f);
+        // Some ROMs put a default route into the tun no matter what we ask for:
+        // then the switch is a lie, so it is locked on and explained.
+        boolean forced = PlatformNotes.forcesFullTunnel(this);
+        if (forced && !split) {
+            cbSplit.setChecked(true);      // re-enters through the listener
+            return;
+        }
+        cbSplit.setEnabled(!forced);
+        cbSplit.setAlpha(forced ? 0.5f : 1f);
+        etSplitNet.setEnabled(split && !forced);
+        etSplitNet.setAlpha((split && !forced) ? 1f : 0.4f);
+        if (tvSplitHint != null) {
+            tvSplitHint.setText(forced ? R.string.platform_full_tunnel
+                    : R.string.hint_splitnet);
+            tvSplitHint.setTextColor(pc(forced ? R.attr.pal_warn : R.attr.pal_text_dim2));
+        }
     }
 
     private void applyIpModeUi() {
@@ -745,6 +971,11 @@ public class MainActivity extends Activity {
     }
 
     /** Android 13+: without it the ongoing notification is invisible (tunnel still works). */
+    @android.annotation.TargetApi(33)
+    private void requestNotificationPermission() {
+        requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIFY);
+    }
+
     private boolean needsNotificationPermission() {
         if (android.os.Build.VERSION.SDK_INT < 33) {
             return false;
@@ -765,11 +996,14 @@ public class MainActivity extends Activity {
         FieldMode.bindTouch(etPort, InputType.TYPE_CLASS_NUMBER);
         FieldMode.bindTouch(etMaxConn, InputType.TYPE_CLASS_NUMBER);
         FieldMode.bindTouch(etMtu, InputType.TYPE_CLASS_NUMBER);
-        // IP / mask / gateway / CIDR: the numeric keypad already carries . and /
-        FieldMode.bindTouch(etStaticIp, InputType.TYPE_CLASS_PHONE);
-        FieldMode.bindTouch(etStaticMask, InputType.TYPE_CLASS_PHONE);
-        FieldMode.bindTouch(etStaticGw, InputType.TYPE_CLASS_PHONE);
-        FieldMode.bindTouch(etSplitNet, InputType.TYPE_CLASS_PHONE);
+        // IP / mask / gateway / CIDR: plain text on purpose. The numeric IME
+        // (TYPE_CLASS_PHONE) has no '.' or '/' key on most skins, so these
+        // values were impossible to type on a phone.
+        int dotted = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+        FieldMode.bindTouch(etStaticIp, dotted);
+        FieldMode.bindTouch(etStaticMask, dotted);
+        FieldMode.bindTouch(etStaticGw, dotted);
+        FieldMode.bindTouch(etSplitNet, dotted);
         int uri = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI;
         FieldMode.bindTouch(etDns, uri);
         FieldMode.bindTouch(etServer, uri);
@@ -793,13 +1027,13 @@ public class MainActivity extends Activity {
 
         final TextView label = new TextView(this);
         label.setText(R.string.settings_section_interface);
-        label.setTextColor(0xFF90A4AE);
+        label.setTextColor(pc(R.attr.pal_text_dim));
         label.setTextSize(13);
         box.addView(label);
 
         final TextView langLabel = new TextView(this);
         langLabel.setText(R.string.settings_language);
-        langLabel.setTextColor(0xFFECEFF1);
+        langLabel.setTextColor(pc(R.attr.pal_text));
         langLabel.setTextSize(15);
         langLabel.setPadding(0, (int) (8 * dp), 0, (int) (4 * dp));
         box.addView(langLabel);
@@ -811,15 +1045,15 @@ public class MainActivity extends Activity {
             @Override
             public View getView(int position, View convertView, ViewGroup parent) {
                 TextView tv = (TextView) super.getView(position, convertView, parent);
-                tv.setTextColor(0xFFECEFF1);
+                tv.setTextColor(pc(R.attr.pal_text));
                 return tv;
             }
 
             @Override
             public View getDropDownView(int position, View convertView, ViewGroup parent) {
                 TextView tv = (TextView) super.getDropDownView(position, convertView, parent);
-                tv.setTextColor(0xFFECEFF1);
-                tv.setBackgroundColor(0xFF1D242B);
+                tv.setTextColor(pc(R.attr.pal_text));
+                tv.setBackgroundColor(pc(R.attr.pal_field));
                 tv.setPadding((int) (12 * dp), (int) (10 * dp), (int) (12 * dp), (int) (10 * dp));
                 return tv;
             }
@@ -881,29 +1115,30 @@ public class MainActivity extends Activity {
         final TextView tv = new TextView(this);
         tv.setTextSize(13);
         tv.setTypeface(android.graphics.Typeface.MONOSPACE);
-        tv.setTextColor(0xFFCFD8DC);
+        tv.setTextColor(pc(R.attr.pal_text_alt));
         tv.setPadding(20, 20, 20, 20);
-        tv.setText(LogSink.read(600));
+        String tail = LogSink.read(600);
+        String crash = Crash.read(120);
+        tv.setText(crash.length() == 0 ? tail : tail + "\n==== crash reports ====\n" + crash);
         tv.setFocusable(true);          // lets the D-pad scroll the log
         tv.setMovementMethod(new ScrollingMovementMethod());
 
         ScrollView sv = new ScrollView(this);
         sv.addView(tv, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        sv.setBackgroundColor(0xFF161B20);
-        // start at the newest lines
-        tv.post(() -> {
-            android.text.Layout l = tv.getLayout();
-            if (l != null) {
-                tv.scrollTo(0, l.getHeight());
-            }
-        });
+        sv.setBackgroundColor(pc(R.attr.pal_field_disabled));
+        // start at the newest lines: scroll the container, not the text view — scrolling
+        // the text view by its full height lands past the last line and shows a blank page
+        sv.post(() -> sv.fullScroll(android.view.View.FOCUS_DOWN));
 
         AlertDialog dlg = new AlertDialog.Builder(this)
                 .setTitle(R.string.log_title)
                 .setView(sv)
                 .setPositiveButton(R.string.action_close, null)
-                .setNeutralButton(R.string.action_clear, (d, w) -> LogSink.clear())
+                .setNeutralButton(R.string.action_clear, (d, w) -> {
+                    LogSink.clear();
+                    Crash.clear();
+                })
                 .create();
         dlg.show();
         Window w = dlg.getWindow();

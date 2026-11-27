@@ -38,11 +38,17 @@ public class QrActivity extends Activity {
 
     @Override
     protected void attachBaseContext(Context base) {
-        super.attachBaseContext(LocaleHelper.wrapCurrent(base));
+        super.attachBaseContext(ThemePref.wrap(LocaleHelper.wrapCurrent(base)));
+    }
+
+    /** Palette slot of the current theme (safe inside inner classes too). */
+    private int pc(int attr) {
+        return Pal.c(this, attr);
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        setTheme(ThemePref.themeId(this));
         super.onCreate(savedInstanceState);
         LogSink.init(this);
         seenLangVersion = ConfigServer.langVersion();
@@ -180,7 +186,7 @@ public class QrActivity extends Activity {
         int min = left / 60;
         int sec = left % 60;
         tvLeft.setText(getString(R.string.qr_left, min, sec));
-        tvLeft.setTextColor(left < 60 ? 0xFFC62828 : 0xFF4DD0E1);
+        tvLeft.setTextColor(left < 60 ? pc(R.attr.pal_err) : pc(R.attr.pal_accent));
         btnClose.setText(R.string.action_close);
     }
 

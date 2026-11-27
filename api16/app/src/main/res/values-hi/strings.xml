@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hindi. Buttons and status labels carry the English word in brackets. -->
+<resources>
+    <string name="qr_short">QR</string>
+    <string name="lbl_auth">प्रमाणीकरण</string>
+    <string name="auth_anonymous">अनाम</string>
+    <string name="auth_standard">सामान्य पासवर्ड</string>
+    <string name="auth_cert">क्लाइंट प्रमाणपत्र</string>
+    <string name="auth_hint_anonymous">लॉगिन ही हब पर उपयोगकर्ता नाम है; पासवर्ड नहीं भेजा जाता।</string>
+    <string name="auth_hint_standard">RADIUS और NT डोमेन उपयोगकर्ता भी यहीं से जुड़ते हैं।</string>
+    <string name="auth_hint_cert">कुंजी बिना पासवर्ड वाली PEM फ़ाइल होनी चाहिए।</string>
+    <string name="btn_cert_choose">प्रमाणपत्र चुनें (PEM)</string>
+    <string name="btn_key_choose">निजी कुंजी चुनें (PEM)</string>
+    <string name="btn_tunnel">टनल सेटिंग्स (Tunnel)</string>
+    <string name="btn_tunnel_hide">टनल सेटिंग्स छिपाएँ (Hide)</string>
+    <string name="hint_login_anon">हब पर उपयोगकर्ता नाम (अनाम)</string>
+    <string name="lbl_events">घटनाएँ</string>
+    <string name="cert_none">कोई फ़ाइल चुनी नहीं</string>
+    <string name="cert_pick_failed">चुनी गई फ़ाइल पढ़ी नहीं जा सकी</string>
+
+    <string name="header_sub_phone">zigEther · फ़ोन क्लाइंट</string>
+    <string name="header_sub_tablet">zigEther · टैबलेट क्लाइंट</string>
+    <string name="settings_title">सेटिंग्स</string>
+    <string name="settings_section_interface">इंटरफ़ेस</string>
+    <string name="settings_language">भाषा</string>
+    <string name="settings_about">परिचय</string>
+    <string name="settings_about_text">libsoftether (zig) पर SoftEther VPN क्लाइंट</string>
+
+    <string name="action_ok">ठीक है (OK)</string>
+    <string name="action_close">बंद करें (Close)</string>
+    <string name="action_clear">साफ़ करें (Clear)</string>
+    <string name="action_save">सहेजें (Save)</string>
+    <string name="action_log">लॉग (Log)</string>
+    <string name="action_connect">कनेक्ट (Connect)</string>
+    <string name="action_disconnect">डिस्कनेक्ट (Disconnect)</string>
+    <string name="action_ping">पिंग (Ping)</string>
+    <string name="action_test">TEST</string>
+
+    <string name="session_line">सत्र: ↓ %1$s  ↑ %2$s</string>
+    <string name="status_disconnected">● कनेक्ट नहीं (NOT CONNECTED)</string>
+    <string name="status_connecting">● कनेक्ट हो रहा है (CONNECTING)</string>
+    <string name="status_connected">● कनेक्टेड (CONNECTED)</string>
+    <string name="status_error">● त्रुटि (ERROR)</string>
+    <string name="status_disconnecting">● डिस्कनेक्ट हो रहा है (DISCONNECTING)</string>
+
+    <string name="card_profile">प्रोफ़ाइल</string>
+    <string name="card_address">वर्चुअल पता</string>
+    <string name="card_tunnel">टनल पैरामीटर</string>
+    <string name="card_routing">रूटिंग</string>
+    <string name="card_services_tv">होम नेटवर्क सेवाएँ (IP या DNS)</string>
+    <string name="card_services_phone">VPN में सेवाएँ (IP या DNS)</string>
+    <string name="card_services_tablet">VPN में सेवाएँ · पिंग और लिंक टेस्ट</string>
+
+    <string name="hint_profile_name">प्रोफ़ाइल का नाम</string>
+    <string name="hint_server">सर्वर (IP या DNS नाम)</string>
+    <string name="hint_server_short">सर्वर (IP या DNS)</string>
+    <string name="hint_port">पोर्ट</string>
+    <string name="hint_login">लॉगिन</string>
+    <string name="hint_password">पासवर्ड</string>
+    <string name="hint_hub">हब</string>
+    <string name="hint_ip">IP</string>
+    <string name="hint_mask">मास्क</string>
+    <string name="hint_gateway">गेटवे</string>
+    <string name="hint_tcp_conn">TCP कनेक्शन</string>
+    <string name="hint_tcp_short">TCP</string>
+    <string name="hint_dns_vpn">DNS (खाली = VPN से)</string>
+    <string name="hint_dns_auto">DNS (खाली = स्वतः)</string>
+    <string name="hint_splitnet">अलग सबनेट, जैसे 10.10.7.0/24</string>
+
+    <string name="cb_half">हाफ़ डुप्लेक्स (अलग TCP)</string>
+    <string name="cb_compress">कम्प्रेशन</string>
+    <string name="cb_noudp">UDP त्वरण बंद</string>
+    <string name="cb_reconnect">विफल होने पर फिर कनेक्ट</string>
+    <string name="cb_autoconnect">शुरू होने पर कनेक्ट</string>
+    <string name="rb_dhcp">DHCP</string>
+    <string name="rb_static">स्थिर</string>
+    <string name="cb_split_tv">केवल VPN नेटवर्क</string>
+    <string name="cb_split_phone">केवल VPN नेटवर्क (स्प्लिट टनल)</string>
+
+    <string name="hint_service1">सेवा 1</string>
+    <string name="hint_service2">सेवा 2</string>
+    <string name="hint_service3">सेवा 3</string>
+    <string name="hint_service1_peer">सेवा 1 (साथी का IP)</string>
+    <string name="hint_service2_peer">सेवा 2 (साथी का IP)</string>
+    <string name="hint_service3_peer">सेवा 3 (साथी का IP)</string>
+
+    <string name="dlg_need_server">सर्वर का पता डालें</string>
+    <string name="dlg_need_static_ip">स्थिर मोड: सही IP पता डालें</string>
+    <string name="dlg_half_duplex">हाफ़ डुप्लेक्स अपलोड और डाउनलोड को अलग TCP कनेक्शन पर भेजता है। एक ही कनेक्शन से डेटा नहीं चलेगा: 2 या अधिक रखें, या हाफ़ डुप्लेक्स बंद करें।</string>
+    <string name="dlg_vpn_denied">VPN अनुमति नहीं मिली</string>
+    <string name="toast_saved">सहेजा गया</string>
+    <string name="log_title">लॉग</string>
+    <string name="log_empty">(लॉग खाली है)</string>
+    <string name="log_read_error">(लॉग पढ़ा नहीं जा सका: %s)</string>
+    <string name="version_native_missing">नेटिव लाइब्रेरी लोड नहीं हुई: %s</string>
+    <string name="kind_tv">टीवी</string>
+    <string name="kind_tablet">टैबलेट</string>
+    <string name="kind_phone">फ़ोन</string>
+
+    <string name="ping_no_vpn">VPN नहीं</string>
+    <string name="ping_no_reply">कोई उत्तर नहीं</string>
+    <string name="ping_icmp_denied">ICMP अवरुद्ध</string>
+    <string name="ping_bad_addr">गलत पता</string>
+    <string name="ping_error">त्रुटि %d</string>
+
+    <string name="test_need_ip">साथी क्लाइंट का IP डालें</string>
+    <string name="test_running_short">परीक्षण…</string>
+    <string name="test_running">परीक्षण: हर दिशा में %d MiB…</string>
+    <string name="test_error">त्रुटि: %s</string>
+    <string name="test_result">↑%1$s %2$s · ↓%3$s %4$s · %5$s · %6$s</string>
+    <string name="test_crc_ok">CRC ठीक</string>
+    <string name="test_crc_bad">CRC मेल नहीं</string>
+
+    <string name="pad_space">स्पेस</string>
+    <string name="pad_title_port">TCP पोर्ट</string>
+    <string name="pad_title_tcp">TCP कनेक्शन</string>
+    <string name="pad_title_static_ip">स्थिर IP</string>
+    <string name="pad_title_mask">सबनेट मास्क</string>
+    <string name="pad_title_gateway">गेटवे</string>
+    <string name="pad_title_dns">DNS सर्वर</string>
+    <string name="pad_title_splitnet">VPN सबनेट</string>
+    <string name="pad_title_server">सर्वर पता (IP या DNS)</string>
+    <string name="pad_title_service1">सेवा 1 (IP या DNS)</string>
+    <string name="pad_title_service2">सेवा 2 (IP या DNS)</string>
+    <string name="pad_title_service3">सेवा 3 (IP या DNS)</string>
+    <string name="pad_title_login">लॉगिन</string>
+    <string name="pad_title_password">पासवर्ड</string>
+    <string name="pad_title_hub">हब</string>
+    <string name="pad_title_profile">प्रोफ़ाइल का नाम</string>
+
+    <string name="qr_title">फ़ोन से सेट करें</string>
+    <string name="qr_hint">फ़ोन के कैमरे से कोड स्कैन करें - दोनों डिवाइस एक ही Wi-Fi पर होने चाहिए। पेज पर पूर्ण दबाने के बाद (या 5 मिनट बाद) सर्वर बंद हो जाता है।</string>
+    <string name="qr_left">सत्र %1$d:%2$02d में समाप्त</string>
+    <string name="qr_again">नया QR कोड (New QR)</string>
+    <string name="qr_expired">सत्र समाप्त</string>
+    <string name="qr_expired_hint">वेब सर्वर बंद है। फ़ोन से जारी रखने के लिए नया QR कोड बनाएँ।</string>
+    <string name="qr_done_toast">फ़ोन से सेटिंग्स लागू हुईं</string>
+    <string name="qr_error_start">वेब सर्वर शुरू नहीं हो सका: %s</string>
+    <string name="qr_error_no_ip">नेटवर्क पता नहीं मिला। डिवाइस को Wi-Fi से जोड़ें और फिर कोशिश करें।</string>
+
+    <string name="diag_title">डायग्नोस्टिक्स</string>
+    <string name="diag_open">डायग्नोस्टिक्स: पिंग और लिंक टेस्ट (Diagnostics)</string>
+    <string name="diag_hint">टनल के अंदर ICMP पिंग और दो-तरफ़ा लिंक टेस्ट। VPN कनेक्शन ज़रूरी है।</string>
+    <string name="diag_host_title">सेवा (IP या DNS नाम)</string>
+    <string name="diag_bench">ट्रांसफ़र टेस्ट की अनुमति (पोर्ट %1$d खोलता है)</string>
+    <string name="diag_bench_hint">डिफ़ॉल्ट रूप से बंद: चालू रहने पर VPN के भीतर कोई भी इस पोर्ट तक पहुँच सकता है।</string>
+    <string name="diag_results">परिणाम</string>
+    <string name="diag_no_results">अभी कुछ नहीं</string>
+    <string name="channel_line">चैनल: ↓ %1$s ↑ %2$s · %3$s</string>
+    <string name="channel_never">चैनल: अभी मापा नहीं</string>
+    <string name="ago_now">अभी-अभी</string>
+    <string name="ago_min">%1$d मिनट पहले</string>
+    <string name="ago_hour">%1$d घंटे पहले</string>
+    <string name="diag_foot">ARP द्वारा साथी ढूँढते समय पहला पिंग खो सकता है।</string>
+    <string name="toast_updated">फ़ोन से अपडेट हुआ</string>
+
+    <string name="lbl_mode">पता मोड</string>
+    <string name="btn_show">पासवर्ड दिखाएँ (Show)</string>
+    <string name="diag_need_host">पहले पता डालें</string>
+    <string name="web_err_save">सेटिंग्स सहेजी नहीं जा सकीं</string>
+    <string name="status_connected_short">कनेक्टेड (CONNECTED)</string>
+    <string name="status_connecting_short">कनेक्ट हो रहा है (CONNECTING)</string>
+    <string name="status_disconnected_short">कनेक्ट नहीं (NOT CONNECTED)</string>
+    <string name="status_error_short">त्रुटि (ERROR)</string>
+    <string name="status_reconnecting_short">फिर कनेक्ट (RECONNECTING)</string>
+
+    <string name="web_subtitle">zigEther · फ़ोन से सेटिंग्स</string>
+    <string name="web_link">पता</string>
+    <string name="web_password_kept">सहेजा है, खाली = न बदलें</string>
+    <string name="web_finish">पूर्ण करें (Finish)</string>
+    <string name="web_diag_hint">पिंग और लिंक टेस्ट टनल के अंदर चलते हैं; VPN कनेक्शन ज़रूरी है।</string>
+    <string name="web_done_title">पूर्ण (Done)</string>
+    <string name="web_done_text">सत्र बंद हो गया। यह पेज बंद कर सकते हैं - डिवाइस पर सर्वर रुक गया है।</string>
+    <string name="web_err_vpn_permission">डिवाइस पर एक बार VPN अनुमति दें, फिर यहाँ से कनेक्ट करें।</string>
+    <string name="web_err_need_server">सर्वर पता खाली है</string>
+</resources>

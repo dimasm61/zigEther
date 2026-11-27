@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Filipino. Technical terms stay in English; units are never translated. -->
+<resources>
+    <string name="qr_short">QR</string>
+    <string name="lbl_auth">Pagpapatotoo</string>
+    <string name="auth_anonymous">Anonymous</string>
+    <string name="auth_standard">Karaniwang password</string>
+    <string name="auth_cert">Sertipiko ng kliyente</string>
+    <string name="auth_hint_anonymous">Ang login ang pangalan ng user sa hub; walang password na ipinapadala.</string>
+    <string name="auth_hint_standard">Ang mga user ng Radius at NT domain ay dito rin pumapasok.</string>
+    <string name="auth_hint_cert">Ang key ay dapat PEM na walang password.</string>
+    <string name="btn_cert_choose">Pumili ng sertipiko (PEM)</string>
+    <string name="btn_key_choose">Pumili ng private key (PEM)</string>
+    <string name="btn_tunnel">Mga parameter ng tunnel</string>
+    <string name="btn_tunnel_hide">Itago ang mga parameter ng tunnel</string>
+    <string name="hint_login_anon">Pangalan ng user sa hub (anonymous)</string>
+    <string name="lbl_events">Mga pangyayari</string>
+    <string name="cert_none">walang napiling file</string>
+    <string name="cert_pick_failed">Hindi mabasa ang napiling file</string>
+
+    <string name="header_sub_phone">zigEther · kliyente sa telepono</string>
+    <string name="header_sub_tablet">zigEther · kliyente sa tablet</string>
+    <string name="settings_title">Mga setting</string>
+    <string name="settings_section_interface">Interface</string>
+    <string name="settings_language">Wika</string>
+    <string name="settings_about">Tungkol</string>
+    <string name="settings_about_text">SoftEther VPN client sa libsoftether (zig)</string>
+
+    <string name="action_ok">OK</string>
+    <string name="action_close">Isara</string>
+    <string name="action_clear">Burahin</string>
+    <string name="action_save">I-save</string>
+    <string name="action_log">Log</string>
+    <string name="action_connect">Kumonekta</string>
+    <string name="action_disconnect">Idiskonekta</string>
+    <string name="action_ping">Ping</string>
+    <string name="action_test">TEST</string>
+
+    <string name="session_line">sesyon: ↓ %1$s  ↑ %2$s</string>
+    <string name="status_disconnected">● HINDI KONEKTADO</string>
+    <string name="status_connecting">● KUMOKONEKTA</string>
+    <string name="status_connected">● KONEKTADO</string>
+    <string name="status_error">● ERROR</string>
+    <string name="status_disconnecting">● TINATANGGAL</string>
+
+    <string name="card_profile">Profile</string>
+    <string name="card_address">Virtual na address</string>
+    <string name="card_tunnel">Mga parameter ng tunnel</string>
+    <string name="card_routing">Ruta</string>
+    <string name="card_services_tv">Mga serbisyo sa home network (IP o DNS)</string>
+    <string name="card_services_phone">Mga serbisyo sa VPN (IP o DNS)</string>
+    <string name="card_services_tablet">Mga serbisyo sa VPN · ping at link test</string>
+
+    <string name="hint_profile_name">Pangalan ng profile</string>
+    <string name="hint_server">Server (IP o DNS name)</string>
+    <string name="hint_server_short">Server (IP o DNS)</string>
+    <string name="hint_port">Port</string>
+    <string name="hint_login">Login</string>
+    <string name="hint_password">Password</string>
+    <string name="hint_hub">Hub</string>
+    <string name="hint_ip">IP</string>
+    <string name="hint_mask">Mask</string>
+    <string name="hint_gateway">Gateway</string>
+    <string name="hint_tcp_conn">Mga TCP connection</string>
+    <string name="hint_tcp_short">TCP</string>
+    <string name="hint_dns_vpn">DNS (blangko = mula sa VPN)</string>
+    <string name="hint_dns_auto">DNS (blangko = awtomatiko)</string>
+    <string name="hint_splitnet">Hiwalay na subnet, hal. 10.10.7.0/24</string>
+
+    <string name="cb_half">Half duplex (hiwalay na TCP)</string>
+    <string name="cb_compress">Compression</string>
+    <string name="cb_noudp">Walang UDP acceleration</string>
+    <string name="cb_reconnect">Kumonekta ulit kapag nabigo</string>
+    <string name="cb_autoconnect">Kumonekta sa pagsisimula</string>
+    <string name="rb_dhcp">DHCP</string>
+    <string name="rb_static">Static</string>
+    <string name="cb_split_tv">VPN network lang</string>
+    <string name="cb_split_phone">VPN network lang (split tunnel)</string>
+
+    <string name="hint_service1">Serbisyo 1</string>
+    <string name="hint_service2">Serbisyo 2</string>
+    <string name="hint_service3">Serbisyo 3</string>
+    <string name="hint_service1_peer">Serbisyo 1 (IP ng kabilang dulo)</string>
+    <string name="hint_service2_peer">Serbisyo 2 (IP ng kabilang dulo)</string>
+    <string name="hint_service3_peer">Serbisyo 3 (IP ng kabilang dulo)</string>
+
+    <string name="dlg_need_server">Ilagay ang address ng server</string>
+    <string name="dlg_need_static_ip">Static mode: maglagay ng wastong IP address</string>
+    <string name="dlg_half_duplex">Inihihiwalay ng half duplex ang upload at download sa magkaibang TCP connection. Sa isang connection walang data na dumadaloy: magtakda ng 2 o higit pa, o patayin ang half duplex.</string>
+    <string name="dlg_vpn_denied">Hindi ibinigay ang pahintulot sa VPN</string>
+    <string name="toast_saved">Na-save</string>
+    <string name="log_title">Log</string>
+    <string name="log_empty">(blangko ang log)</string>
+    <string name="log_read_error">(hindi mabasa ang log: %s)</string>
+    <string name="version_native_missing">HINDI NA-load ANG NATIVE LIBRARY: %s</string>
+    <string name="kind_tv">TV</string>
+    <string name="kind_tablet">tablet</string>
+    <string name="kind_phone">telepono</string>
+
+    <string name="ping_no_vpn">walang VPN</string>
+    <string name="ping_no_reply">walang sagot</string>
+    <string name="ping_icmp_denied">Naka-block ang ICMP</string>
+    <string name="ping_bad_addr">maling address</string>
+    <string name="ping_error">error %d</string>
+
+    <string name="test_need_ip">ilagay ang IP ng kabilang kliyente</string>
+    <string name="test_running_short">test…</string>
+    <string name="test_running">test: %d MiB bawat direksyon…</string>
+    <string name="test_error">error: %s</string>
+    <string name="test_result">↑%1$s %2$s · ↓%3$s %4$s · %5$s · %6$s</string>
+    <string name="test_crc_ok">CRC ok</string>
+    <string name="test_crc_bad">HINDI TUGMA ANG CRC</string>
+
+    <string name="pad_space">espasyo</string>
+    <string name="pad_title_port">TCP port</string>
+    <string name="pad_title_tcp">Mga TCP connection</string>
+    <string name="pad_title_static_ip">Static IP</string>
+    <string name="pad_title_mask">Subnet mask</string>
+    <string name="pad_title_gateway">Gateway</string>
+    <string name="pad_title_dns">DNS server</string>
+    <string name="pad_title_splitnet">VPN subnet</string>
+    <string name="pad_title_server">Address ng server (IP o DNS)</string>
+    <string name="pad_title_service1">Serbisyo 1 (IP o DNS)</string>
+    <string name="pad_title_service2">Serbisyo 2 (IP o DNS)</string>
+    <string name="pad_title_service3">Serbisyo 3 (IP o DNS)</string>
+    <string name="pad_title_login">Login</string>
+    <string name="pad_title_password">Password</string>
+    <string name="pad_title_hub">Hub</string>
+    <string name="pad_title_profile">Pangalan ng profile</string>
+
+    <string name="qr_title">I-set up mula sa telepono</string>
+    <string name="qr_hint">I-scan ang code gamit ang camera ng telepono - dapat magkaparehong Wi-Fi ang dalawang device. Wala nang nakikinig pagkatapos pindutin ang Tapos sa pahina (o pagkatapos ng 5 minuto).</string>
+    <string name="qr_left">Magtatapos ang sesyon sa %1$d:%2$02d</string>
+    <string name="qr_again">Bagong QR code</string>
+    <string name="qr_expired">Tapos na ang sesyon</string>
+    <string name="qr_expired_hint">Huminto ang web server. Gumawa ng bagong QR code para magpatuloy mula sa telepono.</string>
+    <string name="qr_done_toast">Inilapat ang mga setting mula sa telepono</string>
+    <string name="qr_error_start">Hindi masimulan ang web server: %s</string>
+    <string name="qr_error_no_ip">Walang natagpuang network address. Ikonekta ang device sa Wi-Fi at subukan muli.</string>
+
+    <string name="diag_title">Diagnostics</string>
+    <string name="diag_open">Diagnostics: ping at link test</string>
+    <string name="diag_hint">ICMP ping at two-way link test sa loob ng tunnel. Kailangan ng VPN connection.</string>
+    <string name="diag_host_title">Serbisyo (IP o DNS name)</string>
+    <string name="diag_bench">Payagan ang transfer test (binubuksan ang port %1$d)</string>
+    <string name="diag_bench_hint">Naka-off bilang default: habang bukas, maaabot ng kahit sino sa VPN ang port na ito.</string>
+    <string name="diag_results">Mga resulta</string>
+    <string name="diag_no_results">wala pa</string>
+    <string name="channel_line">channel: ↓ %1$s ↑ %2$s · %3$s</string>
+    <string name="channel_never">channel: hindi pa sinusukat</string>
+    <string name="ago_now">ngayon lang</string>
+    <string name="ago_min">%1$d min ang nakalipas</string>
+    <string name="ago_hour">%1$d h ang nakalipas</string>
+    <string name="diag_foot">Maaaring mawala ang unang ping habang nire-resolve ng ARP ang kabilang dulo.</string>
+    <string name="toast_updated">Na-update mula sa telepono</string>
+
+    <string name="lbl_mode">Uri ng address</string>
+    <string name="btn_show">Ipakita ang password</string>
+    <string name="diag_need_host">Maglagay muna ng address</string>
+    <string name="web_err_save">Hindi ma-save ang mga setting</string>
+    <string name="status_connected_short">KONEKTADO</string>
+    <string name="status_connecting_short">KUMOKONEKTA</string>
+    <string name="status_disconnected_short">HINDI KONEKTADO</string>
+    <string name="status_error_short">ERROR</string>
+    <string name="status_reconnecting_short">KUMOKONEKTA ULIT</string>
+
+    <string name="web_subtitle">zigEther · mga setting mula sa telepono</string>
+    <string name="web_link">Address</string>
+    <string name="web_password_kept">naka-save, blangko = panatilihin</string>
+    <string name="web_finish">Tapos</string>
+    <string name="web_diag_hint">Ang ping at link test ay tumatakbo sa loob ng tunnel; kailangan ng VPN connection.</string>
+    <string name="web_done_title">Tapos</string>
+    <string name="web_done_text">Sarado na ang sesyon. Maaaring isara ang pahinang ito - huminto na ang server sa device.</string>
+    <string name="web_err_vpn_permission">Bigyan ng pahintulot sa VPN ang device nang isang beses, pagkatapos kumonekta mula dito.</string>
+    <string name="web_err_need_server">Blangko ang address ng server</string>
+</resources>

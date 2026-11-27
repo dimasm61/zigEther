@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">zigEther</string>
+
+    <!-- header -->
+    <string name="header_title">SoftEther VPN</string>
+    <string name="header_sub_tv">基于 SoftEtherZig</string>
+    <string name="header_sub_phone">zigEther · 手机客户端</string>
+    <string name="header_sub_tablet">zigEther · 平板客户端</string>
+    <string name="settings_title">设置</string>
+    <string name="settings_section_interface">界面</string>
+    <string name="settings_language">语言</string>
+    <string name="settings_about">关于</string>
+    <string name="settings_about_text">基于 libsoftether (zig) 的 SoftEther VPN 客户端</string>
+    <string name="lang_name_en">English</string>
+    <string name="lang_name_ru">Русский</string>
+    <string name="lang_name_ja">日本語</string>
+    <string name="lang_name_zh">中文</string>
+
+    <!-- generic actions -->
+    <string name="action_ok">OK (OK)</string>
+    <string name="action_close">关闭 (Close)</string>
+    <string name="action_clear">清除 (Clear)</string>
+    <string name="action_save">保存 (Save)</string>
+    <string name="action_log">日志 (Log)</string>
+    <string name="action_connect">连接 (Connect)</string>
+    <string name="action_disconnect">断开 (Disconnect)</string>
+    <string name="action_ping">Ping (Ping)</string>
+    <string name="action_test">TEST (TEST)</string>
+
+    <!-- connection status -->
+    <string name="status_disconnected">● 未连接 (NOT CONNECTED)</string>
+    <string name="status_connecting">● 连接中 (CONNECTING)</string>
+    <string name="status_connected">● 已连接 (CONNECTED)</string>
+    <string name="status_error">● 错误 (ERROR)</string>
+    <string name="status_disconnecting">● 正在断开 (DISCONNECTING)</string>
+
+    <!-- cards -->
+    <string name="card_profile">配置</string>
+    <string name="card_address">虚拟地址</string>
+    <string name="card_tunnel">隧道参数</string>
+    <string name="card_routing">路由</string>
+    <string name="card_services_tv">家庭网络服务 (IP 或 DNS 名)</string>
+    <string name="card_services_phone">VPN 内服务 (IP 或 DNS)</string>
+    <string name="card_services_tablet">VPN 内服务 · ping 与链路测试</string>
+
+    <!-- field hints -->
+    <string name="hint_profile_name">配置名称</string>
+    <string name="hint_server">服务器 (IP 或 DNS 名)</string>
+    <string name="hint_server_short">服务器 (IP 或 DNS)</string>
+    <string name="hint_port">端口</string>
+    <string name="hint_login">用户名</string>
+    <string name="hint_password">密码</string>
+    <string name="hint_hub">Hub</string>
+    <string name="hint_ip">IP</string>
+    <string name="hint_mask">掩码</string>
+    <string name="hint_gateway">网关</string>
+    <string name="hint_tcp_conn">TCP 连接数</string>
+    <string name="hint_tcp_short">TCP</string>
+    <string name="hint_mtu">MTU</string>
+    <string name="hint_dns_vpn">DNS (留空 = 从 VPN 获取)</string>
+    <string name="hint_dns_auto">DNS (留空 = 自动)</string>
+    <string name="hint_splitnet">VPN 网段，例如 10.10.7.0/24</string>
+
+    <!-- switches -->
+    <string name="rb_dhcp">DHCP</string>
+    <string name="rb_static">静态</string>
+    <string name="cb_half">Half duplex (分离 TCP)</string>
+    <string name="cb_compress">数据压缩</string>
+    <string name="cb_noudp">禁用 UDP 加速</string>
+    <string name="cb_reconnect">断线时自动重连</string>
+    <string name="cb_autoconnect">启动时自动连接</string>
+    <string name="cb_split_tv">仅 VPN 网络</string>
+    <string name="cb_split_phone">仅 VPN 网络 (分离隧道)</string>
+
+    <!-- service targets -->
+    <string name="hint_service1">服务 1</string>
+    <string name="hint_service2">服务 2</string>
+    <string name="hint_service3">服务 3</string>
+    <string name="hint_service1_peer">服务 1 (对端 IP)</string>
+    <string name="hint_service2_peer">服务 2 (对端 IP)</string>
+    <string name="hint_service3_peer">服务 3 (对端 IP)</string>
+
+    <!-- dialogs and toasts -->
+    <string name="dlg_need_server">请填写服务器地址</string>
+    <string name="dlg_need_static_ip">静态模式：请输入正确的 IP 地址</string>
+    <string name="dlg_half_duplex">Half duplex 会把上传和下载分到不同的 TCP 连接上。只用一个连接时数据无法传输：请设置为 2 个以上，或关闭 Half duplex。</string>
+    <string name="dlg_vpn_denied">未获得 VPN 权限</string>
+    <string name="toast_saved">已保存</string>
+    <string name="log_title">日志</string>
+    <string name="log_empty">(日志为空)</string>
+    <string name="log_read_error">(无法读取日志: %s)</string>
+    <string name="version_native_missing">本地库未加载: %s</string>
+    <string name="kind_tv">电视</string>
+    <string name="kind_tablet">平板</string>
+    <string name="kind_phone">手机</string>
+
+    <!-- ping -->
+    <string name="ping_no_vpn">无 VPN</string>
+    <string name="ping_no_reply">无响应</string>
+    <string name="ping_icmp_denied">ICMP 被禁止</string>
+    <string name="ping_bad_addr">地址无效</string>
+    <string name="ping_error">错误 %d</string>
+    <string name="unit_ms">%d ms</string>
+
+    <!-- link test -->
+    <string name="test_need_ip">请输入对端客户端的 IP</string>
+    <string name="test_running">测试：每个方向 %d MiB…</string>
+    <string name="test_error">错误: %s</string>
+    <string name="test_result">↑%1$s %2$s · ↓%3$s %4$s · %5$s · %6$s</string>
+    <string name="test_crc_ok">CRC ok</string>
+    <string name="test_crc_bad">CRC 校验失败</string>
+    <string name="unit_mib">%.1f MiB</string>
+    <string name="unit_sec">%.1f s</string>
+    <string name="unit_mbit">%.1f Mbps</string>
+
+    <!-- tunnel state details -->
+
+    <!-- units -->
+    <string name="speed_bit">%d bit/s</string>
+    <string name="speed_kbit">%d kbps</string>
+    <string name="speed_mbit">%.1f Mbps</string>
+    <string name="bytes_b">%d B</string>
+    <string name="bytes_kib">%d KiB</string>
+    <string name="bytes_mib">%.1f MiB</string>
+    <string name="bytes_gib">%.2f GiB</string>
+
+    <!-- on-screen pads (TV) -->
+    <string name="pad_space">空格</string>
+    <string name="pad_title_port">TCP 端口</string>
+    <string name="pad_title_tcp">TCP 连接数</string>
+    <string name="pad_title_static_ip">静态 IP</string>
+    <string name="pad_title_mask">子网掩码</string>
+    <string name="pad_title_gateway">网关</string>
+    <string name="pad_title_dns">DNS 服务器</string>
+    <string name="pad_title_splitnet">VPN 网段</string>
+    <string name="pad_title_server">服务器地址 (IP 或 DNS 名)</string>
+    <string name="pad_title_service1">服务 1 (IP 或 DNS 名)</string>
+    <string name="pad_title_service2">服务 2 (IP 或 DNS 名)</string>
+    <string name="pad_title_service3">服务 3 (IP 或 DNS 名)</string>
+    <string name="pad_title_login">用户名</string>
+    <string name="pad_title_password">密码</string>
+    <string name="pad_title_hub">Hub</string>
+    <string name="pad_title_profile">配置名称</string>
+
+    <!-- QR 会话：从手机配置 -->
+    <string name="qr_title">从手机配置</string>
+    <string name="qr_hint">用手机相机扫描二维码（两台设备需在同一 Wi-Fi）。在页面上点击“完成”或 5 分钟后，服务器将停止。</string>
+    <string name="qr_left">会话剩余 %1$d:%2$02d</string>
+    <string name="qr_again">新的二维码 (New QR code)</string>
+    <string name="qr_expired">会话已过期</string>
+    <string name="qr_expired_hint">Web 服务器已停止。请创建新的二维码继续配置。</string>
+    <string name="qr_done_toast">已从手机应用设置</string>
+    <string name="qr_error_start">无法启动 Web 服务器：%s</string>
+    <string name="qr_error_no_ip">未找到网络地址。请将设备连接到 Wi-Fi 后重试。</string>
+
+    <!-- 诊断界面（ping + 链路测试） -->
+    <string name="diag_title">诊断</string>
+    <string name="diag_open">诊断：ping 与链路测试 (Diagnostics: ping and link test)</string>
+    <string name="diag_hint">在隧道内执行 ICMP ping 和双向链路测试，需要已建立的 VPN 连接。</string>
+    <string name="diag_host_title">服务（IP 或域名）</string>
+    <string name="diag_foot">ARP 解析期间第一个 ping 包可能丢失。</string>
+    <string name="toast_updated">已从手机更新</string>
+
+    <!-- 手机页面 -->
+    <string name="web_subtitle">zigEther · 从手机配置</string>
+    <string name="web_link">地址</string>
+    <string name="web_password_kept">已保存 - 留空表示不修改</string>
+    <string name="web_finish">完成 (Finish)</string>
+    <string name="web_diag_hint">ping 与链路测试在隧道内执行，需要已建立的 VPN 连接。</string>
+    <string name="web_done_title">完成</string>
+    <string name="web_done_text">会话已关闭。可以关闭此页面 - 设备上的服务器已停止。</string>
+    <string name="web_err_vpn_permission">请先在设备上允许一次 VPN，然后从这里连接。</string>
+    <string name="web_err_need_server">服务器地址为空</string>
+    <string name="qr_short">QR</string>
+    <string name="lbl_auth">认证方式</string>
+    <string name="auth_anonymous">匿名</string>
+    <string name="auth_standard">密码登录</string>
+    <string name="auth_cert">客户端证书</string>
+    <string name="auth_hint_anonymous">登录名就是集线器用户名，不发送密码。</string>
+    <string name="auth_hint_standard">Radius 和 NT 域用户也使用此项。</string>
+    <string name="auth_hint_cert">私钥必须是不带密码的 PEM 文件。</string>
+    <string name="btn_cert_choose">选择证书 (PEM)</string>
+    <string name="btn_key_choose">选择私钥 (PEM)</string>
+    <string name="btn_tunnel">隧道参数 (Tunnel parameters)</string>
+    <string name="btn_tunnel_hide">收起隧道参数 (Hide tunnel parameters)</string>
+    <string name="lbl_events">事件</string>
+    <string name="cert_none">未选择文件</string>
+    <string name="cert_pick_failed">无法读取所选文件</string>
+    <string name="hint_login_anon">集线器用户名（匿名）</string>
+</resources>

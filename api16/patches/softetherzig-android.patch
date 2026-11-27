@@ -1,0 +1,884 @@
+diff --git a/build.zig b/build.zig
+index cc343d3..13f2767 100644
+--- a/build.zig
++++ b/build.zig
+@@ -25,9 +25,18 @@ fn pathExists(path: []const u8) bool {
+ 
+ pub fn build(b: *std.Build) void {
+     const target = b.standardTargetOptions(.{});
+-    const optimize = b.standardOptimizeOption(.{
+-        .preferred_optimize_mode = .ReleaseFast,
+-    });
++    const optimize = blk: {
++        // Upstream: b.standardOptimizeOption(.{ .preferred_optimize_mode = .ReleaseFast })
++        // Patched for the Android TV client (softetherzig-tv): the uv-bundled
++        // zig 0.15.2 ignores `--release=<mode>` and always yields the preferred
++        // mode, so allow an explicit override via -Dopt=<small|safe|fast|debug>.
++        const base = b.standardOptimizeOption(.{
++            .preferred_optimize_mode = .ReleaseFast,
++        });
++        const o = b.option([]const u8, "opt", "Override optimize mode: Debug|ReleaseSafe|ReleaseFast|ReleaseSmall") orelse break :blk base;
++        break :blk std.meta.stringToEnum(std.builtin.OptimizeMode, o) orelse base;
++    };
++
+ 
+     const target_os = target.result.os.tag;
+     const target_abi = target.result.abi;
+@@ -297,11 +306,18 @@ pub fn build(b: *std.Build) void {
+             defer builder.allocator.free(arch_include);
+             step.addSystemIncludePath(.{ .cwd_relative = arch_include });
+ 
+-            // Determine API level (default 21)
+-            const api_level = if (std.process.getEnvVarOwned(builder.allocator, "ANDROID_API_LEVEL")) |level| blk: {
+-                defer builder.allocator.free(level);
+-                break :blk level;
+-            } else |_| "21";
++            // Determine API level (default 21).
++            // NOTE (softetherzig-tv patch): upstream freed this string via
++            // `defer` inside the block, then used the dangling slice — the
++            // resulting "-L .../arm-linux-androideabi/o<garbage>" broke the
++            // link. Do not free it; a build-script leak is harmless.
++            const api_level: []const u8 = std.process.getEnvVarOwned(builder.allocator, "ANDROID_API_LEVEL") catch "21";
++
++            // The NDK headers otherwise assume `__ANDROID_API_FUTURE__` when the
++            // macro is absent, which makes inline wrappers reference symbols
++            // missing on Android 5.0. Pin it to the requested level for every
++            // C source we compile (zlib, our API-21 shims).
++            step.root_module.addCMacro("__ANDROID_API__", api_level);
+ 
+             // Compute NDK lib dir for system libs (liblog, libc, libm, libdl)
+             const ndk_lib_dir = std.fs.path.join(builder.allocator, &[_][]const u8{ sysroot, "usr", "lib", arch_triple, api_level }) catch return;
+@@ -346,6 +362,12 @@ pub fn build(b: *std.Build) void {
+                 setupAndroidNdk(builder, step, arch);
+                 step.addLibraryPath(.{ .cwd_relative = and_lib });
+                 step.addIncludePath(.{ .cwd_relative = and_inc });
++                // API-21 compatibility shims (getentropy/preadv64/pwritev64).
++                // Patched in softetherzig-tv; see native/android_shim.c.
++                step.addCSourceFile(.{
++                    .file = builder.path("../native/android_shim.c"),
++                    .flags = &.{ "-std=c99", "-fno-sanitize=undefined" },
++                });
+                 step.linkSystemLibrary2("ssl", .{ .use_pkg_config = .no, .preferred_link_mode = .static });
+                 step.linkSystemLibrary2("crypto", .{ .use_pkg_config = .no, .preferred_link_mode = .static });
+                 step.linkSystemLibrary2("log", .{ .use_pkg_config = .no, .preferred_link_mode = .dynamic });
+diff --git a/include/softether.h b/include/softether.h
+index dba0ee2..352e0dc 100644
+--- a/include/softether.h
++++ b/include/softether.h
+@@ -143,6 +143,30 @@ softether_client_t softether_create_certificate(
+     uint32_t key_pem_len
+ );
+ 
++/**
++ * Create a client for any auth mode in one call.
++ *
++ * @param mode 0 = anonymous, 1 = password (hashed), 2 = plain password
++ *             (Radius/NT domain is decided by the server), 3 = client certificate
++ * @param username hub user name; required by SoftEther in every mode (the
++ *             certificate only replaces the password)
++ * @param password credential for modes 1/2, ignored otherwise (may be "")
++ * @param cert_pem/key_pem PEM bytes for mode 3, NULL otherwise
++ * @return Client handle, or NULL on failure.
++ */
++softether_client_t softether_create_auth(
++    const char* server,
++    uint16_t port,
++    const char* hub,
++    const char* username,
++    const char* password,
++    uint8_t mode,
++    const uint8_t* cert_pem,
++    uint32_t cert_pem_len,
++    const uint8_t* key_pem,
++    uint32_t key_pem_len
++);
++
+ /** Destroy a client and free all resources. Safe to call with NULL. */
+ void softether_destroy(softether_client_t client);
+ 
+diff --git a/src/cedar/client/auth_handler.zig b/src/cedar/client/auth_handler.zig
+index 0ddcc73..f47c640 100644
+--- a/src/cedar/client/auth_handler.zig
++++ b/src/cedar/client/auth_handler.zig
+@@ -148,6 +148,7 @@ pub fn run(client: *VpnClient) !void {
+         .anonymous => softether_proto.buildAnonymousAuth(
+             client.allocator,
+             client.config.hub_name,
++            client.config.auth_username,
+             server_ip,
+             server_hostname,
+             client.config.udp_acceleration,
+@@ -159,6 +160,7 @@ pub fn run(client: *VpnClient) !void {
+             cert.cert_data,
+             cert.key_data,
+             client.config.hub_name,
++            client.config.auth_username,
+             &hello.random,
+             server_ip,
+             server_hostname,
+@@ -379,8 +381,8 @@ fn runRedirect(
+     const username = switch (client.config.auth) {
+         .password => |p| p.username,
+         .plain_password => |p| p.username,
+-        .anonymous => "anonymous",
+-        .certificate => "certificate",
++        .anonymous => client.config.auth_username orelse "anonymous",
++        .certificate => client.config.auth_username orelse "certificate",
+     };
+ 
+     // Redo authentication with ticket
+diff --git a/src/cedar/client/session_setup.zig b/src/cedar/client/session_setup.zig
+index eae0ced..24b116b 100644
+--- a/src/cedar/client/session_setup.zig
++++ b/src/cedar/client/session_setup.zig
+@@ -28,8 +28,8 @@ fn createSession(client: *VpnClient) void {
+         const username = switch (client.config.auth) {
+             .password => |p| p.username,
+             .plain_password => |p| p.username,
+-            .anonymous => "anonymous",
+-            .certificate => "certificate",
++            .anonymous => client.config.auth_username orelse "anonymous",
++            .certificate => client.config.auth_username orelse "certificate",
+         };
+         const options = SessionOptions{
+             .host = client.config.server_address,
+diff --git a/src/cedar/client/vpn_client.zig b/src/cedar/client/vpn_client.zig
+index 6847187..f51a921 100644
+--- a/src/cedar/client/vpn_client.zig
++++ b/src/cedar/client/vpn_client.zig
+@@ -196,6 +196,10 @@ pub const ClientConfig = struct {
+ 
+     // TLS settings
+     verify_certificate: bool = true,
++    /// Username for the auth modes that carry no credentials of their own
++    /// (anonymous / certificate). SoftEther looks the hub user up by this name,
++    /// so it has to come from the caller - the certificate CN is only a hint.
++    auth_username: ?[]const u8 = null,
+ 
+     // Routing
+     routing: RoutingConfig = .{},
+@@ -613,12 +617,6 @@ pub const VpnClient = struct {
+ 
+         self.state = .disconnected;
+ 
+-        // === SIGNAL DONE (last thing — after all cleanup) ===
+-        // Main thread's performDisconnect monitors data_loop_running.
+-        // By the time it reads false, all resources are already freed.
+-        self.data_loop_thread = null;
+-        @atomicStore(bool, &self.data_loop_running, false, .release);
+-
+         // === Fire disconnect events + auto-reconnect ===
+         // The disconnect_reason is already set (by health check or error path).
+         if (self.event_callback) |cb| {
+@@ -636,6 +634,17 @@ pub const VpnClient = struct {
+         {
+             self.scheduleReconnect();
+         }
++
++        // === SIGNAL DONE - must stay the LAST statement of this thread ===
++        // softether_run_data_loop() polls data_loop_running and returns the
++        // moment it clears; the FFI caller may destroy the client right after
++        // (Android: SeVpnService.shutdown -> softether_destroy). Everything
++        // above still touches `self`: the event callbacks re-enter Java through
++        // JNI. Signalling before them used the client after free and ended in
++        // SIGSEGV on Android after a long transfer.
++        // The thread handle is deliberately NOT cleared here: the joining side
++        // (performDisconnect / deinit) must still be able to join this thread.
++        @atomicStore(bool, &self.data_loop_running, false, .release);
+     }
+ 
+     pub fn disconnect(self: *Self) ClientError!void {
+@@ -1319,7 +1328,25 @@ pub const VpnClient = struct {
+                     }
+                 } else if (response.msg_type == .ack and loop_state.dhcp.state == .request_sent) {
+                     std.log.info("Received DHCP Ack", .{});
+-                    loop_state.configure(response.config.ip_address, response.config.gateway);
++                    // A static address must win over the pool address: on Android
++                    // the host (VpnService) owns the interface address, and if the
++                    // library announces a pool IP instead, ARP for the real address
++                    // is never answered and peers cannot reach us.
++                    var cfg_ip = response.config.ip_address;
++                    var cfg_gw = response.config.gateway;
++                    if (self.config.static_ip) |sip| {
++                        if (sip.ipv4_address) |s| {
++                            if (parseIpv4(s)) |v| {
++                                cfg_ip = @byteSwap(v);
++                                if (sip.ipv4_gateway) |g| {
++                                    if (parseIpv4(g)) |gv| cfg_gw = @byteSwap(gv);
++                                }
++                                const sip_l = tunnel_mod.formatIpForLog(cfg_ip);
++                                std.log.info("DHCP: keeping static address {d}.{d}.{d}.{d} (pool offered another)", .{ sip_l.a, sip_l.b, sip_l.c, sip_l.d });
++                            }
++                        }
++                    }
++                    loop_state.configure(cfg_ip, cfg_gw);
+                     loop_state.dhcp.state = .configured;
+                     is_configured.* = true;
+                     self.assigned_ip = loop_state.our_ip;
+@@ -1348,18 +1375,18 @@ pub const VpnClient = struct {
+ 
+                     if (adapter.real_adapter) |*real| {
+                         if (real.device) |dev| {
+-                            dev.configure(response.config.ip_address, response.config.subnet_mask, response.config.gateway) catch |err| {
++                            dev.configure(cfg_ip, response.config.subnet_mask, cfg_gw) catch |err| {
+                                 std.log.err("Failed to configure interface: {}", .{err});
+                             };
+                         }
+                     }
+ 
+                     {
+-                        const ip = tunnel_mod.formatIpForLog(response.config.ip_address);
++                        const ip = tunnel_mod.formatIpForLog(cfg_ip);
+                         std.log.info("IP Address {d}.{d}.{d}.{d}", .{ ip.a, ip.b, ip.c, ip.d });
+                     }
+                     {
+-                        const gw = tunnel_mod.formatIpForLog(response.config.gateway);
++                        const gw = tunnel_mod.formatIpForLog(cfg_gw);
+                         std.log.info("Router {d}.{d}.{d}.{d}", .{ gw.a, gw.b, gw.c, gw.d });
+                     }
+                     {
+@@ -1807,6 +1834,34 @@ pub const VpnClient = struct {
+             }
+         }
+ 
++        // Static address: the host owns the interface IP, so the tunnel must be
++        // usable immediately — without waiting for a DHCP ACK that a server with
++        // DHCP disabled will never send. The DISCOVER above still goes out for
++        // session registration; if an ACK does arrive, the handler below keeps
++        // this static address (see the .ack branch).
++        if (self.config.static_ip) |sip| {
++            if (sip.ipv4_address) |s| {
++                if (parseIpv4(s)) |v| {
++                    const ip_be: u32 = @byteSwap(v);
++                    var gw_be: u32 = 0;
++                    if (sip.ipv4_gateway) |g| {
++                        if (parseIpv4(g)) |gv| gw_be = @byteSwap(gv);
++                    }
++                    loop_state.configure(ip_be, gw_be);
++                    loop_state.dhcp.state = .configured;
++                    is_configured = true;
++                    self.assigned_ip = ip_be;
++                    self.gateway_ip = gw_be;
++                    self.assigned_mask = if (sip.ipv4_netmask) |nm|
++                        (if (parseIpv4(nm)) |nmv| @byteSwap(nmv) else 0xFFFFFF00)
++                    else
++                        0xFFFFFF00;
++                    const spl = tunnel_mod.formatIpForLog(ip_be);
++                    std.log.info("Static IP configured without DHCP: {d}.{d}.{d}.{d}", .{ spl.a, spl.b, spl.c, spl.d });
++                }
++            }
++        }
++
+         // Reset IPv6 state (handles reconnect: old ipv6_configured/retry_count
+         // must not carry over from a prior session)
+         self.ipv6_configured = false;
+@@ -2541,12 +2596,32 @@ pub const VpnClient = struct {
+                                             diag.tun_reads += 1;
+                                             diag.tun_bytes += ip_len;
+                                             const gw_mac = loop_state.gateway_mac orelse blk: {
+-                                                var random_mac: [6]u8 = undefined;
+-                                                std.crypto.random.bytes(&random_mac);
+-                                                random_mac[0] = (random_mac[0] & 0xFE) | 0x02;
+-                                                break :blk random_mac;
++                                                // Unknown gateway: broadcast instead of a
++                                                // random MAC (the hub would drop those).
++                                                break :blk [6]u8{ 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
+                                             };
+-                                            if (tunnel_mod.wrapIpInEthernet(tun_read_bufs[outbound_count][0..ip_len], gw_mac, mac, &outbound_eth_bufs[outbound_count])) |eth_frame| {
++                                            // Same-segment peers must be addressed by their
++                                            // own MAC — the hub switches frames by MAC, so
++                                            // sending everything to the gateway makes other
++                                            // VPN clients / static virtual hosts unreachable.
++                                            var dst_mac = gw_mac;
++                                            const pkt = tun_read_bufs[outbound_count][0..ip_len];
++                                            const dst_ip = tunnel_mod.ipv4Dst(pkt);
++                                            if (dst_ip != 0 and dst_ip != loop_state.our_gateway and
++                                                dst_ip != loop_state.server_ip)
++                                            {
++                                                if (loop_state.lookupMac(dst_ip)) |peer_mac| {
++                                                    dst_mac = peer_mac;
++                                                } else if (loop_state.shouldArpNow(dst_ip, std.time.milliTimestamp())) {
++                                                    var arp_req: [64]u8 = undefined;
++                                                    const arp_len = adapter_mod.buildArpRequest(mac, loop_state.our_ip, dst_ip, &arp_req) catch 0;
++                                                    if (arp_len > 0) {
++                                                        const arp_blocks = [_][]const u8{arp_req[0..arp_len]};
++                                                        send_helper.get().sendBlocks(&arp_blocks) catch {};
++                                                    }
++                                                }
++                                            }
++                                            if (tunnel_mod.wrapIpInEthernet(pkt, dst_mac, mac, &outbound_eth_bufs[outbound_count])) |eth_frame| {
+                                                 diag.eth_pkts += 1;
+                                                 diag.eth_bytes += eth_frame.len;
+                                                 if (eth_frame.len >= 200) {
+diff --git a/src/cedar/protocol/auth.zig b/src/cedar/protocol/auth.zig
+index 001ab1d..455db81 100644
+--- a/src/cedar/protocol/auth.zig
++++ b/src/cedar/protocol/auth.zig
+@@ -503,7 +503,9 @@ pub fn signWithPrivateKey(allocator: Allocator, key_pem: []const u8, data: []con
+         return CertError.SigningFailed;
+     defer ssl.EVP_MD_CTX_free(md_ctx);
+ 
+-    if (ssl.EVP_DigestSignInit(md_ctx, null, ssl.EVP_sha256(), null, pkey) != 1)
++    // SoftEther verifies this signature with RsaVerifyEx(c->Random, SHA1_SIZE,
++    // sign, key, bits) on the server side - SHA1 is not a choice here.
++    if (ssl.EVP_DigestSignInit(md_ctx, null, ssl.EVP_sha1(), null, pkey) != 1)
+         return CertError.SigningFailed;
+ 
+     if (ssl.EVP_DigestSignUpdate(md_ctx, data.ptr, data.len) != 1)
+diff --git a/src/cedar/protocol/client_identity.zig b/src/cedar/protocol/client_identity.zig
+new file mode 100644
+index 0000000..92ada81
+--- /dev/null
++++ b/src/cedar/protocol/client_identity.zig
+@@ -0,0 +1,47 @@
++//! What the client reports about itself to the server.
++//!
++//! The SoftEther server shows these values in its session window ("Client ...
++//! (Reported)" fields). The Android host fills them via
++//! `softether_set_client_identity()`; the local socket address is captured by
++//! the TLS layer right after connect.
++
++/// Local IPv4 address of the socket that talks to the server, network byte order.
++pub var local_ipv4: u32 = 0;
++/// Local TCP port of that socket, host byte order.
++pub var local_port: u16 = 0;
++
++var hostname_buf: [64]u8 = undefined;
++var hostname_len: usize = 0;
++
++var os_name_buf: [32]u8 = undefined;
++var os_name_len: usize = 0;
++
++var os_ver_buf: [64]u8 = undefined;
++var os_ver_len: usize = 0;
++
++fn copyInto(dst: []u8, src: []const u8) usize {
++    const n = @min(dst.len, src.len);
++    @memcpy(dst[0..n], src[0..n]);
++    return n;
++}
++
++pub fn setHostname(s: []const u8) void {
++    hostname_len = copyInto(&hostname_buf, s);
++}
++
++pub fn setOs(name: []const u8, version: []const u8) void {
++    os_name_len = copyInto(&os_name_buf, name);
++    os_ver_len = copyInto(&os_ver_buf, version);
++}
++
++pub fn hostname() ?[]const u8 {
++    return if (hostname_len == 0) null else hostname_buf[0..hostname_len];
++}
++
++pub fn osName() ?[]const u8 {
++    return if (os_name_len == 0) null else os_name_buf[0..os_name_len];
++}
++
++pub fn osVersion() ?[]const u8 {
++    return if (os_ver_len == 0) null else os_ver_buf[0..os_ver_len];
++}
+diff --git a/src/cedar/protocol/softether_protocol.zig b/src/cedar/protocol/softether_protocol.zig
+index fd459d2..7b95993 100644
+--- a/src/cedar/protocol/softether_protocol.zig
++++ b/src/cedar/protocol/softether_protocol.zig
+@@ -16,7 +16,8 @@ const Allocator = mem.Allocator;
+ const crypto = std.crypto;
+ 
+ const pack = @import("pack.zig");
+-pub const Pack = pack.Pack;
++pub const client_identity = @import("client_identity.zig");
++const Pack = pack.Pack;
+ const rpc = @import("rpc.zig");
+ const auth_mod = @import("auth.zig");
+ 
+@@ -193,19 +194,23 @@ fn fpClientStr(fp: ?*const ProtocolFingerprint) []const u8 {
+ }
+ 
+ /// Resolve client_ver with fingerprint override.
++///
++/// SoftEther carries version/build numbers **byte-swapped** on the wire: the
++/// server stores the pack value and prints `Endian32(ver) / 100`. Sending a
++/// plain 444 makes the server show "31541821.44" instead of "4.44".
+ fn fpClientVer(fp: ?*const ProtocolFingerprint) u32 {
+     if (fp) |f| {
+-        if (f.client_ver) |v| return v;
++        if (f.client_ver) |v| return @byteSwap(v);
+     }
+-    return Protocol.client_ver;
++    return @byteSwap(Protocol.client_ver);
+ }
+ 
+-/// Resolve client_build with fingerprint override.
++/// Resolve client_build with fingerprint override (byte-swapped, see fpClientVer).
+ fn fpClientBuild(fp: ?*const ProtocolFingerprint) u32 {
+     if (fp) |f| {
+-        if (f.client_build) |v| return v;
++        if (f.client_build) |v| return @byteSwap(v);
+     }
+-    return Protocol.client_build;
++    return @byteSwap(Protocol.client_build);
+ }
+ 
+ /// Resolve OS info with fingerprint override.
+@@ -675,20 +680,23 @@ pub fn buildPasswordAuth(
+     const os_info = fpOsInfo(fp);
+     try auth_pack.addStr("ClientProductName", fpClientStr(fp));
+     try auth_pack.addStr("ServerProductName", "");
+-    try auth_pack.addStr("ClientOsName", os_info.name);
+-    try auth_pack.addStr("ClientOsVer", os_info.version);
++    try auth_pack.addStr("ClientOsName", client_identity.osName() orelse os_info.name);
++    try auth_pack.addStr("ClientOsVer", client_identity.osVersion() orelse os_info.version);
+     try auth_pack.addStr("ClientOsProductId", "");
+-    try auth_pack.addStr("ClientHostname", fpClientHostname(fp));
++    try auth_pack.addStr("ClientHostname", client_identity.hostname() orelse fpClientHostname(fp));
+     try auth_pack.addStr("ServerHostname", server_hostname);
+     try auth_pack.addStr("ProxyHostname", "");
+     try auth_pack.addData("UniqueId", &cedar_unique_id);
++    std.log.debug("IDENT ver=0x{x:0>8} build=0x{x:0>8} ip=0x{x:0>8} port={d}", .{
++        fpClientVer(fp), fpClientBuild(fp), client_identity.local_ipv4, client_identity.local_port,
++    });
+     try auth_pack.addInt("ClientProductVer", fpClientVer(fp));
+     try auth_pack.addInt("ClientProductBuild", fpClientBuild(fp));
+     try auth_pack.addInt("ServerProductVer", 0);
+     try auth_pack.addInt("ServerProductBuild", 0);
+-    try addPackIp32(&auth_pack, "ClientIpAddress", 0);
++    try addPackIp32(&auth_pack, "ClientIpAddress", client_identity.local_ipv4);
+     try auth_pack.addData("ClientIpAddress6", &([_]u8{0} ** 16));
+-    try auth_pack.addInt("ClientPort", 0);
++    try auth_pack.addInt("ClientPort", @byteSwap(@as(u32, client_identity.local_port)));
+     try addPackIp32(&auth_pack, "ServerIpAddress", server_ip);
+     try auth_pack.addData("ServerIpAddress6", &([_]u8{0} ** 16));
+     try auth_pack.addInt("ServerPort2", 0);
+@@ -775,7 +783,7 @@ pub fn buildPlainsPasswordAuth(
+     try auth_pack.addStr("ClientOsName", os_info_anon.name);
+     try auth_pack.addStr("ClientOsVer", os_info_anon.version);
+     try auth_pack.addStr("ClientOsProductId", "");
+-    try auth_pack.addStr("ClientHostname", fpClientHostname(fp));
++    try auth_pack.addStr("ClientHostname", client_identity.hostname() orelse fpClientHostname(fp));
+     try auth_pack.addStr("ServerHostname", server_hostname);
+     try auth_pack.addStr("ProxyHostname", "");
+     try auth_pack.addData("UniqueId", &unique_id);
+@@ -787,9 +795,9 @@ pub fn buildPlainsPasswordAuth(
+     try auth_pack.addBool("ClientIpAddress@ipv6_bool", false);
+     try auth_pack.addData("ClientIpAddress@ipv6_array", &[_]u8{0} ** 16);
+     try auth_pack.addInt("ClientIpAddress@ipv6_scope_id", 0);
+-    try auth_pack.addInt("ClientIpAddress", 0);
++    try auth_pack.addInt("ClientIpAddress", client_identity.local_ipv4);
+     try auth_pack.addData("ClientIpAddress6", &[_]u8{0} ** 16);
+-    try auth_pack.addInt("ClientPort", 0);
++    try auth_pack.addInt("ClientPort", @byteSwap(@as(u32, client_identity.local_port)));
+ 
+     try auth_pack.addBool("ServerIpAddress@ipv6_bool", false);
+     try auth_pack.addData("ServerIpAddress@ipv6_array", &[_]u8{0} ** 16);
+@@ -904,7 +912,7 @@ pub fn buildPasswordAuthWithHash(
+     try auth_pack.addStr("ClientOsName", os_info2.name);
+     try auth_pack.addStr("ClientOsVer", os_info2.version);
+     try auth_pack.addStr("ClientOsProductId", "");
+-    try auth_pack.addStr("ClientHostname", fpClientHostname(fp));
++    try auth_pack.addStr("ClientHostname", client_identity.hostname() orelse fpClientHostname(fp));
+     try auth_pack.addStr("ServerHostname", server_hostname);
+     try auth_pack.addStr("ProxyHostname", "");
+     try auth_pack.addData("UniqueId", &cedar_unique_id);
+@@ -912,9 +920,9 @@ pub fn buildPasswordAuthWithHash(
+     try auth_pack.addInt("ClientProductBuild", fpClientBuild(fp));
+     try auth_pack.addInt("ServerProductVer", 0);
+     try auth_pack.addInt("ServerProductBuild", 0);
+-    try addPackIp32(&auth_pack, "ClientIpAddress", 0);
++    try addPackIp32(&auth_pack, "ClientIpAddress", client_identity.local_ipv4);
+     try auth_pack.addData("ClientIpAddress6", &([_]u8{0} ** 16));
+-    try auth_pack.addInt("ClientPort", 0);
++    try auth_pack.addInt("ClientPort", @byteSwap(@as(u32, client_identity.local_port)));
+     try addPackIp32(&auth_pack, "ServerIpAddress", server_ip);
+     try auth_pack.addData("ServerIpAddress6", &([_]u8{0} ** 16));
+     try auth_pack.addInt("ServerPort2", 0);
+@@ -944,6 +952,7 @@ pub fn buildPasswordAuthWithHash(
+ pub fn buildAnonymousAuth(
+     allocator: Allocator,
+     hub_name: []const u8,
++    username_in: ?[]const u8,
+     server_ip: u32,
+     server_hostname: []const u8,
+     udp_accel: bool,
+@@ -960,7 +969,7 @@ pub fn buildAnonymousAuth(
+ 
+     try auth_pack.addStr("method", "login");
+     try auth_pack.addStr("hubname", hub_name);
+-    try auth_pack.addStr("username", "anonymous");
++    try auth_pack.addStr("username", username_in orelse "anonymous");
+     try auth_pack.addInt("authtype", @intFromEnum(AuthType.anonymous));
+ 
+     try auth_pack.addStr("client_str", fpClientStr(fp));
+@@ -1011,6 +1020,7 @@ pub fn buildCertificateAuth(
+     cert_pem: []const u8,
+     key_pem: []const u8,
+     hub_name: []const u8,
++    username_in: ?[]const u8,
+     server_random: *const [Protocol.sha1_size]u8,
+     server_ip: u32,
+     server_hostname: []const u8,
+@@ -1023,8 +1033,15 @@ pub fn buildCertificateAuth(
+ 
+     const fp = opts.fingerprint;
+ 
+-    const username = auth_mod.extractCertCommonName(allocator, cert_pem) catch "certificate_user";
+-    defer if (!mem.eql(u8, username, "certificate_user")) allocator.free(username);
++    // The hub user is identified by name; the certificate only replaces the
++    // password. Fall back to the certificate CN when the caller has none.
++    var cn_owned: ?[]u8 = null;
++    const username: []const u8 = username_in orelse blk: {
++        const cn = auth_mod.extractCertCommonName(allocator, cert_pem) catch "certificate_user";
++        if (!mem.eql(u8, cn, "certificate_user")) cn_owned = @constCast(cn);
++        break :blk cn;
++    };
++    defer if (cn_owned) |c| allocator.free(c);
+ 
+     const cert_der = try auth_mod.certPemToDer(allocator, cert_pem);
+     defer allocator.free(cert_der);
+@@ -1077,16 +1094,16 @@ pub fn buildCertificateAuth(
+     try auth_pack.addStr("ClientOsName", os_info_cert.name);
+     try auth_pack.addStr("ClientOsVer", os_info_cert.version);
+     try auth_pack.addStr("ClientOsProductId", "");
+-    try auth_pack.addStr("ClientHostname", fpClientHostname(fp));
++    try auth_pack.addStr("ClientHostname", client_identity.hostname() orelse fpClientHostname(fp));
+     try auth_pack.addStr("ServerHostname", server_hostname);
+     try auth_pack.addStr("ProxyHostname", "");
+     try auth_pack.addInt("ClientProductVer", fpClientVer(fp));
+     try auth_pack.addInt("ClientProductBuild", fpClientBuild(fp));
+     try auth_pack.addInt("ServerProductVer", 0);
+     try auth_pack.addInt("ServerProductBuild", 0);
+-    try addPackIp32(&auth_pack, "ClientIpAddress", 0);
++    try addPackIp32(&auth_pack, "ClientIpAddress", client_identity.local_ipv4);
+     try auth_pack.addData("ClientIpAddress6", &([_]u8{0} ** 16));
+-    try auth_pack.addInt("ClientPort", 0);
++    try auth_pack.addInt("ClientPort", @byteSwap(@as(u32, client_identity.local_port)));
+     try addPackIp32(&auth_pack, "ServerIpAddress", server_ip);
+     try auth_pack.addData("ServerIpAddress6", &([_]u8{0} ** 16));
+     try auth_pack.addInt("ServerPort2", 0);
+@@ -1183,7 +1200,7 @@ pub fn buildTicketAuth(
+     try auth_pack.addStr("ClientOsName", os_info3.name);
+     try auth_pack.addStr("ClientOsVer", os_info3.version);
+     try auth_pack.addStr("ClientOsProductId", "");
+-    try auth_pack.addStr("ClientHostname", fpClientHostname(fp));
++    try auth_pack.addStr("ClientHostname", client_identity.hostname() orelse fpClientHostname(fp));
+     try auth_pack.addStr("ServerHostname", server_hostname);
+     try auth_pack.addStr("ProxyHostname", "");
+     try auth_pack.addData("UniqueId", &cedar_unique_id);
+@@ -1191,9 +1208,9 @@ pub fn buildTicketAuth(
+     try auth_pack.addInt("ClientProductBuild", fpClientBuild(fp));
+     try auth_pack.addInt("ServerProductVer", 0);
+     try auth_pack.addInt("ServerProductBuild", 0);
+-    try addPackIp32(&auth_pack, "ClientIpAddress", 0);
++    try addPackIp32(&auth_pack, "ClientIpAddress", client_identity.local_ipv4);
+     try auth_pack.addData("ClientIpAddress6", &([_]u8{0} ** 16));
+-    try auth_pack.addInt("ClientPort", 0);
++    try auth_pack.addInt("ClientPort", @byteSwap(@as(u32, client_identity.local_port)));
+     try addPackIp32(&auth_pack, "ServerIpAddress", server_ip);
+     try auth_pack.addData("ServerIpAddress6", &([_]u8{0} ** 16));
+     try auth_pack.addInt("ServerPort2", 0);
+diff --git a/src/cedar/tunnel/data_loop.zig b/src/cedar/tunnel/data_loop.zig
+index ed46d26..327b18f 100644
+--- a/src/cedar/tunnel/data_loop.zig
++++ b/src/cedar/tunnel/data_loop.zig
+@@ -160,6 +160,19 @@ pub const LoopResult = enum {
+     error_occurred,
+ };
+ 
++/// Small ARP cache entry (peer on the virtual segment).
++pub const ArpEntry = struct {
++    ip: u32 = 0,
++    mac: [6]u8 = .{ 0, 0, 0, 0, 0, 0 },
++    valid: bool = false,
++};
++
++/// Rate-limiter slot for outgoing ARP requests.
++pub const ArpRequestSlot = struct {
++    ip: u32 = 0,
++    last_ms: i64 = 0,
++};
++
+ /// State for the data loop
+ pub const DataLoopState = struct {
+     // DHCP state
+@@ -176,6 +189,13 @@ pub const DataLoopState = struct {
+     arp_reply_target_mac: [6]u8 = undefined,
+     arp_reply_target_ip: u32 = 0,
+ 
++    // Peers on our virtual segment. Upstream only tracked the gateway MAC and
++    // sent *every* outbound frame to it, which makes same-subnet hosts
++    // (other VPN clients, static virtual hosts) unreachable: the hub switches
++    // on the destination MAC, so those frames died on the gateway.
++    arp_cache: [16]ArpEntry = [_]ArpEntry{.{}} ** 16,
++    arp_requests: [8]ArpRequestSlot = [_]ArpRequestSlot{.{}} ** 8,
++
+     // Assigned addresses
+     our_ip: u32 = 0,
+     our_gateway: u32 = 0,
+@@ -216,18 +236,71 @@ pub const DataLoopState = struct {
+         self.need_gateway_arp = true;
+     }
+ 
+-    /// Process an ARP reply - learn MAC if it's from gateway
++    /// Process an ARP reply - learn MAC for the sender (any peer, not just gw)
+     pub fn processArpReply(self: *Self, eth_frame: []const u8) void {
+         const sender_ip = getArpSenderIp(eth_frame) orelse return;
++        const sender_mac = getArpSenderMac(eth_frame) orelse return;
++        // Every reply teaches us a neighbour on the virtual segment.
++        self.learnArp(sender_ip, sender_mac);
+         if (self.our_gateway != 0 and sender_ip == self.our_gateway) {
+-            if (getArpSenderMac(eth_frame)) |sender_mac| {
+-                self.gateway_mac = sender_mac;
+-                std.log.debug("Learned gateway MAC: {x:0>2}:{x:0>2}:{x:0>2}:{x:0>2}:{x:0>2}:{x:0>2}", .{
+-                    sender_mac[0], sender_mac[1], sender_mac[2],
+-                    sender_mac[3], sender_mac[4], sender_mac[5],
+-                });
++            self.gateway_mac = sender_mac;
++            std.log.debug("Learned gateway MAC: {x:0>2}:{x:0>2}:{x:0>2}:{x:0>2}:{x:0>2}:{x:0>2}", .{
++                sender_mac[0], sender_mac[1], sender_mac[2],
++                sender_mac[3], sender_mac[4], sender_mac[5],
++            });
++        }
++    }
++
++    /// Remember ip -> mac for a peer on our virtual segment.
++    pub fn learnArp(self: *Self, ip: u32, mac: [6]u8) void {
++        if (ip == 0) return;
++        var free_slot: ?*ArpEntry = null;
++        for (&self.arp_cache) |*e| {
++            if (e.valid) {
++                if (e.ip == ip) {
++                    e.mac = mac;
++                    return;
++                }
++            } else if (free_slot == null) {
++                free_slot = e;
+             }
+         }
++        if (free_slot) |slot| {
++            slot.* = .{ .ip = ip, .mac = mac, .valid = true };
++        } else {
++            // Cache full: overwrite the first entry (no LRU, 16 peers is plenty
++            // for a home segment and a miss only costs one extra ARP round).
++            self.arp_cache[0] = .{ .ip = ip, .mac = mac, .valid = true };
++        }
++    }
++
++    /// MAC for a peer, if we have seen it.
++    pub fn lookupMac(self: *const Self, ip: u32) ?[6]u8 {
++        for (self.arp_cache) |e| {
++            if (e.valid and e.ip == ip) return e.mac;
++        }
++        return null;
++    }
++
++    /// True when an ARP request for `ip` should be emitted now (max 1 per 5 s
++    /// per address), so an unresolved neighbour costs a single broadcast.
++    pub fn shouldArpNow(self: *Self, ip: u32, now_ms: i64) bool {
++        if (ip == 0) return false;
++        var free_slot: ?*ArpRequestSlot = null;
++        for (&self.arp_requests) |*s| {
++            if (s.ip == ip and s.last_ms != 0) {
++                if (now_ms - s.last_ms < 5000) return false;
++                s.last_ms = now_ms;
++                return true;
++            }
++            if (s.ip == 0 and free_slot == null) free_slot = s;
++        }
++        if (free_slot) |slot| {
++            slot.* = .{ .ip = ip, .last_ms = now_ms };
++        } else {
++            self.arp_requests[0] = .{ .ip = ip, .last_ms = now_ms };
++        }
++        return true;
+     }
+ 
+     /// Process an ARP request - queue reply if asking for our IP
+@@ -243,6 +316,15 @@ pub const DataLoopState = struct {
+     }
+ };
+ 
++/// Destination IPv4 address of a raw IP packet (host byte order), 0 if the
++/// packet is not IPv4.
++pub fn ipv4Dst(pkt: []const u8) u32 {
++    if (pkt.len < 20) return 0;
++    if ((pkt[0] >> 4) != 4) return 0;
++    return (@as(u32, pkt[16]) << 24) | (@as(u32, pkt[17]) << 16) |
++        (@as(u32, pkt[18]) << 8) | @as(u32, pkt[19]);
++}
++
+ /// Format an IP address for logging
+ pub fn formatIpForLog(ip: u32) struct { a: u8, b: u8, c: u8, d: u8 } {
+     return .{
+diff --git a/src/cedar/tunnel/mod.zig b/src/cedar/tunnel/mod.zig
+index 06dcc4b..0f232eb 100644
+--- a/src/cedar/tunnel/mod.zig
++++ b/src/cedar/tunnel/mod.zig
+@@ -24,6 +24,7 @@ pub const Ipv4Info = data_loop.Ipv4Info;
+ 
+ // Re-export utility functions
+ pub const formatIpForLog = data_loop.formatIpForLog;
++pub const ipv4Dst = data_loop.ipv4Dst;
+ pub const wrapIpInEthernet = data_loop.wrapIpInEthernet;
+ pub const unwrapEthernetToIp = data_loop.unwrapEthernetToIp;
+ pub const isArpPacket = data_loop.isArpPacket;
+diff --git a/src/ffi.zig b/src/ffi.zig
+index b917b20..83f7836 100644
+--- a/src/ffi.zig
++++ b/src/ffi.zig
+@@ -105,6 +105,26 @@ export fn softether_set_log_level(client: ?*VpnClient, level: c_int) void {
+ /// Thread-safe: may be called while the data loop is running (e.g. from
+ /// the UI thread when the user toggles the verbose switch). Uses atomic
+ /// store so the data loop's atomic load never races.
++/// Set the identity reported to the server ("Client ... (Reported)" fields in
++/// the server GUI): hostname, OS name and OS version. Empty/NULL keeps the
++/// built-in defaults ("zig-client", "Linux", kernel version).
++export fn softether_set_client_identity(
++    hostname: ?[*:0]const u8,
++    os_name: ?[*:0]const u8,
++    os_version: ?[*:0]const u8,
++) void {
++    const ci = @import("cedar/protocol/client_identity.zig");
++    if (hostname) |h| {
++        const s = std.mem.span(h);
++        if (s.len > 0) ci.setHostname(s);
++    }
++    if (os_name) |n| {
++        const ns = std.mem.span(n);
++        const vs: []const u8 = if (os_version) |v| std.mem.span(v) else "";
++        if (ns.len > 0) ci.setOs(ns, vs);
++    }
++}
++
+ export fn softether_set_verbose(client: ?*VpnClient, enabled: bool) void {
+     const c = client orelse return;
+     @atomicStore(bool, &c.config.verbose, enabled, .seq_cst);
+@@ -506,6 +526,85 @@ export fn softether_create_certificate(
+     return ptr;
+ }
+ 
++/// Create a client for any auth mode in one call.
++///
++/// mode: 0 = anonymous, 1 = password (hashed, the normal one),
++///       2 = plain password (Radius/NT domain on the server side),
++///       3 = X.509 client certificate.
++///
++/// `username` is used for every mode: SoftEther looks the hub user up by name,
++/// and in the anonymous/certificate modes it is the only identity the client
++/// provides (cert CN is just a fallback). PEM data is pointer+length because it
++/// may contain embedded nulls; all inputs are duped into FFI-owned memory.
++export fn softether_create_auth(
++    address: [*:0]const u8,
++    port: u16,
++    hub: [*:0]const u8,
++    username: [*:0]const u8,
++    password: [*:0]const u8,
++    mode: u8,
++    cert_pem: ?[*]const u8,
++    cert_pem_len: u32,
++    key_pem: ?[*]const u8,
++    key_pem_len: u32,
++) ?*VpnClient {
++    const server_in = std.mem.span(address);
++    const hub_in = std.mem.span(hub);
++    const user_in = std.mem.span(username);
++    const pass_in = std.mem.span(password);
++
++    if (server_in.len == 0 or hub_in.len == 0) {
++        return null;
++    }
++    // Credential modes need a user; anonymous still needs the hub user's name.
++    if (mode != 0 and mode != 3 and (user_in.len == 0 or pass_in.len == 0)) {
++        return null;
++    }
++
++    const server_slice = ffi_allocator.dupe(u8, server_in) catch return null;
++    const hub_slice = ffi_allocator.dupe(u8, hub_in) catch return null;
++    const user_slice = ffi_allocator.dupe(u8, user_in) catch return null;
++
++    var config = defaultClientConfig();
++    config.server_address = server_slice;
++    config.server_port = port;
++    config.hub_name = hub_slice;
++    if (user_in.len > 0) {
++        config.auth_username = user_slice;
++    }
++
++    switch (mode) {
++        0 => {
++            config.auth = .{ .anonymous = {} };
++        },
++        1, 2 => {
++            const pass_slice = ffi_allocator.dupe(u8, pass_in) catch return null;
++            config.auth = if (mode == 1)
++                .{ .password = .{ .username = user_slice, .password = pass_slice } }
++            else
++                .{ .plain_password = .{ .username = user_slice, .password = pass_slice } };
++        },
++        3 => {
++            const cmp = cert_pem orelse return null;
++            const kmp = key_pem orelse return null;
++            if (cert_pem_len == 0 or key_pem_len == 0) {
++                return null;
++            }
++            const cert_slice = ffi_allocator.dupe(u8, cmp[0..cert_pem_len]) catch return null;
++            const key_slice = ffi_allocator.dupe(u8, kmp[0..key_pem_len]) catch return null;
++            config.auth = .{ .certificate = .{
++                .cert_data = cert_slice,
++                .key_data = key_slice,
++            } };
++        },
++        else => return null,
++    }
++
++    const ptr = ffi_allocator.create(VpnClient) catch return null;
++    ptr.* = VpnClient.init(ffi_allocator, config);
++    return ptr;
++}
++
+ /// Destroy a VPN client and free all resources.
+ export fn softether_destroy(client: ?*VpnClient) void {
+     const c = client orelse return;
+diff --git a/src/mayaqua/network/tls.zig b/src/mayaqua/network/tls.zig
+index 90b7bf9..5fabe0a 100644
+--- a/src/mayaqua/network/tls.zig
++++ b/src/mayaqua/network/tls.zig
+@@ -9,6 +9,7 @@ const log = std.log.scoped(.mayaqua_tls);
+ const builtin = @import("builtin");
+ const net = std.net;
+ const c = @import("../../cedar/protocol/c_imports.zig").c;
++const client_identity = @import("../../cedar/protocol/client_identity.zig");
+ const Allocator = std.mem.Allocator;
+ 
+ /// Network interface index to bind outbound TLS sockets to (Darwin IP_BOUND_IF /
+@@ -646,7 +647,9 @@ pub const TlsSocket = struct {
+         // We return an error here because a failed protect() guarantees the
+         // TLS handshake will fail (circular routing) — failing fast gives the
+         // caller a clearer diagnostic than a cryptic timeout or ECONNREFUSED.
+-        if (comptime builtin.os.tag == .linux and builtin.abi == .android) {
++        if (comptime builtin.os.tag == .linux and
++            (builtin.abi == .android or builtin.abi == .androideabi))
++        {
+             if (android_protect_fn) |protect| {
+                 if (protect(fd_int) < 0) {
+                     std.log.err("TLS: VpnService.protect() failed for fd={d} — circular routing will prevent TLS handshake", .{fd_int});
+@@ -655,6 +658,20 @@ pub const TlsSocket = struct {
+             }
+         }
+ 
++        // Record our local address/port: the server shows them in the session
++        // window as "Client IP Address / Port (Reported)".
++        {
++            var sa: std.posix.sockaddr.in = undefined;
++            var sl: std.posix.socklen_t = @sizeOf(std.posix.sockaddr.in);
++            if (std.posix.getsockname(tcp_fd, @ptrCast(&sa), &sl)) |_| {
++                // Keep the raw sockaddr field: the server applies its own
++                // byte-order conversion to PackAddIp32 values, so passing the
++                // "network order value" here shows up reversed in the GUI.
++                client_identity.local_ipv4 = sa.addr;
++                client_identity.local_port = std.mem.bigToNative(u16, sa.port);
++            } else |_| {}
++        }
++
+         if (c.SSL_set_fd(ssl, fd_int) != 1) {
+             std.log.err("Failed to set SSL fd", .{});
+             return TlsError.TlsInitializationFailed;
