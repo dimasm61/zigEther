@@ -9,6 +9,7 @@
 # Usage: scripts/build_native.sh [Debug|ReleaseSmall|ReleaseFast] [armv7|arm64] [api] [flavor]
 #   armv7 (default) - armeabi-v7a: Lenovo A7600-H (4.4, API 19), BOYUE T80S (4.2, API 17)
 #   arm64           - arm64-v8a (API 21+ only)
+#   x86_64          - x86_64 (API 21+ only; emulator, Chromebooks, Intel tablets)
 #   api (default)   - 21: the modern product; pass 17 for the legacy product
 #   flavor          - modern | legacy (default: legacy for api < 21, modern otherwise);
 #                     the .so lands in app/src/<flavor>/jniLibs/<abi>, so one gradle
@@ -30,11 +31,12 @@ CPU="${CPU:-}"
 case "$ABIARG" in
   armv7) ABI=armeabi-v7a; ZTARGET=arm-linux-androideabi;  CLANG_PREFIX=armv7a-linux-androideabi;  TRIPLE=arm-linux-androideabi ;;
   arm64) ABI=arm64-v8a;   ZTARGET=aarch64-linux-android;  CLANG_PREFIX=aarch64-linux-android;     TRIPLE=aarch64-linux-android ;;
-  *) echo "unknown ABI '$ABIARG' (use armv7 or arm64)" >&2; exit 2 ;;
+  x86_64) ABI=x86_64;     ZTARGET=x86_64-linux-android;   CLANG_PREFIX=x86_64-linux-android;      TRIPLE=x86_64-linux-android ;;
+  *) echo "unknown ABI '$ABIARG' (use armv7, arm64 or x86_64)" >&2; exit 2 ;;
 esac
 
-if [ "$ABI" = "arm64-v8a" ] && [ "$API" -lt 21 ]; then
-  echo "arm64-v8a does not exist below API 21" >&2
+if { [ "$ABI" = "arm64-v8a" ] || [ "$ABI" = "x86_64" ]; } && [ "$API" -lt 21 ]; then
+  echo "$ABI does not exist below API 21" >&2
   exit 2
 fi
 

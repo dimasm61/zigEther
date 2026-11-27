@@ -11,12 +11,24 @@ The tunnel engine is [SoftEtherZig](https://github.com/devstroop/SoftEtherZig)
 |---|---|
 | package | `io.github.dimasm61.zigether` |
 | SDK | `minSdk 21` (Android 5.0), `targetSdk 34` (Play requirement for Android TV) |
-| ABI | `armeabi-v7a` by default, optional `arm64-v8a` |
+| ABI | `armeabi-v7a` + `arm64-v8a` (Play requires the 64-bit one) |
 | stack | Java + Views, **no** AndroidX / Compose / Kotlin |
 | size | debug ~2.4 MB, release ~2.3 MB |
 
 APK size and memory are the primary constraints (the TV has 1 GB RAM), which is why
 the stack stays dependency-free.
+
+## Just want an APK?
+
+```bash
+./make.sh list                    # the variants and what devices each covers
+./make.sh modern-universal        # -> releases/zigEther-<version>-modern-universal.apk
+./make.sh legacy-armv7 --release  # signed APK for Android 4.2-4.4
+```
+
+Everything lands in `releases/` with a `.sha256` next to it and a `releases/index.md`
+saying which file covers which devices. No toolchain on the machine? Add `--docker`
+to the same command and only the Android SDK is needed.
 
 ## Features
 
