@@ -13,7 +13,7 @@ in the private repo's `docs/10_ui_tests.md`.
 | `dexpk48` | DEXP K48 | 11 / 30 | armeabi-v7a | tablet: landscape, events pane |
 | `samsunga40` | Samsung Galaxy A40 | 11 / 30 | armeabi-v7a | phone 360dp: localization |
 | `oppo` | OPPO CPH2801 | 16 / 36 | arm64-v8a | modern 64-bit, cellular |
-| `emux86` | Android emulator, `sdk_gphone64_x86_64` | 13 / 33 | x86_64 | the only x86_64 device on the bench: x86_64 APK, native lib, tunnel, MCP, phone layout |
+| `emux86` | Android emulator, `sdk_gphone64_x86_64` | 13 / 33 | x86_64 | the only x86_64 device: x86_64 APK, native lib, tunnel, MCP, phone layout. **Started by hand** — it is not always running, see below |
 
 ## Results matrix
 
@@ -39,6 +39,12 @@ There is no x86_64 hardware on the bench, so the `modern-x86_64` variant is chec
 Android emulator running on a Windows machine. It is the real x86_64 Android image, so the
 APK, the native library and the tunnel are exercised for real; only the link speed is
 emulated, and the app's own layout is the phone one.
+
+**It is not a permanently available device.** The owner starts and stops the emulator by
+hand, so before anything is attempted against it — a screenshot, an install, an MCP call —
+say out loud that the emulator has to be running and wait until `adb -H 192.168.5.80 -P 5037
+devices` lists `emulator-5554`. Do not assume it is up and do not start it from another
+machine.
 
 Setup (Windows, `cmd`): `sdkmanager.bat "emulator" "system-images;android-33;google_apis;x86_64"`,
 then `avdmanager.bat create avd -n zigx86 -k "system-images;android-33;google_apis;x86_64" -d pixel_5`,
