@@ -13,22 +13,62 @@ in the private repo's `docs/10_ui_tests.md`.
 | `dexpk48` | DEXP K48 | 11 / 30 | armeabi-v7a | tablet: landscape, events pane |
 | `samsunga40` | Samsung Galaxy A40 | 11 / 30 | armeabi-v7a | phone 360dp: localization |
 | `oppo` | OPPO CPH2801 | 16 / 36 | arm64-v8a | modern 64-bit, cellular |
+| `emux86` | Android emulator, `sdk_gphone64_x86_64` | 13 / 33 | x86_64 | the only x86_64 device on the bench: x86_64 APK, native lib, tunnel, MCP, phone layout |
 
 ## Results matrix
 
-| Test | neffos | bravia | dexpk48 | samsunga40 | oppo |
-|---|---|---|---|---|---|
-| Connect / route / DNS / DHCP / static IP | ✅ | ✅ | – | – | ✅ |
-| Split vs full tunnel | ✅ | ✅ (split) | – | – | ✅ (cellular) |
-| D-pad focus / QWERTY pad / NumPad / banner | ✅ (emulated) | ✅ (remote) | – | – | – |
-| QR session (save/connect/ping/finish/timeout) | ✅ | ✅ | – | – | ✅ |
-| Diagnostics (ping / link test / history / CRC) | ✅ | ✅ (ping) | ✅ | – | – |
-| Lifecycle (sleep / reboot / backoff / network switch) | ✅ | – | ⬜ | ⬜ | ✅ |
-| Localization (14 langs, RTL, CJK brackets) | – | – | – | ✅ | – |
-| arm64 build | – | – | – | – | ✅ |
-| SMB load (speed / stability / integrity) | ✅ | ✅ | – | – | – |
+| Test | neffos | bravia | dexpk48 | samsunga40 | oppo | emux86 |
+|---|---|---|---|---|---|---|
+| Connect / route / DNS / DHCP / static IP | ✅ | ✅ | – | – | ✅ | ✅ (DHCP) |
+| Split vs full tunnel | ✅ | ✅ (split) | – | – | ✅ (cellular) | ✅ (split) |
+| D-pad focus / QWERTY pad / NumPad / banner | ✅ (emulated) | ✅ (remote) | – | – | – | – |
+| QR session (save/connect/ping/finish/timeout) | ✅ | ✅ | – | – | ✅ | – |
+| Diagnostics (ping / link test / history / CRC) | ✅ | ✅ (ping) | ✅ | – | – | ✅ (ping, tcp, http) |
+| MCP endpoint (13 tools, gates, key) | ✅ | ✅ | ✅ | – | ✅ | ✅ |
+| Lifecycle (sleep / reboot / backoff / network switch) | ✅ | – | ⬜ | ⬜ | ✅ | ⬜ |
+| Localization (14 langs, RTL, CJK brackets) | – | – | – | ✅ | – | – |
+| arm64 build | – | – | – | – | ✅ | – |
+| x86_64 build | – | – | – | – | – | ✅ |
+| SMB load (speed / stability / integrity) | ✅ | ✅ | – | – | – | – |
 
 `✅` passed · `⬜` applicable, not yet run · `–` not applicable to that device.
+
+## The x86_64 emulator
+
+There is no x86_64 hardware on the bench, so the `modern-x86_64` variant is checked on an
+Android emulator running on a Windows machine. It is the real x86_64 Android image, so the
+APK, the native library and the tunnel are exercised for real; only the link speed is
+emulated, and the app's own layout is the phone one.
+
+Setup (Windows, `cmd`): `sdkmanager.bat "emulator" "system-images;android-33;google_apis;x86_64"`,
+then `avdmanager.bat create avd -n zigx86 -k "system-images;android-33;google_apis;x86_64" -d pixel_5`,
+then `emulator.exe -avd zigx86`. Hardware acceleration (WHPX or the AEHD driver) is required —
+`emulator.exe -accel-check` says whether it is on.
+
+Its adb server answers on the LAN, so the emulator can be driven from another machine:
+
+```bash
+adb -H 192.168.5.80 -P 5037 devices
+adb -H 192.168.5.80 -P 5037 -s emulator-5554 exec-out screencap -p > emux86.png
+adb -H 192.168.5.80 -P 5037 -s emulator-5554 shell 'dumpsys package io.github.dimasm61.zigether | grep primaryCpuAbi'
+adb -H 192.168.5.80 -P 5037 forward tcp:9701 tcp:9701    # then: curl 127.0.0.1:9701/mcp
+```
+
+Two things cost time here:
+
+- `adb forward` listens on the **adb-server host**, not on the device and not on the caller —
+  the MCP endpoint is reachable only from the Windows machine that runs the server.
+- the emulator image has `nc` but **no `curl`/`wget`**, so a caller that only has adb sends
+  the request itself: base64 the whole thing (headers with CRLF + body) into a file on the
+  device and pipe it to `nc 127.0.0.1 9701`. The MCP window has to be open first: tap `MCP`,
+  then `5 MIN` (coordinates from `uiautomator dump`), and `initialize` returns the session
+  key that `tools/call` wants in `X-MCP-Key`.
+
+Last result (2026-11-27, `0.1`, `primaryCpuAbi=x86_64`): app installs and launches, tunnel
+`CONNECTED` on `10.10.8.96` with split `10.10.7.0/24`, 13 MCP tools, `zigether_http`
+→ `200`, 373 ms, 1482 B from the proxy-manager page, `zigether_ping 10.10.8.40`
+→ `ok:true`, rtts `[1,0,1]`, `icmp_allowed:true`, `zigether_tcp_probe 10.10.9.1:443`
+→ honest `ECONNREFUSED`.
 
 ## Notable results
 
