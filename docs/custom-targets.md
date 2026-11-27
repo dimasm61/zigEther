@@ -7,7 +7,9 @@ By default the tree builds two products and nothing else:
 | `modern` | 21 / 35 | `armeabi-v7a` (API 21) + `arm64-v8a` (API 21) |
 | `legacy` | 17 / 34 | `armeabi-v7a` (API 17) |
 
-This document is for everything outside that matrix: a different API level, an
+The five ready-made builds (two ARM variants, x86_64, a universal one and the legacy
+product) are produced by `./make.sh` — see `docs/build.md`. This document is for
+everything outside that matrix: a different API level, an
 `armeabi` (ARMv6) device, a musl target, a non-default CPU. It is written for
 whoever builds this project on their own hardware — no private material is
 needed to follow it.

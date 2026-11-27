@@ -30,6 +30,10 @@ report the reason through MCP (`icmp_denied`, `platform_full_tunnel`).
 
 ## Build
 
+For the five ready-made variants (`modern-armv7/arm64/x86_64/universal`, `legacy-armv7`)
+use `./make.sh list` and `./make.sh <variant>`; artifacts land in `releases/`. The
+commands below are the same steps by hand.
+
 ```bash
 # native libraries first: one build per API floor (and per ABI)
 scripts/build_native.sh ReleaseSmall armv7 17   # -> app/src/legacy/jniLibs/armeabi-v7a
