@@ -40,6 +40,9 @@ to the same command and only the Android SDK is needed.
 - **QR onboarding** — set the client up from a phone: the device runs a tiny
   token-protected HTTP server, the phone opens the settings page in a browser.
 - **Diagnostics** — in-tunnel ICMP ping and a two-way link test with CRC check.
+- **MCP endpoint for agents** — an LLM agent on the same LAN can read state, edit
+  the profile, connect and run diagnostics over JSON-RPC; off by default, opened
+  for 5 or 10 minutes from the `MCP` button. See `MCP.md`.
 - **14 languages**, RTL (Persian), units and technical messages kept in Latin.
 - TV-first UI: D-pad focus, on-screen QWERTY and numeric pads, launcher banner,
   no system IME.
@@ -65,6 +68,7 @@ engine is fetched separately (see `docs/build.md`); local engine changes live in
 | `docs/architecture.md` | engine / platform-host / UI split |
 | `docs/testing.md` | what was tested, on which device, and the results |
 | `docs/custom-targets.md` | building for other APIs, ABIs (ARMv6/musl) and CPUs |
+| `MCP.md` | agent guide: endpoint, access model, error codes, all 12 tools, diagnostic recipes |
 | `docs/ru/` | Russian copies of the same documents |
 
 ## License
