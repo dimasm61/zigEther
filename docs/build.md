@@ -18,10 +18,26 @@
 | `legacy-armv7` | legacy | `armeabi-v7a` | 17 | Android 4.2-4.4: BOYUE T80S, Lenovo A7600-H, Asus TF300T/TG, old TV boxes |
 
 The script checks the environment first and prints one line per missing piece
-(JDK 17, SDK, Zig, NDK) instead of letting gradle fail. `--docker` runs the same
-command in `eclipse-temurin:17-jdk-jammy` with `$ANDROID_HOME` mounted, so only
-Docker and the SDK are needed on the host. Artifacts go to `releases/` in the repo
-root with a `.sha256` next to each APK and a generated `releases/index.md`.
+(JDK 17, SDK, Zig, NDK) instead of letting gradle fail. Artifacts go to `releases/` in
+the repo root with a `.sha256` next to each APK and a generated `releases/index.md`.
+
+### `--docker`
+
+`./make.sh <variant> --docker` runs the same build in a container, so the host needs
+**only Docker and an Android SDK** (with the NDK under `$ANDROID_HOME/ndk`):
+
+- the image is `docker/build.Dockerfile` — JDK 17 + Zig 0.15.2 + Gradle 8.14.3, nothing
+  else; it is built once on the first `--docker` run (~1 min, needs network) and then
+  reused (`ZIGETHER_BUILD_IMAGE` overrides the tag);
+- the SDK is **not** in the image (3–5 GB, licences belong to the host): it is mounted
+  at `/a`, the NDK is found through `/a/ndk/*`;
+- the Gradle cache is a named volume (`zigether-gradle-8.14.3`), so dependencies are
+  downloaded once and survive between runs;
+- with a remote or nested Docker daemon the client and the daemon see different paths:
+  set `DOCKER_MOUNT_ROOT` to the repository path *as the daemon sees it*.
+
+On Windows `--docker` means Docker Desktop, i.e. a WSL2 container — the same Linux
+environment the native build needs anyway.
 
 If the checkout lost the executable bit (a ZIP download, or a share that does not
 store modes), run `bash make.sh …` — the script itself does not care.
