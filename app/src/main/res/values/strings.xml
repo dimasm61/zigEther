@@ -27,10 +27,10 @@
     <string name="app_name">zigEther</string>
 
     <!-- header -->
-    <string name="header_title">SoftEther VPN</string>
+    <string name="header_title">zigEther</string>
     <string name="header_sub_tv">based on SoftEtherZig</string>
-    <string name="header_sub_phone">zigEther · phone client</string>
-    <string name="header_sub_tablet">zigEther · tablet client</string>
+    <string name="header_sub_phone">SoftEther VPN · phone client</string>
+    <string name="header_sub_tablet">SoftEther VPN · tablet client</string>
     <string name="settings_title">Settings</string>
     <string name="settings_section_interface">Interface</string>
     <string name="settings_language">Language</string>

@@ -3,10 +3,10 @@
     <string name="app_name">zigEther</string>
 
     <!-- header -->
-    <string name="header_title">SoftEther VPN</string>
+    <string name="header_title">zigEther</string>
     <string name="header_sub_tv">на базе SoftEtherZig</string>
-    <string name="header_sub_phone">zigEther · клиент для телефона</string>
-    <string name="header_sub_tablet">zigEther · клиент для планшета</string>
+    <string name="header_sub_phone">SoftEther VPN · клиент для телефона</string>
+    <string name="header_sub_tablet">SoftEther VPN · клиент для планшета</string>
     <string name="settings_title">Настройки</string>
     <string name="settings_section_interface">Интерфейс</string>
     <string name="settings_language">Язык</string>
