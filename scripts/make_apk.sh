@@ -21,6 +21,22 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+# A Windows checkout with core.autocrlf=true turns every line into "…\r", and then
+# bash either runs the file by luck or dies with "$'\r': command not found".
+if [ -z "${_CRLF_CHECKED:-}" ] && grep -qU $'\r' "$0" 2>/dev/null; then
+    printf '\033[1m!!\033[0m %s has CRLF line endings (a Windows checkout).\n' "$0" >&2
+    printf '   fix: git config core.autocrlf input && git rm --cached -r . -q && git reset --hard,\n' >&2
+    printf '   or run the script as: bash make.sh …  (bash tolerates it)\n' >&2
+    exit 2
+fi
+_CRLF_CHECKED=1
+
+HOST_UNAME="$(uname -s 2>/dev/null || echo unknown)"
+case "$HOST_UNAME" in
+    MSYS*|MINGW*|CYGWIN*) WINDOWS_HOST=1 ;;
+    *) WINDOWS_HOST=0 ;;
+esac
+
 MODE=debug
 DOCKER=0
 SKIP_NATIVE=0
@@ -97,7 +113,26 @@ check_env() {
     if [ -z "${ANDROID_NDK_HOME:-}" ] && ! { [ -n "$sdk" ] && compgen -G "$sdk/ndk/*" >/dev/null; }; then
         printf '   NDK not found -> sdkmanager "ndk;23.2.8568313" (covers API 16-32), or set ANDROID_NDK_HOME\n' >&2; problems=1
     fi
-    [ -d softetherzig ] || { printf '   softetherzig/ missing -> git clone https://github.com/devstroop/SoftEtherZig softetherzig && git -C softetherzig checkout cb46381\n' >&2; problems=1; }
+    # softetherzig/ is git-ignored except build.zig, so "the directory exists" says
+    # nothing: a fresh clone has one file in it and the build fails much later.
+    if [ ! -d softetherzig/src ] || [ ! -d softetherzig/deps ]; then
+        printf '   engine sources missing: softetherzig/{src,deps} are not in git (only build.zig is).\n' >&2
+        printf '   copy the whole softetherzig/ tree from a working checkout (or the owner'"'"'s tarball) into %s/softetherzig\n' "$ROOT" >&2
+        problems=1
+    fi
+    if [ "$WINDOWS_HOST" = 1 ]; then
+        case "$sdk" in
+            /c/*|/mnt/c/*|/cygdrive/c/*)
+                printf '   ANDROID_HOME=%s is a Unix-style path: java cannot read it. Set\n' "$sdk" >&2
+                printf '   sdk.dir=C:/Users/<user>/android-sdk in local.properties (or ANDROID_HOME in C:/ form)\n' >&2
+                problems=1 ;;
+        esac
+        if [ "$SKIP_NATIVE" = 0 ]; then
+            printf '   Windows host: the .so libraries cannot be built here (zig + NDK clang).\n' >&2
+            printf '   build them in WSL2/Linux once, then use --skip-native to assemble APKs here.\n' >&2
+            problems=1
+        fi
+    fi
     if [ "$MODE" = release ] && [ ! -f keystore/keystore.properties ]; then
         printf '   release signing needs keystore/keystore.properties (docs/build.md)\n' >&2; problems=1
     fi
@@ -128,6 +163,28 @@ list_variants() {
     printf 'artifacts: %s/releases/zigEther-<version>-<variant>.apk\n\n' "$ROOT"
 }
 
+# --- which gradle ----------------------------------------------------------
+# The wrapper pins the version the build was written for; a bare `gradle` from PATH
+# can be 9.x, which AGP 8.7.3 itself warns about, and the failure looks unrelated.
+pick_gradle() {
+    [ -n "${_GRADLE_PICKED:-}" ] && return 0
+    if [ -n "${GRADLE:-}" ]; then
+        :
+    elif [ -x ./gradlew ]; then
+        GRADLE=./gradlew
+    else
+        GRADLE=gradle
+    fi
+    command -v "$GRADLE" >/dev/null 2>&1 || [ -x "$GRADLE" ] || die "gradle not found: install 8.14.3 or add a wrapper (./gradlew)"
+    local v
+    v="$("$GRADLE" --version 2>/dev/null | sed -n 's/^Gradle \([0-9]*\).*/\1/p' | head -1)"
+    if [ -n "$v" ] && [ "$v" != 8 ]; then
+        die "gradle $v is not supported by this project (AGP 8.7.3 needs 8.x); run ./gradlew, or set GRADLE=/path/to/gradle-8.14.3/bin/gradle"
+    fi
+    _GRADLE_PICKED=1
+    say "gradle: $GRADLE (${v:-unknown}${v:+.x})"
+}
+
 # --- build one variant -----------------------------------------------------
 build_variant() {
     local v="$1" product abis natives api pairs pair abi level cap type base out
@@ -149,7 +206,8 @@ build_variant() {
     cap="$(printf '%s' "$product" | sed 's/^\(.\)/\U\1/')"
     type="$(printf '%s' "$MODE" | sed 's/^\(.\)/\U\1/')"
     say "gradle assemble$cap$type -Pabis=$abis"
-    "${GRADLE:-gradle}" "assemble$cap$type" -Pabis="$abis" --no-daemon --console=plain
+    pick_gradle
+    "$GRADLE" "assemble$cap$type" -Pabis="$abis" --no-daemon --console=plain
 
     base="$(version_of)-$v"
     out="releases/zigEther-$base.apk"

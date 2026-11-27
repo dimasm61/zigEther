@@ -43,6 +43,13 @@ fi
 case "$(uname -s)" in
   Linux)  HOST_TAG=linux-x86_64 ;;
   Darwin) HOST_TAG=darwin-x86_64 ;;
+  MSYS*|MINGW*|CYGWIN*)
+    echo "this host is Windows ($(uname -s)): the Android libraries are built with zig and" >&2
+    echo "the NDK's clang, which this script only drives on Linux and macOS." >&2
+    echo "  build the libraries in WSL2 or Linux, then package on Windows with" >&2
+    echo "    ./make.sh <variant> --skip-native    (assembling/signing APKs does work here)" >&2
+    echo "  or run the whole build in a container: ./make.sh <variant> --docker (needs WSL2)" >&2
+    exit 2 ;;
   *) echo "unsupported build host: $(uname -s)" >&2; exit 2 ;;
 esac
 
@@ -50,8 +57,16 @@ esac
 # below 19, r23 covers 16-32.  Any NDK whose sysroot carries the requested level
 # is accepted, so ANDROID_NDK_HOME may point at a custom one.
 find_ndk() {
-  local cands=() ndk
+  local cands=() ndk sdk
   [ -n "${ANDROID_NDK_HOME:-}" ] && cands+=("$ANDROID_NDK_HOME")
+  # The SDK the project points at is the first place a normal sdkmanager install puts
+  # the NDK; preflight accepts the same path, so the two must not disagree.
+  for sdk in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" \
+             "$(sed -n 's/^sdk\.dir=//p' "$ROOT/local.properties" 2>/dev/null | head -1)" \
+             "$HOME/android-sdk" "$HOME/Android/Sdk"; do
+    [ -n "$sdk" ] || continue
+    for ndk in "$sdk"/ndk/*; do [ -d "$ndk" ] && cands+=("$ndk"); done
+  done
   cands+=("/opt/data/android/ndk-r23c" "/opt/android-sdk/ndk/23.2.8568313" \
           "/opt/android-sdk/ndk/25.2.9519653" "/opt/android-sdk/ndk/26.1.10909125")
   for ndk in /opt/android-sdk/ndk/* /opt/data/android/ndk-*; do
@@ -70,7 +85,8 @@ find_ndk() {
 if ! NDK="$(find_ndk)"; then
   echo "no NDK with API $API for $TRIPLE found." >&2
   echo "  set ANDROID_NDK_HOME, or install an NDK whose sysroot has usr/lib/$TRIPLE/$API" >&2
-  echo "  (r23 for 16-18, r25 for 19-20, r26 for 21+): https://developer.android.com/ndk/downloads" >&2
+  echo "  the sysroot level depends on the NDK: r23 covers API 16-32, r25 covers 19+, r26 covers 21+" >&2
+  echo "  (the legacy product is API 17, so it needs r23/r24): https://developer.android.com/ndk/downloads" >&2
   exit 1
 fi
 
