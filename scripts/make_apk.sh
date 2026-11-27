@@ -140,17 +140,39 @@ check_env() {
 }
 
 # --- docker mode -----------------------------------------------------------
+# The image (docker/build.Dockerfile) carries JDK 17, Zig and Gradle; the Android SDK
+# is mounted, because it is gigabytes and its licences live on the host. Nothing else
+# has to be installed there — that is the whole point of the flag.
 if [ "$DOCKER" = 1 ]; then
     command -v docker >/dev/null || die "--docker needs docker on PATH"
     sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-    [ -n "$sdk" ] && [ -d "$sdk" ] || die "--docker needs ANDROID_HOME pointing at an SDK on this host"
+    [ -n "$sdk" ] || die "--docker needs ANDROID_HOME pointing at an SDK on this host"
+    if [ ! -d "$sdk" ]; then
+        # With a remote daemon the SDK lives on the daemon's side of the wire and this
+        # client has no such path; DOCKER_MOUNT_ROOT is the explicit "trust me" switch.
+        [ -n "${DOCKER_MOUNT_ROOT:-}" ] \
+            || die "--docker needs ANDROID_HOME pointing at an SDK on this host"
+        say "docker: $sdk is not visible here — assuming the daemon can mount it"
+    fi
+    image="${ZIGETHER_BUILD_IMAGE:-zigether-build:8.14.3}"
+    mount_root="${DOCKER_MOUNT_ROOT:-$ROOT}"
+    # A named volume, not a host directory: it lives on the daemon (so a remote daemon
+    # works), and an empty volume inherits /gh's ownership from the image.
+    cache_vol="${ZIGETHER_GRADLE_VOLUME:-zigether-gradle-8.14.3}"
+    if ! docker image inspect "$image" >/dev/null 2>&1; then
+        say "building $image once (JDK 17 + Zig + Gradle 8.14.3; needs network)"
+        # docker build reads its context on the *client* side, docker run mounts on the
+        # *daemon* side: with a remote daemon those are different paths (DOCKER_MOUNT_ROOT).
+        docker build -q -t "$image" -f "$ROOT/docker/build.Dockerfile" "$ROOT/docker" \
+            || die "docker build failed (see the output above)"
+    fi
     inner=()
     for a in "${PASSTHRU[@]}"; do [ "$a" = "--docker" ] || inner+=("$a"); done
-    say "docker: eclipse-temurin:17-jdk-jammy, SDK $sdk mounted at /a"
+    say "docker: $image, SDK $sdk at /a, gradle cache in volume $cache_vol"
     exec docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp \
-        -e ANDROID_HOME=/a -e ANDROID_SDK_ROOT=/a -e GRADLE_USER_HOME=/tmp/gradle \
-        -v "$ROOT":/w -v "$sdk":/a -w /w eclipse-temurin:17-jdk-jammy \
-        bash -c 'export PATH="/a/cmdline-tools/latest/bin:$PATH"; exec ./make.sh "$@"' -- "${inner[@]}"
+        -e ANDROID_HOME=/a -e ANDROID_SDK_ROOT=/a -e GRADLE_USER_HOME=/gh \
+        -v "$mount_root":/w -v "$sdk":/a -v "$cache_vol":/gh -w /w "$image" \
+        bash -c 'export PATH="/a/cmdline-tools/latest/bin:$PATH"; exec bash make.sh "$@"' -- "${inner[@]}"
 fi
 
 # --- list ------------------------------------------------------------------
@@ -176,8 +198,8 @@ pick_gradle() {
         GRADLE=gradle
     fi
     command -v "$GRADLE" >/dev/null 2>&1 || [ -x "$GRADLE" ] || die "gradle not found: install 8.14.3 or add a wrapper (./gradlew)"
-    local v
-    v="$("$GRADLE" --version 2>/dev/null | sed -n 's/^Gradle \([0-9]*\).*/\1/p' | head -1)"
+    local v=""
+    v="$("$GRADLE" --version 2>/dev/null | sed -n 's/^Gradle \([0-9]*\).*/\1/p' | head -1)" || true
     if [ -n "$v" ] && [ "$v" != 8 ]; then
         die "gradle $v is not supported by this project (AGP 8.7.3 needs 8.x); run ./gradlew, or set GRADLE=/path/to/gradle-8.14.3/bin/gradle"
     fi
