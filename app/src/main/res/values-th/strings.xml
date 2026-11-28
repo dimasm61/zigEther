@@ -247,4 +247,8 @@
     <string name="web_err_last_profile">โปรไฟล์สุดท้ายจะถูกรีเซ็ต ไม่ใช่ลบ</string>
     <string name="web_err_profile_connected">โปรไฟล์นี้เชื่อมต่ออยู่ - ยกเลิกก่อน</string>
     <string name="web_readonly_banner">เอเจนต์กำลังตั้งค่าไคลเอนต์นี้ผ่าน MCP: การเปลี่ยนแปลงถูกล็อกจนจบเซสชัน</string>
+    <string name="action_copy">คัดลอก</string>
+    <string name="mcp_copied">คัดลอกที่อยู่แล้ว</string>
+    <string name="mcp_qr_hint">สแกนเพื่อส่งที่อยู่ให้เอเจนต์</string>
+    <string name="mcp_qr_scan">หรือให้เอเจนต์ค้นหาพอร์ต 9701-9703 เอง</string>
 </resources>

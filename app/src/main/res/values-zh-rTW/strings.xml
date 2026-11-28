@@ -247,4 +247,8 @@
     <string name="web_err_last_profile">最後一個設定檔會被重設而非刪除</string>
     <string name="web_err_profile_connected">此設定檔已連線 - 請先中斷</string>
     <string name="web_readonly_banner">代理正在透過 MCP 設定此用戶端: 工作階段結束前無法修改。</string>
+    <string name="action_copy">複製</string>
+    <string name="mcp_copied">位址已複製</string>
+    <string name="mcp_qr_hint">掃描以把位址交給代理</string>
+    <string name="mcp_qr_scan">或讓代理自行掃描 9701-9703 連接埠</string>
 </resources>

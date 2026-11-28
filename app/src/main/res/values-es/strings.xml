@@ -247,4 +247,8 @@
     <string name="web_err_last_profile">el último perfil se reinicia, no se elimina</string>
     <string name="web_err_profile_connected">este perfil está conectado - desconéctelo primero</string>
     <string name="web_readonly_banner">Un agente está configurando este cliente por MCP: los cambios están bloqueados hasta que termine la sesión.</string>
+    <string name="action_copy">Copiar</string>
+    <string name="mcp_copied">Dirección copiada</string>
+    <string name="mcp_qr_hint">Escanee para pasar la dirección al agente</string>
+    <string name="mcp_qr_scan">o deje que el agente encuentre los puertos 9701-9703</string>
 </resources>

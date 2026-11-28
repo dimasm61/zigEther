@@ -263,4 +263,8 @@
     <string name="web_err_profile_connected">该配置文件已连接 - 请先断开</string>
     <string name="web_readonly_banner">智能体正在通过 MCP 配置此客户端: 会话结束前无法修改。</string>
     <string name="lbl_mode">地址模式</string>
+    <string name="action_copy">复制</string>
+    <string name="mcp_copied">地址已复制</string>
+    <string name="mcp_qr_hint">扫描以把地址交给智能体</string>
+    <string name="mcp_qr_scan">或让智能体自行扫描 9701-9703 端口</string>
 </resources>

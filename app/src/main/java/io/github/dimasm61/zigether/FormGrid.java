@@ -132,13 +132,6 @@ final class FormGrid {
                         etDns = text(R.id.et_dns, R.string.pad_title_dns, "", 60)), 1));
 
         addRow(cellCaption(0, tunnelToggle(), 4));
-
-        addRow(cellCaption(0, cbHalf = check(R.id.cb_half, R.string.cb_half), 1),
-                cellCaption(0, cbCompress = check(R.id.cb_compress, R.string.cb_compress), 1),
-                cellCaption(0, cbUdp = check(R.id.cb_udp, R.string.cb_udp), 1),
-                cellCaption(0, emptyCell(), 1));
-
-        addRow(routingBlock());
     }
 
     /** Phone portrait: two cells per row, the address pair on its own line. */
@@ -166,11 +159,6 @@ final class FormGrid {
                 cellCaption(R.string.hint_dns_auto, historyField(AppPrefs.H_DNS,
                         etDns = text(R.id.et_dns, R.string.pad_title_dns, "", 60)), 1));
         addRow(cellCaption(0, tunnelToggle(), 2));
-        addRow(cellCaption(0, cbHalf = check(R.id.cb_half, R.string.cb_half), 1),
-                cellCaption(0, cbCompress = check(R.id.cb_compress, R.string.cb_compress), 1));
-        addRow(cellCaption(0, cbUdp = check(R.id.cb_udp, R.string.cb_udp), 1),
-                cellCaption(0, emptyCell(), 1));
-        addRow(routingBlock());
     }
 
     // --------------------------------------------------------------- blocks
@@ -358,18 +346,52 @@ final class FormGrid {
         return col;
     }
 
-    /** Hidden panel: the two numbers that only a fiddler changes. */
+    /**
+     * Hidden panel: everything that is not needed to get connected - transport
+     * numbers, the three switches and routing. Collapsing it must leave the
+     * screen with just the address and authentication.
+     */
     private View tunnelPanel() {
-        LinearLayout row = new LinearLayout(a);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setVisibility(View.GONE);
+        LinearLayout col = new LinearLayout(a);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setVisibility(View.GONE);
+
+        LinearLayout num = new LinearLayout(a);
+        num.setOrientation(LinearLayout.HORIZONTAL);
         etMaxConn = numberField(R.id.et_maxconn, R.string.pad_title_tcp, 2);
         etMtu = numberField(R.id.et_mtu, R.string.hint_mtu, 4);
-        row.addView(cellCaption(R.string.hint_tcp_conn, etMaxConn, 1));
-        row.addView(cellCaption(R.string.hint_mtu, etMtu, 1));
-        row.addView(cellCaption(0, emptyCell(), 1));
-        row.addView(cellCaption(0, emptyCell(), 1));
-        return row;
+        num.addView(cellCaption(R.string.hint_tcp_conn, etMaxConn, 1));
+        num.addView(cellCaption(R.string.hint_mtu, etMtu, 1));
+        num.addView(cellCaption(0, emptyCell(), 1));
+        num.addView(cellCaption(0, emptyCell(), 1));
+        col.addView(num, wrap());
+
+        cbHalf = check(R.id.cb_half, R.string.cb_half);
+        cbCompress = check(R.id.cb_compress, R.string.cb_compress);
+        cbUdp = check(R.id.cb_udp, R.string.cb_udp);
+        if (narrow) {
+            LinearLayout first = new LinearLayout(a);
+            first.setOrientation(LinearLayout.HORIZONTAL);
+            first.addView(cellCaption(0, cbHalf, 1));
+            first.addView(cellCaption(0, cbCompress, 1));
+            col.addView(first, wrap());
+            LinearLayout second = new LinearLayout(a);
+            second.setOrientation(LinearLayout.HORIZONTAL);
+            second.addView(cellCaption(0, cbUdp, 1));
+            second.addView(cellCaption(0, emptyCell(), 1));
+            col.addView(second, wrap());
+        } else {
+            LinearLayout switches = new LinearLayout(a);
+            switches.setOrientation(LinearLayout.HORIZONTAL);
+            switches.addView(cellCaption(0, cbHalf, 1));
+            switches.addView(cellCaption(0, cbCompress, 1));
+            switches.addView(cellCaption(0, cbUdp, 1));
+            switches.addView(cellCaption(0, emptyCell(), 1));
+            col.addView(switches, wrap());
+        }
+
+        col.addView(routingBlock(), wrap());
+        return col;
     }
 
     private View routingBlock() {
@@ -776,8 +798,12 @@ final class FormGrid {
             cap.setEllipsize(TextUtils.TruncateAt.END);
             cell.addView(cap, wrap());
         }
+        // a single field carries its own height (FIELD_H); a composite row wraps
+        int bodyHeight = body.getLayoutParams() != null
+                && body.getLayoutParams().height > 0
+                ? body.getLayoutParams().height : ViewGroup.LayoutParams.WRAP_CONTENT;
         cell.addView(body, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                ViewGroup.LayoutParams.MATCH_PARENT, bodyHeight));
         cell.setLayoutParams(new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, weight));
         return cell;

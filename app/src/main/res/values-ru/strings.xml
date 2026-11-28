@@ -246,7 +246,7 @@
     <string name="metrics_state_on">Prometheus на порту %1$d, только локальная сеть</string>
     <string name="metrics_state_off">Порт метрик закрыт</string>
     <string name="mcp_allow">Разрешить MCP-сервер</string>
-    <string name="mcp_info">Агент видит список инструментов сразу, но ничего не может изменить, пока вы не выберете его адрес ниже и не начнёте сессию. Адрес выше можно передать текстом, голосом или QR — агент также может сам найти порты 9701-9703.</string>
+    <string name="mcp_info">Агент видит список инструментов сразу, но ничего не может изменить, пока вы не выберете его адрес ниже и не начнёте сессию. Передайте адрес выше любым способом — агент также может сам найти порты 9701-9703.</string>
     <string name="mcp_requests_title">Запросы доступа (последние 20 с)</string>
     <string name="mcp_waiting_agent">ожидание агента</string>
     <string name="mcp_pick_host">Выберите хост, который получит ключ</string>
@@ -284,4 +284,8 @@
     <string name="web_readonly_banner">Агент настраивает клиент по MCP: изменения заблокированы до конца сессии.</string>
     <string name="diag_hint">Пинг идёт внутри тоннеля — сначала подключитесь. curl использует обычный маршрут устройства и работает без тоннеля.</string>
     <string name="lbl_mode">Режим адреса</string>
+    <string name="action_copy">Копировать</string>
+    <string name="mcp_copied">Адрес скопирован</string>
+    <string name="mcp_qr_hint">Сканируйте, чтобы передать агенту адрес</string>
+    <string name="mcp_qr_scan">либо агент сам найдёт порты 9701-9703</string>
 </resources>

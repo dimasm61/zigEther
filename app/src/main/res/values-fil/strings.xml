@@ -247,4 +247,8 @@
     <string name="web_err_last_profile">ang huling profile ay ni-reset, hindi binura</string>
     <string name="web_err_profile_connected">nakakonekta ang profile na ito - idiskonekta muna</string>
     <string name="web_readonly_banner">Kinokonfigura ng agent ang client na ito sa MCP: naka-lock ang mga pagbabago hanggang matapos ang session.</string>
+    <string name="action_copy">Kopyahin</string>
+    <string name="mcp_copied">Nakopya ang address</string>
+    <string name="mcp_qr_hint">I-scan para maibigay ang address sa agent</string>
+    <string name="mcp_qr_scan">o hayaang hanapin ng agent ang port 9701-9703</string>
 </resources>

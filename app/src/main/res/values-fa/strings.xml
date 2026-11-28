@@ -247,4 +247,8 @@
     <string name="web_err_last_profile">آخرین نمایه بازنشانی می‌شود نه حذف</string>
     <string name="web_err_profile_connected">این نمایه متصل است - ابتدا قطع کنید</string>
     <string name="web_readonly_banner">عامل این کلاینت را از طریق MCP پیکربندی می‌کند: تغییرات تا پایان نشست غیرفعال است.</string>
+    <string name="action_copy">رونوشت</string>
+    <string name="mcp_copied">نشانی رونوشت شد</string>
+    <string name="mcp_qr_hint">برای دادن نشانی به عامل اسکن کنید</string>
+    <string name="mcp_qr_scan">یا بگذارید عامل خودش درگاه‌های 9701-9703 را پیدا کند</string>
 </resources>

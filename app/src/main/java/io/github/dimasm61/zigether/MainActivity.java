@@ -55,7 +55,7 @@ public class MainActivity extends Activity implements FormGrid.Host {
     /** Label + spinner, moved between the header and the portrait row. */
     private LinearLayout profileBox;
     private ProfileAdapter profileAdapter;
-    private Button btnConnect, btnDisconnect, btnSave, btnDelete;
+    private Button btnPower, btnSave, btnDelete;
     private TextView tvStatus, tvDetail, tvTraffic, tvSession, tvMcp, tvLockHint, tvEvents;
     private View panelEvents, containerForm;
     private ViewGroup slotInline, slotBelow;
@@ -120,8 +120,7 @@ public class MainActivity extends Activity implements FormGrid.Host {
         containerForm = findViewById(R.id.form_container);
         slotInline = (ViewGroup) findViewById(R.id.slot_profile_inline);
         slotBelow = (ViewGroup) findViewById(R.id.slot_profile_below);
-        btnConnect = (Button) findViewById(R.id.btn_connect);
-        btnDisconnect = (Button) findViewById(R.id.btn_disconnect);
+        btnPower = (Button) findViewById(R.id.btn_power);
         btnSave = (Button) findViewById(R.id.btn_save);
         btnDelete = (Button) findViewById(R.id.btn_delete);
 
@@ -130,11 +129,15 @@ public class MainActivity extends Activity implements FormGrid.Host {
         buildForm();
         applyPaneLayout();
 
-        btnConnect.setOnClickListener(v -> requestConnect());
-        btnDisconnect.setOnClickListener(v -> {
-            startService(new Intent(this, SeVpnService.class)
-                    .setAction(SeVpnService.ACTION_DISCONNECT));
-            handler.postDelayed(this::renderStatus, 300);
+        // one button, two meanings: the label says what pressing it will do
+        btnPower.setOnClickListener(v -> {
+            if (tunnelUp()) {
+                startService(new Intent(this, SeVpnService.class)
+                        .setAction(SeVpnService.ACTION_DISCONNECT));
+                handler.postDelayed(this::renderStatus, 300);
+            } else {
+                requestConnect();
+            }
         });
         btnSave.setOnClickListener(v -> {
             if (saveForm()) {
@@ -525,6 +528,13 @@ public class MainActivity extends Activity implements FormGrid.Host {
     // ---------------------------------------------------------------- connect
 
     /** The visible profile is the one the running tunnel belongs to. */
+    /** True while the tunnel exists or is being brought up. */
+    private boolean tunnelUp() {
+        int st = SeVpnService.sState;
+        return st == SeVpnService.STATE_CONNECTED || st == SeVpnService.STATE_CONNECTING
+                || st == SeVpnService.STATE_RECONNECTING;
+    }
+
     private boolean isLocked() {
         return SeVpnService.busy() && shownId.equals(SeVpnService.sProfileId);
     }
@@ -692,9 +702,10 @@ public class MainActivity extends Activity implements FormGrid.Host {
         boolean busy = st == SeVpnService.STATE_CONNECTING
                 || st == SeVpnService.STATE_DISCONNECTING;
         boolean locked = isLocked();
-        btnConnect.setEnabled(!busy && st != SeVpnService.STATE_CONNECTED);
-        btnDisconnect.setEnabled(st == SeVpnService.STATE_CONNECTED
-                || st == SeVpnService.STATE_RECONNECTING || busy);
+        boolean up = st == SeVpnService.STATE_CONNECTED
+                || st == SeVpnService.STATE_RECONNECTING;
+        btnPower.setText(up ? R.string.action_disconnect : R.string.action_connect);
+        btnPower.setEnabled(!busy);
         boolean nameOk = form.checkName(shownId);
         btnSave.setEnabled(!locked && nameOk);
         btnSave.setAlpha(!locked && nameOk ? 1f : 0.4f);
@@ -705,17 +716,13 @@ public class MainActivity extends Activity implements FormGrid.Host {
         if (locked != formLocked) {
             formLocked = locked;
             form.setLocked(locked);
-            // a disabled button cannot keep the focus: hand it to Disconnect
+            // a disabled button cannot keep the focus: hand it to the power button
             if (locked && tv) {
-                btnDisconnect.requestFocus();
+                btnPower.requestFocus();
             }
         }
-        if (tv) {
-            if (!btnConnect.isEnabled() && btnConnect.isFocused()) {
-                btnDisconnect.requestFocus();
-            } else if (!btnDisconnect.isEnabled() && btnDisconnect.isFocused()) {
-                btnConnect.requestFocus();
-            }
+        if (tv && !btnPower.isEnabled() && btnPower.isFocused()) {
+            btnSave.requestFocus();
         }
         renderMcpLine();
     }
@@ -803,7 +810,7 @@ public class MainActivity extends Activity implements FormGrid.Host {
         focusAssigned = true;
         Profile p = Profiles.load(this, shownId);
         View first = (p.server == null || p.server.trim().isEmpty())
-                ? (form == null ? null : form.etServer) : btnConnect;
+                ? (form == null ? null : form.etServer) : btnPower;
         if (first != null) {
             first.requestFocus();
         }

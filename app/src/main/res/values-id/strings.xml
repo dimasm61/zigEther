@@ -247,4 +247,8 @@
     <string name="web_err_last_profile">profil terakhir direset, bukan dihapus</string>
     <string name="web_err_profile_connected">profil ini terhubung - putuskan dulu</string>
     <string name="web_readonly_banner">Agen sedang mengonfigurasi klien ini lewat MCP: perubahan dinonaktifkan sampai sesi selesai.</string>
+    <string name="action_copy">Salin</string>
+    <string name="mcp_copied">Alamat disalin</string>
+    <string name="mcp_qr_hint">Pindai untuk memberi alamat ke agen</string>
+    <string name="mcp_qr_scan">atau biarkan agen menemukan port 9701-9703</string>
 </resources>
