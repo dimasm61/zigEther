@@ -65,7 +65,7 @@
     <string name="hint_tcp_short">TCP</string>
     <string name="hint_dns_vpn">DNS (空白 = 由 VPN 提供)</string>
     <string name="hint_dns_auto">DNS (空白 = 自動)</string>
-    <string name="hint_splitnet">分割子網路，例如 10.10.7.0/24</string>
+    <string name="hint_splitnet">勾選: 只有下面的網段走通道，其餘走裝置自身網路。未勾選: 全部流量都走 VPN。</string>
 
     <string name="cb_half">半雙工 (分開 TCP)</string>
     <string name="cb_compress">壓縮</string>
@@ -75,7 +75,7 @@
     <string name="rb_dhcp">DHCP</string>
     <string name="rb_static">固定</string>
     <string name="cb_split_tv">僅 VPN 網路</string>
-    <string name="cb_split_phone">僅 VPN 網路 (分割通道)</string>
+    <string name="cb_split_phone">僅 VPN 網段(分離通道)</string>
 
     <string name="hint_service1">服務 1</string>
     <string name="hint_service2">服務 2</string>

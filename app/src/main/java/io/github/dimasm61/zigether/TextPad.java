@@ -177,7 +177,12 @@ final class TextPad {
                 .create();
         holder[0] = dlg;
 
-        dlg.show();
+        try {
+            dlg.show();
+        } catch (Throwable t) {
+            LogSink.e("TextPad", "show failed", t);
+            return;
+        }
         android.view.Window w = dlg.getWindow();
         if (w != null) {
             float d = activity.getResources().getDisplayMetrics().density;

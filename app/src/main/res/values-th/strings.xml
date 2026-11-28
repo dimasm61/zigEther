@@ -65,7 +65,7 @@
     <string name="hint_tcp_short">TCP</string>
     <string name="hint_dns_vpn">DNS (ว่าง = รับจาก VPN)</string>
     <string name="hint_dns_auto">DNS (ว่าง = อัตโนมัติ)</string>
-    <string name="hint_splitnet">ซับเน็ตแยก เช่น 10.10.7.0/24</string>
+    <string name="hint_splitnet">เลือก: เฉพาะซับเน็ตด้านล่างผ่านอุโมงค์ ที่เหลือใช้อินเทอร์เน็ตของอุปกรณ์ ไม่เลือก: ทราฟฟิกทั้งหมดผ่าน VPN</string>
 
     <string name="cb_half">ฮาล์ฟดูเพล็กซ์ (แยก TCP)</string>
     <string name="cb_compress">บีบอัดข้อมูล</string>
@@ -75,7 +75,7 @@
     <string name="rb_dhcp">DHCP</string>
     <string name="rb_static">กำหนดเอง</string>
     <string name="cb_split_tv">เฉพาะเครือข่าย VPN</string>
-    <string name="cb_split_phone">เฉพาะเครือข่าย VPN (แยกอุโมงค์)</string>
+    <string name="cb_split_phone">เฉพาะซับเน็ต VPN (split tunnel)</string>
 
     <string name="hint_service1">บริการ 1</string>
     <string name="hint_service2">บริการ 2</string>

@@ -60,7 +60,7 @@
     <string name="hint_mtu">MTU</string>
     <string name="hint_dns_vpn">DNS (空 = VPN から)</string>
     <string name="hint_dns_auto">DNS (空 = 自動)</string>
-    <string name="hint_splitnet">VPN サブネット 例: 10.10.7.0/24</string>
+    <string name="hint_splitnet">オン: 下のサブネットだけがトンネルを通り、それ以外は端末の接続を使います。オフ: すべての通信が VPN を通ります。</string>
 
     <!-- switches -->
     <string name="rb_dhcp">DHCP</string>
@@ -71,7 +71,7 @@
     <string name="cb_reconnect">切断時に再接続</string>
     <string name="cb_autoconnect">起動時に自動接続</string>
     <string name="cb_split_tv">VPN ネットワークのみ</string>
-    <string name="cb_split_phone">VPN ネットワークのみ (スプリットトンネル)</string>
+    <string name="cb_split_phone">VPN サブネットのみ (split tunnel)</string>
 
     <!-- service targets -->
     <string name="hint_service1">サービス 1</string>

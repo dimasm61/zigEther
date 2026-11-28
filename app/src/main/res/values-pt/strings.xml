@@ -65,7 +65,7 @@
     <string name="hint_tcp_short">TCP</string>
     <string name="hint_dns_vpn">DNS (vazio = da VPN)</string>
     <string name="hint_dns_auto">DNS (vazio = automático)</string>
-    <string name="hint_splitnet">Sub-rede dividida, ex. 10.10.7.0/24</string>
+    <string name="hint_splitnet">Marcado: só a sub-rede abaixo passa pelo túnel, o resto usa a ligação do aparelho. Desmarcado: todo o tráfego passa pela VPN.</string>
 
     <string name="cb_half">Half duplex (TCP separado)</string>
     <string name="cb_compress">Compressão</string>
@@ -75,7 +75,7 @@
     <string name="rb_dhcp">DHCP</string>
     <string name="rb_static">Estático</string>
     <string name="cb_split_tv">Somente rede VPN</string>
-    <string name="cb_split_phone">Somente rede VPN (túnel dividido)</string>
+    <string name="cb_split_phone">Apenas a sub-rede VPN (split tunnel)</string>
 
     <string name="hint_service1">Serviço 1</string>
     <string name="hint_service2">Serviço 2</string>

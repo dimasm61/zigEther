@@ -1,6 +1,7 @@
 package io.github.dimasm61.zigether;
 
 import android.app.Activity;
+import android.os.Build;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.text.method.QwertyKeyListener;
@@ -19,6 +20,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
+import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
 
@@ -120,7 +122,7 @@ final class FormGrid {
         addRow(cellCaption(0, cbAutoconnect = check(R.id.cb_autoconnect,
                         R.string.cb_autoconnect), 1),
                 cellCaption(0, cbReconnect = check(R.id.cb_reconnect, R.string.cb_reconnect), 1),
-                cellCaption(R.string.lbl_mode, ipModeBlock(), 1));
+                cellCaption(0, ipModeBlock(), 1));
 
         addRow(cellCaption(R.string.hint_ip, historyField(AppPrefs.H_IP,
                         etStaticIp = ipField(R.id.et_static_ip)), 1),
@@ -336,6 +338,25 @@ final class FormGrid {
             boolean show = containerTunnel.getVisibility() != View.VISIBLE;
             containerTunnel.setVisibility(show ? View.VISIBLE : View.GONE);
             syncTunnelLabel(show);
+            if (show) {
+                // the panel opens *below* the button: without moving the screen the
+                // rest of it stays under the fold and the tap looks like it did nothing
+                final View btn = btnTunnel;
+                final View panel = containerTunnel;
+                panel.post(() -> {
+                    View scroller = panel;
+                    while (scroller.getParent() instanceof View
+                            && !(scroller.getParent() instanceof ScrollView)) {
+                        scroller = (View) scroller.getParent();
+                    }
+                    if (scroller.getParent() instanceof ScrollView) {
+                        // a bit past the button: the last line of the panel sits at
+                        // the very bottom edge otherwise
+                        int extra = (int) (a.getResources().getDisplayMetrics().density * 56);
+                        ((ScrollView) scroller.getParent()).smoothScrollTo(0, btn.getTop() + extra);
+                    }
+                });
+            }
         });
         containerTunnel = tunnelPanel();
         LinearLayout col = new LinearLayout(a);
@@ -671,9 +692,12 @@ final class FormGrid {
     /** Locked while the connected profile is on screen: no field may change. */
     void setLocked(boolean locked) {
         this.locked = locked;
+        // a disabled ViewGroup still lets its children react: the radios are
+        // listed one by one, not through rgIpMode
         View[] all = {etName, etServer, etPort, etUser, etPass, etHub, etStaticIp,
                 etStaticMask, etStaticGw, etDns, etMaxConn, etMtu, etSplitNet,
-                rgIpMode, cbHalf, cbCompress, cbUdp, cbReconnect, cbAutoconnect, cbSplit,
+                rgIpMode, rbDhcp, rbStatic,
+                cbHalf, cbCompress, cbUdp, cbReconnect, cbAutoconnect, cbSplit,
                 spAuth, btnTunnel};
         for (View v : all) {
             if (v != null) {
@@ -812,7 +836,7 @@ final class FormGrid {
     private View addRow(View... cells) {
         LinearLayout row = new LinearLayout(a);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setGravity(Gravity.TOP);
         for (View c : cells) {
             if (c != null) {
                 row.addView(c);
@@ -860,15 +884,31 @@ final class FormGrid {
 
     /** TV: OK on the field opens our own pad; the system IME never appears. */
     private void bindTextPad(final EditText et, final String title, final boolean password) {
-        et.setInputType(InputType.TYPE_NULL);
         et.setKeyListener(new QwertyKeyListener(TextKeyListener.Capitalize.NONE, false));
+        // The key listener sets a text input type behind our back, and an editable
+        // field on a TV pulls up the system IME - which then eats the remote: no
+        // spinner, no pad. Keep the field non-editable instead.
+        if (Build.VERSION.SDK_INT >= 21) {
+            et.setShowSoftInputOnFocus(false);
+        } else {
+            et.setInputType(InputType.TYPE_NULL);
+        }
         et.setCursorVisible(false);
         et.setFocusable(true);
         et.setFocusableInTouchMode(true);
         et.setClickable(true);
         et.setLongClickable(false);
-        final Runnable open = () -> TextPad.show(a, title, et.getText().toString(), password,
-                value -> et.setText(value));
+        // OK arrives twice (key listener + the click the EditText performs on key-up),
+        // and two pads on top of each other cancel each other out: debounce it
+        final long[] lastOpen = {0};
+        final Runnable open = () -> {
+            long now = android.os.SystemClock.uptimeMillis();
+            if (now - lastOpen[0] < 400) {
+                return;
+            }
+            lastOpen[0] = now;
+            TextPad.show(a, title, et.getText().toString(), password, value -> et.setText(value));
+        };
         et.setOnClickListener(v -> open.run());
         et.setOnKeyListener((v, keyCode, event) -> {
             if (event.getAction() != KeyEvent.ACTION_DOWN) {
@@ -877,7 +917,9 @@ final class FormGrid {
             if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER
                     || keyCode == KeyEvent.KEYCODE_ENTER
                     || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
-                open.run();
+                // a dialog shown from inside key dispatch is added before the
+                // activity window settles and the system drops it: post it
+                v.post(open);
                 return true;
             }
             if (keyCode == KeyEvent.KEYCODE_DEL) {

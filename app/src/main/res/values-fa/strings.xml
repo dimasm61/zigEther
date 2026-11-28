@@ -65,7 +65,7 @@
     <string name="hint_tcp_short">TCP</string>
     <string name="hint_dns_vpn">DNS (خالی = از VPN)</string>
     <string name="hint_dns_auto">DNS (خالی = خودکار)</string>
-    <string name="hint_splitnet">زیرشبکه جدا، مثلاً 10.10.7.0/24</string>
+    <string name="hint_splitnet">تیک‌خورده: تنها زیرشبکه پایین از تونل می‌گذرد و بقیه از اتصال دستگاه. بی‌تیک: همه ترافیک از VPN می‌گذرد.</string>
 
     <string name="cb_half">نیمه‌دوطرفه (TCP جدا)</string>
     <string name="cb_compress">فشرده‌سازی</string>
@@ -75,7 +75,7 @@
     <string name="rb_dhcp">DHCP</string>
     <string name="rb_static">ثابت</string>
     <string name="cb_split_tv">فقط شبکه VPN</string>
-    <string name="cb_split_phone">فقط شبکه VPN (تونل جدا)</string>
+    <string name="cb_split_phone">فقط زیرشبکه VPN (split tunnel)</string>
 
     <string name="hint_service1">سرویس ۱</string>
     <string name="hint_service2">سرویس ۲</string>
