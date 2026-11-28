@@ -32,6 +32,9 @@ to the same command and only the Android SDK is needed.
 
 ## Features
 
+- **Profiles** — up to five connection profiles (home, work, ...), switched from a
+  dropdown in the header; the connected one is read-only until you disconnect.
+  Certificates live in `files/certs/<profile name>/` and move with a rename.
 - Profile: server / port / hub / user, virtual address (**DHCP or static** IP).
 - Tunnel: TCP connection count, MTU, DNS, half-duplex, compression, UDP acceleration,
   reconnect, autoconnect on boot.
@@ -39,10 +42,16 @@ to the same command and only the Android SDK is needed.
 - Authentication: anonymous, standard password, and **client certificate** (PEM).
 - **QR onboarding** — set the client up from a phone: the device runs a tiny
   token-protected HTTP server, the phone opens the settings page in a browser.
-- **Diagnostics** — in-tunnel ICMP ping and a two-way link test with CRC check.
+- **Diagnostics** — three address rows with history, ping and curl per row, and a
+  transfer benchmark (opt-in listener on 28765).
 - **MCP endpoint for agents** — an LLM agent on the same LAN can read state, edit
-  the profile, connect and run diagnostics over JSON-RPC; off by default, opened
-  for 5 or 10 minutes from the `MCP` button. See `MCP.md`.
+  profiles, connect and run diagnostics over JSON-RPC; off by default, and a session
+  is paired to one host from *Settings -> MCP for agent* for 5, 10 or 15 minutes.
+  See `MCP.md`.
+- **Metrics** — an optional Prometheus exposition on port 9710 (LAN only).
+- **One settings screen** — language, log, diagnostics, MCP and metrics as five
+  rows of the same shape; header keeps only the profile selector, QR (TV) and the
+  theme switch.
 - **14 languages**, RTL (Persian), units and technical messages kept in Latin.
 - TV-first UI: D-pad focus, on-screen QWERTY and numeric pads, launcher banner,
   no system IME.

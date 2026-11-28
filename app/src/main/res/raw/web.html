@@ -66,6 +66,11 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
   <div class="row">
     <button class="ico" id="back" type="button">&#8592;</button>
     <div class="t">{{title}}</div>
+    <select id="prof" title="{{profile_label}}">
+      {{profiles_options}}
+    </select>
+    <button class="ico" id="profadd" type="button" title="{{profile_label}}">+</button>
+    <button class="ico" id="profdel" type="button" title="{{btn_profile_delete}}">&#128465;</button>
     <span class="pill" id="pill">{{state}}</span>
     <select id="lang" title="{{lbl_language}}">
       {{lang_options}}
@@ -82,7 +87,9 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
 </div>
 
 <main>
+<div class="card" id="ro" style="display:none;border-color:#FFD166;color:#FFD166;margin-bottom:10px">{{ro_banner}}</div>
 <form id="f" onsubmit="return false">
+  <input type="hidden" id="profile" name="profile" value="{{v_pid}}">
 
   <!-- ================= page: profile ================= -->
   <section id="p-main">
@@ -222,6 +229,8 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
 <script>
 (function () {
   var ROOT = '{{root}}';
+  var RO = {{ro_num}} === 1;
+  var PROFILES = document.getElementById('prof');
   var STATE = {{state_num}};
   var L = {
     ok: '{{status_connected_short}}', wait: '{{status_connecting_short}}',
@@ -424,6 +433,7 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
       if (x.status !== 200) { finishOverlay(); return; }
       var o = null; try { o = JSON.parse(x.responseText); } catch (e) { return; }
       setPill(o.s, o.detail);
+      if (o.readonly && !RO) { location.reload(); }
       if (o.left !== undefined) { tick(o.left); }
       busy(o.s === 1);
     };
@@ -446,6 +456,39 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
     if (left <= 0) { finishOverlay(); }
   }
   setInterval(function () { if (left > 0) { left--; tick(); } }, 1000);
+
+  // ---------- profiles ----------
+  if (PROFILES) {
+    PROFILES.onchange = function () {
+      post('profile', 'profile=' + enc(this.value), function () { location.reload(); });
+    };
+  }
+  $('profadd').onclick = function () {
+    post('newprofile', '', function (t) {
+      var o = null; try { o = JSON.parse(t); } catch (e) { }
+      if (o && o.ok === false) { alert(o.err); return; }
+      location.reload();
+    });
+  };
+  $('profdel').onclick = function () {
+    if (!PROFILES || !confirm('{{btn_profile_delete}} ' + PROFILES.value + '?')) { return; }
+    post('delprofile', 'profile=' + enc(PROFILES.value), function (t) {
+      var o = null; try { o = JSON.parse(t); } catch (e) { }
+      if (o && o.ok === false) { alert(o.err); return; }
+      location.reload();
+    });
+  };
+
+  // ---------- read-only: an agent owns the client right now ----------
+  if (RO) {
+    $('ro').style.display = 'block';
+    var els2 = document.getElementById('f').elements;
+    for (var k = 0; k < els2.length; k++) { els2[k].disabled = true; }
+    var top = ['save', 'conn', 'profadd', 'profdel'];
+    for (var m = 0; m < top.length; m++) { $(top[m]).disabled = true; }
+    if (PROFILES) { PROFILES.disabled = true; }
+    $('pill').className = 'pill warn';
+  }
 
   // ---------- init ----------
   applyAuth();

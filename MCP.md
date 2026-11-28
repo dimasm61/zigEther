@@ -19,42 +19,54 @@ Read [Access model](#access-model) before writing a client.
 
 ## Access model
 
-Three states, both gates enforced server-side on **every** call.
+Four levels, all enforced server-side. The UI that opens them lives on the
+device: **Settings -> MCP for agent** (there is no MCP button in the header any
+more).
 
-| master switch (⚙) | window (MCP button) | `tools/list` | `tools/call` |
-|---|---|---|---|
-| off | closed | no listener at all | — |
-| off | open | yes (temporary listener) | yes, with key; listener closes when the window ends |
-| on | closed | yes, `activated: false` | `-32001` |
-| on | open | yes, `activated: true` | yes, with key |
+| master switch | session | `tools/list` | `tools/call` | `zigether_pair` |
+|---|---|---|---|---|
+| off | — | no listener at all | — | — |
+| on | none | yes, `activated: false` | `-32001` | `{"state":"waiting"}` |
+| on | pairing done | yes, `activated: true` | yes, key + caller IP | `{"state":"issued", key}` |
+| on | issued to another host | yes | `-32002` `key issued to <ip>` | `{"state":"taken", holder}` |
 
-- **Master switch** — ⚙ → *"Keep MCP running from app start"* (`mcpAtStart`).
-  It is an app setting, not part of the profile, so it never travels in a QR
-  export. Turning it off closes the port immediately.
-- **Window** — the `MCP` button in the header (TV, tablet and phone layouts).
-  The dialog shows the state, the endpoint, the session key and the two window
-  lengths: **5 or 10 minutes**, plus *Close window* for immediate revocation. The
-  dialog also carries the switch.
-- **Key** — created when the window opens, returned by `initialize` as
-  `session.key` (12 chars, unambiguous alphabet), required by `tools/call`.
-  It dies with the window.
-
-The header label doubles as status: `MCP` (listener up, no window), `MCP 4:37`
-(window running) and `MCP 4:37 •` once an agent has successfully called a tool.
+- **Master switch** — *Settings -> MCP for agent -> "Allow use of the MCP
+  server"* (`mcpAtStart`). It is an app setting, not part of a profile. Turning
+  it off closes the port immediately.
+- **Pairing** — the human opens the same screen, sees the hosts that called
+  `zigether_pair` in the last 20 seconds, picks one, chooses **5, 10 or 15
+  minutes** and presses *Start configuration session*. The key is issued to that
+  address only.
+- **Key** — 12 chars, returned by `zigether_pair` (`state: issued`), required by
+  `tools/call` as `X-MCP-Key`. A call carrying the right key from a *different*
+  address is refused with `-32002 ... key issued to <ip>`; loopback is exempt so
+  a local test (`adb shell ... nc 127.0.0.1 9701`) still works.
+- **Session window** — while a session runs, the status line of the app shows
+  `MCP 3:12 •`; the MCP screen becomes the session window (agent address, action
+  log, extend 5/10/15, finish session, close window). Closing the window keeps
+  the session; *Finish session* ends it.
+- **Web page** — while a session is live the QR page is read-only: it shows a
+  banner and refuses `save`, `connect`, `disconnect`, `newprofile`,
+  `delprofile`, `profile` with `{"ok":false,"err":"..."}`.
 
 ### How the agent learns the key
 
-`initialize` returns `session.key` only while the window is open (`null`
-otherwise). A headless agent can also read it from the app log:
+1. `tools/list` works without a session and tells the agent to pair.
+2. Call `zigether_pair` every 5-8 seconds. It answers `waiting` until the human
+   starts a session, then `issued` with the key, or `taken` when the session
+   belongs to another host.
+3. Send `X-MCP-Key` on every `tools/call`.
+4. Call `zigether_extend` before the session runs out. The answer carries
+   `shown` (was the session window on screen) and `tell_user`: when `shown` is
+   false the window is closed and the agent has to ask the human in chat.
+
+The app log keeps the same trail:
 
 ```
-McpServer: window open for 5 min, key <key>, url http://<ip>:<port>/mcp
+McpServer: window open for 5 min, key <key>, paired to <ip>, url http://<ip>:<port>/mcp
+McpServer: window extended by 5 min
 McpServer: window closed (timeout)
-McpServer: listener closed (port 9701)
 ```
-
-If both gates are closed the agent must ask the human to open the window (or,
-during development, tap the button over adb).
 
 ---
 
@@ -125,8 +137,8 @@ otherwise. A tool that fails internally still answers `200` with
 
 | code | meaning | what to do |
 |---|---|---|
-| `-32001` | no activation window | ask the human to press `MCP` → *5 min* / *10 min* |
-| `-32002` | `X-MCP-Key` missing or stale | call `initialize` again in the current window and resend |
+| `-32001` | no MCP session | ask the human to open *Settings -> MCP*, pick this host and press *Start configuration session*; then call `zigether_pair` |
+| `-32002` | `X-MCP-Key` missing/stale, or the key belongs to another IP | call `zigether_pair` again; if the answer is `taken`, another host owns the session |
 | `-32601` | unknown method | only `initialize`, `tools/list`, `tools/call`, `ping` (+ `notifications/*`) exist |
 | `-32602` | unknown tool name | see `tools/list` |
 | `-32603` | server-side encode/initialise failure | retry once, then read `zigether_logs` |
@@ -140,9 +152,24 @@ otherwise. A tool that fails internally still answers `200` with
 
 ## Tools
 
-Twelve tools, three categories (`read-only`, `mutation`, `diagnostics`). Every
-one works with the tunnel **down** unless stated — diagnosis usually happens
+Sixteen tools in four categories (`pairing`, `read-only`, `mutation`, `diagnostics`).
+Every one works with the tunnel **down** unless stated - diagnosis usually happens
 before connecting.
+
+### Pairing
+
+| tool | what it does |
+|---|---|
+| `zigether_pair` | ask for the key: `waiting` / `issued` (+ key, expires_sec) / `taken` (+ holder). Outside both gates, LAN only. Poll every 5-8 s. |
+| `zigether_extend` | ask the human for more time; the answer says whether the request is on screen (`shown`) or the agent must say it in chat (`tell_user`) |
+
+### Profiles
+
+| tool | what it does |
+|---|---|
+| `zigether_profiles` | `action=list/create/delete`; ids `p1..p5`, names `^[A-Za-z0-9][A-Za-z0-9_-]{0,11}$`, at most 5 |
+| `zigether_get_profile` | fields of one profile (`profile` = id or name, default: active), never the password |
+| `zigether_set_profile` | same field contract as the web form; a connected profile is refused with `{"error":"profile connected","hint":"disconnect, update, connect"}` |
 
 ### Settings and lifecycle
 
@@ -244,6 +271,24 @@ the user: they are the tools' own conclusions, and they are where the
 diagnostics knowledge lives.
 
 ---
+
+## Metrics
+
+*Settings -> Metrics* opens a Prometheus exposition on **port 9710** (MCP uses
+9701-9703, the QR session 9801-9899). `GET /metrics`, LAN only, no auth, off by
+default. `zigether_state` reports `metrics: {enabled, port, url, names}` so an
+agent can point a scraper at it:
+
+```
+zigether_up 1
+zigether_tunnel_state{profile="Home",state="connected"} 1
+zigether_reconnects_total{profile="Home"} 3
+zigether_errors_total{profile="Home"} 1
+zigether_rx_bytes_total{profile="Home"} 12345678
+zigether_tx_bytes_total{profile="Home"} 987654
+zigether_process_resident_bytes 41234432
+zigether_process_cpu_seconds_total 12.50
+```
 
 ## Client configuration
 

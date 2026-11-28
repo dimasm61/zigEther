@@ -33,6 +33,39 @@ in the private repo's `docs/10_ui_tests.md`.
 
 `✅` passed · `⬜` applicable, not yet run · `–` not applicable to that device.
 
+## 2026-11-28 — profiles, settings screen, compact form, MCP pairing, metrics
+
+Checked on the four x86_64 emulators started by the owner on 192.168.5.80
+(`emulator-5554` small phone 480x854, `-5556` phone 1080x2372, `-5558` tablet
+1280x800, `-5560` Android TV 1920x1080). No physical devices were used in this
+iteration.
+
+| Test | small phone | phone | tablet | TV |
+|---|---|---|---|---|
+| First start creates `profile-1`, old data cleared | ✅ | ✅ | ✅ | ✅ |
+| Header: profile dropdown, no MCP/log buttons, QR on TV only | ✅ | ✅ | ✅ | ✅ |
+| Actions row under the header (Connect / Disconnect / Save / Delete) | ✅ | ✅ | ✅ | ✅ |
+| Compact grid: 2 columns (portrait phone), 4-5 (TV/tablet/landscape) | ✅ | ✅ | ✅ | ✅ |
+| TV landscape fits without scrolling (incl. split subnet) | – | – | – | ✅ |
+| Create profile from `+ ADD NEW PROFILE`, delete with confirmation | – | ✅ | – | ✅ |
+| Unsaved-changes dialog on switch; spinner keeps the old profile | – | ✅ | – | – |
+| History arrows on server / hub / IP / mask / gateway / DNS | – | ✅ | – | – |
+| Settings screen: five uniform rows, focus ring on TV, version on the right | ✅ | ✅ | – | ✅ |
+| Diagnostics: three host+port rows, ping, curl (https first, then http) | – | ✅ | – | – |
+| Benchmark block with target + note, disabled until the flag is on | – | ✅ | – | – |
+| MCP: listener off by default, enable, address + QR | – | – | – | ✅ |
+| MCP pairing: request list, start session, key issued to the host | – | – | – | ✅ |
+| MCP gates: no key → `-32002`, with key → data | – | – | – | ✅ (loopback) |
+| MCP profiles tool: list, get/set with `profile`, name validation | – | – | – | ✅ |
+| Web page: profile select/add/delete, read-only during a session | – | – | – | ✅ |
+| Metrics: port 9710, exposition, counters, RSS, CPU | – | ✅ | – | – |
+| Localization: ja on a 360dp phone (buttons wrap, no clipping) | ✅ | – | – | – |
+| Certificate directory: create on save, move on rename, delete with profile | – | – | – | ✅ |
+
+Not covered here (needs the hub credentials, entered by a human): a live tunnel,
+the read-only lock of a connected profile, the CONNECTED · profile status line and
+the benchmark against a second client. Those stay open in the change checklist.
+
 ## The x86_64 emulator
 
 There is no x86_64 hardware on the bench, so the `modern-x86_64` variant is checked on an

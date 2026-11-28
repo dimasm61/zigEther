@@ -449,16 +449,78 @@ final class ConfigServer {
 
         if (action.isEmpty() || action.equals("index.html")) {
             Context c = LocaleHelper.wrapCurrent(app);
+            String pid = Profiles.activeId(app);
+            java.util.List<Profile> all = new java.util.ArrayList<Profile>();
+            for (String id : Profiles.ids(app)) {
+                all.add(Profiles.load(app, id));
+            }
             respond(out, 200, "text/html; charset=utf-8",
-                    WebPage.render(c, Profile.load(app), pathRoot(), remainingSec(),
-                            localIpv4(), port));
+                    WebPage.render(c, Profiles.load(app, pid), all, pid, readOnly(app),
+                            pathRoot(), remainingSec(), localIpv4(), port));
         } else if (action.equals("state")) {
             respond(out, 200, "application/json; charset=utf-8", stateJson());
         } else if (!"POST".equals(method)) {
             respond(out, 405, "text/plain; charset=utf-8", "POST only");
+        } else if (action.equals("profile")) {
+            if (refuseIfReadOnly(app, params, out)) {
+                return;
+            }
+            String id = trimToEmpty(params.get("profile"));
+            if (Profiles.ids(app).contains(id)) {
+                Profiles.setActive(app, id);
+                sRevision.incrementAndGet();
+                LogSink.i(TAG, "page switched to " + id);
+            }
+            respond(out, 200, "application/json; charset=utf-8", "{\"ok\":true}");
+        } else if (action.equals("newprofile")) {
+            if (refuseIfReadOnly(app, params, out)) {
+                return;
+            }
+            if (Profiles.count(app) >= Profiles.MAX) {
+                respond(out, 200, "application/json; charset=utf-8",
+                        "{\"ok\":false,\"err\":\"" + jsonEscape(
+                                app.getString(R.string.web_err_profile_limit)) + "\"}");
+                return;
+            }
+            Profile created = Profiles.create(app);
+            sRevision.incrementAndGet();
+            LogSink.i(TAG, "page created " + created.id);
+            respond(out, 200, "application/json; charset=utf-8",
+                    "{\"ok\":true,\"id\":\"" + created.id + "\"}");
+        } else if (action.equals("delprofile")) {
+            if (refuseIfReadOnly(app, params, out)) {
+                return;
+            }
+            String id = trimToEmpty(params.get("profile"));
+            if (!Profiles.ids(app).contains(id)) {
+                respond(out, 200, "application/json; charset=utf-8", "{\"ok\":true}");
+                return;
+            }
+            if (Profiles.count(app) <= 1) {
+                respond(out, 200, "application/json; charset=utf-8",
+                        "{\"ok\":false,\"err\":\"" + jsonEscape(
+                                app.getString(R.string.web_err_last_profile)) + "\"}");
+                return;
+            }
+            boolean live = SeVpnService.busy() && id.equals(SeVpnService.sProfileId);
+            if (live) {
+                respond(out, 200, "application/json; charset=utf-8",
+                        "{\"ok\":false,\"err\":\"" + jsonEscape(
+                                app.getString(R.string.web_err_profile_connected)) + "\"}");
+                return;
+            }
+            Profiles.delete(app, id);
+            sRevision.incrementAndGet();
+            respond(out, 200, "application/json; charset=utf-8", "{\"ok\":true}");
         } else if (action.equals("save")) {
+            if (refuseIfReadOnly(app, params, out)) {
+                return;
+            }
             respond(out, 200, "application/json; charset=utf-8", save(params));
         } else if (action.equals("connect")) {
+            if (refuseIfReadOnly(app, params, out)) {
+                return;
+            }
             // the page saves the form first, then posts an empty body here -
             // never overwrite the profile with an empty field map
             if (!params.isEmpty()) {
@@ -475,10 +537,14 @@ final class ConfigServer {
                                 app.getString(R.string.web_err_vpn_permission)) + "\"}");
                 return;
             }
+            SeVpnService.sProfileId = Profiles.activeId(app);
             app.startService(new Intent(app, SeVpnService.class)
                     .setAction(SeVpnService.ACTION_CONNECT));
             respond(out, 200, "application/json; charset=utf-8", "{\"ok\":true}");
         } else if (action.equals("disconnect")) {
+            if (refuseIfReadOnly(app, params, out)) {
+                return;
+            }
             app.startService(new Intent(app, SeVpnService.class)
                     .setAction(SeVpnService.ACTION_DISCONNECT));
             respond(out, 200, "application/json; charset=utf-8", "{\"ok\":true}");
@@ -508,9 +574,7 @@ final class ConfigServer {
         } else if (action.equals("lang")) {
             String code = trimToEmpty(params.get("code"));
             if (LocaleHelper.isValid(code)) {
-                Profile p = Profile.load(app);
-                p.language = code;
-                p.save(app);
+                AppPrefs.setLang(app, code);
                 sLangVersion++;
                 sRevision.incrementAndGet();
                 LogSink.i(TAG, "page set language " + code);
@@ -526,8 +590,33 @@ final class ConfigServer {
 
     // ------------------------------------------------------------------ model
 
+    /** True while an MCP session is running: the agent owns the client. */
+    static boolean readOnly(Context c) {
+        return McpServer.windowActive();
+    }
+
+    /** The page cannot do anything while an agent configures the client. */
+    private boolean refuseIfReadOnly(Context c, Map<String, String> params, OutputStream out)
+            throws IOException {
+        if (!readOnly(c)) {
+            return false;
+        }
+        respond(out, 200, "application/json; charset=utf-8",
+                "{\"ok\":false,\"err\":\"" + jsonEscape(
+                        app.getString(R.string.web_err_readonly)) + "\"}");
+        return true;
+    }
+
     private String save(Map<String, String> f) {
-        Profile p = ProfileForm.save(app, f);
+        String id = trimToEmpty(f.get("profile"));
+        if (id.isEmpty() || !Profiles.ids(app).contains(id)) {
+            id = Profiles.activeId(app);
+        }
+        if (SeVpnService.busy() && id.equals(SeVpnService.sProfileId)) {
+            return "{\"ok\":false,\"err\":\"" + jsonEscape(
+                    app.getString(R.string.web_err_profile_connected)) + "\"}";
+        }
+        Profile p = ProfileForm.save(app, id, f);
         sRevision.incrementAndGet();
         String warn = null;
         if (p.server.isEmpty()) {
@@ -541,7 +630,9 @@ final class ConfigServer {
     }
 
     private String stateJson() {
-        Profile p = Profile.load(app);
+        String pid = SeVpnService.sProfileId;
+        Profile p = Profiles.load(app, pid == null || pid.isEmpty()
+                ? Profiles.activeId(app) : pid);
         Context c = LocaleHelper.wrapCurrent(app);
         StringBuilder sb = new StringBuilder(128);
         sb.append("{\"s\":").append(SeVpnService.sState)
@@ -554,7 +645,9 @@ final class ConfigServer {
                 .append(",\"left\":").append(remainingSec())
                 .append(",\"lang\":\"").append(jsonEscape(LocaleHelper.current(app))).append('"')
                 .append(",\"label\":\"").append(jsonEscape(statusLabel(c, SeVpnService.sState)))
-                .append("\"}");
+                .append("\",\"profile\":\"").append(jsonEscape(p.name))
+                .append("\",\"readonly\":").append(readOnly(app))
+                .append("}");
         return sb.toString();
     }
 

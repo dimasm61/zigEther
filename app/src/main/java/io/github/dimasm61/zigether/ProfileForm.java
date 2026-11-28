@@ -8,13 +8,14 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * One place that turns a field map into the saved profile.
+ * One place that turns a field map into a saved profile.
  *
- * <p>The web page ({@link ConfigServer}) and the MCP tool
- * {@code zigether_set_profile} both go through here: the contract is the
- * web-form keys (camelCase, booleans as "on"/"", ipMode as "static"/"dhcp"),
- * so a tool cannot drift away from the page. Missing key = keep the value the
- * profile already had; an empty password = keep the saved one.
+ * <p>The web page ({@link ConfigServer}) and the MCP tools
+ * ({@code zigether_set_profile}, {@code zigether_profiles}) all go through
+ * here: the contract is the web-form keys (camelCase, booleans as
+ * "on"/"true", ipMode as "static"/"dhcp"), so a tool cannot drift away from the
+ * page. Missing key = keep the value the profile already had; an empty password
+ * = keep the saved one.
  */
 final class ProfileForm {
 
@@ -23,12 +24,28 @@ final class ProfileForm {
     private ProfileForm() {
     }
 
-    /** Saves the fields present in {@code f}; returns the profile now in effect. */
+    /** Saves into the active profile. */
     static Profile save(Context app, Map<String, String> f) {
-        Profile old = Profile.load(app);
+        return save(app, Profiles.activeId(app), f);
+    }
+
+    /**
+     * Saves the fields present in {@code f} into {@code profileId}; returns the
+     * profile now in effect. The name is validated here as well: an invalid or
+     * duplicate name leaves the old one in place and reports it as an error
+     * message, so a tool cannot create two profiles with one certificate
+     * directory.
+     */
+    static Profile save(Context app, String profileId, Map<String, String> f) {
+        Profile old = Profiles.load(app, profileId);
         Profile p = new Profile();
-        p.language = LocaleHelper.isValid(f.get("language")) ? f.get("language") : old.language;
-        p.name = def(trimToEmpty(f.get("name")), old.name);
+        p.id = old.id;
+        String wantName = trimToEmpty(f.get("name"));
+        if (!wantName.isEmpty()) {
+            p.name = Profiles.validateName(app, old.id, wantName) == 0 ? wantName : old.name;
+        } else {
+            p.name = old.name;
+        }
         p.server = f.containsKey("server") ? trimToEmpty(f.get("server")) : old.server;
         p.port = clamp(parseInt(f.get("port"), old.port), 1, 65535);
         p.user = f.containsKey("user") ? trimToEmpty(f.get("user")) : old.user;
@@ -49,41 +66,46 @@ final class ProfileForm {
         p.dns = f.containsKey("dns") ? trimToEmpty(f.get("dns")) : old.dns;
         p.authMode = f.containsKey("authMode")
                 ? clamp(parseInt(f.get("authMode"), old.authMode), 0, 3) : old.authMode;
-        // cert paths are managed by the app (uploads land in filesDir), the page
-        // only says that files were sent
+        // cert paths are managed by the app (uploads land in files/certs/<name>),
+        // the page only says that files were sent
         p.certPath = old.certPath;
         p.keyPath = old.keyPath;
         // The page reads the two PEM files with FileReader and posts their text,
         // so no multipart parsing is needed and it works in old browsers too.
         if (f.containsKey("certPem") && f.get("certPem").contains("BEGIN CERTIFICATE")) {
-            String saved = writePem(app, "client-cert.pem", f.get("certPem"));
+            String saved = writePem(app, p.name, "client-cert.pem", f.get("certPem"));
             if (saved != null) {
                 p.certPath = saved;
             }
         }
         if (f.containsKey("keyPem") && f.get("keyPem").contains("PRIVATE KEY")) {
-            String saved = writePem(app, "client-key.pem", f.get("keyPem"));
+            String saved = writePem(app, p.name, "client-key.pem", f.get("keyPem"));
             if (saved != null) {
                 p.keyPath = saved;
             }
         }
         p.halfDuplex = flag(f, "halfDuplex", old.halfDuplex);
         p.compress = flag(f, "compress", old.compress);
-        // the box on the page is labelled "no UDP acceleration"
-        p.udpAccel = f.containsKey("noUdp") ? !on(f.get("noUdp")) : old.udpAccel;
+        // "udpAccel" is the positive field; "noUdp" is the old inverted one and
+        // still accepted so an older page/agent keeps working
+        if (f.containsKey("udpAccel")) {
+            p.udpAccel = on(f.get("udpAccel"));
+        } else if (f.containsKey("noUdp")) {
+            p.udpAccel = !on(f.get("noUdp"));
+        } else {
+            p.udpAccel = old.udpAccel;
+        }
         p.reconnect = flag(f, "reconnect", old.reconnect);
         p.autoconnect = flag(f, "autoconnect", old.autoconnect);
-        p.benchServer = flag(f, "benchServer", old.benchServer);
         p.splitTunnel = flag(f, "splitTunnel", old.splitTunnel);
         p.splitNet = def(trimToEmpty(f.get("splitNet")), old.splitNet);
-        p.wasConnected = old.wasConnected;
-        p.svc1 = f.containsKey("svc1") ? trimToEmpty(f.get("svc1")) : old.svc1;
-        p.svc2 = f.containsKey("svc2") ? trimToEmpty(f.get("svc2")) : old.svc2;
-        p.svc3 = f.containsKey("svc3") ? trimToEmpty(f.get("svc3")) : old.svc3;
         if (p.halfDuplex && p.maxConn < 2) {
             p.maxConn = 2;   // half duplex needs two TCP channels, see Profile
         }
-        p.save(app);
+        Profiles.save(app, p);
+        if (p.autoconnect) {
+            Profiles.setAutoconnect(app, p.id);
+        }
         LogSink.i(TAG, "saved " + p.describe());
         return p;
     }
@@ -91,6 +113,7 @@ final class ProfileForm {
     /** Profile as tool/page output: every field except the password. */
     static Map<String, Object> visible(Profile p) {
         Map<String, Object> m = new LinkedHashMap<String, Object>();
+        m.put("id", p.id);
         m.put("name", p.name);
         m.put("server", p.server);
         m.put("port", p.port);
@@ -104,6 +127,8 @@ final class ProfileForm {
         m.put("maxConn", p.maxConn);
         m.put("halfDuplex", p.halfDuplex);
         m.put("compress", p.compress);
+        m.put("udpAccel", p.udpAccel);
+        // kept for older agents/pages that only know the inverted field
         m.put("noUdp", !p.udpAccel);
         m.put("reconnect", p.reconnect);
         m.put("mtu", p.mtu);
@@ -114,20 +139,13 @@ final class ProfileForm {
         m.put("authMode", p.authMode);
         m.put("certPath", p.certPath);
         m.put("keyPath", p.keyPath);
-        m.put("svc1", p.svc1);
-        m.put("svc2", p.svc2);
-        m.put("svc3", p.svc3);
-        m.put("language", p.language);
         return m;
     }
 
-    /** Writes a PEM into filesDir/certs; returns the path or null on failure. */
-    private static String writePem(Context app, String name, String pem) {
+    /** Writes a PEM into files/certs/<profile>; returns the path or null. */
+    private static String writePem(Context app, String profileName, String name, String pem) {
         try {
-            File dir = new File(app.getFilesDir(), "certs");
-            if (!dir.isDirectory() && !dir.mkdirs()) {
-                return null;
-            }
+            File dir = Profiles.ensureCertDir(app, profileName);
             File out = new File(dir, name);
             FileOutputStream os = new FileOutputStream(out);
             try {

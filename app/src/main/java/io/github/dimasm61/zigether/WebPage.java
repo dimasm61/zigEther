@@ -22,7 +22,8 @@ final class WebPage {
     private WebPage() {
     }
 
-    static String render(Context c, Profile p, String root, int secondsLeft,
+    static String render(Context c, Profile p, java.util.List<Profile> all, String pid,
+                         boolean readOnly, String root, int secondsLeft,
                          String ip, int port) {
         String tpl = readRaw(c, R.raw.web);
         Map<String, String> v = new LinkedHashMap<String, String>();
@@ -37,6 +38,10 @@ final class WebPage {
                 Math.max(0, secondsLeft) / 60, Math.max(0, secondsLeft) % 60));
         v.put("root", root);
         v.put("lang_options", langOptions(c));
+        v.put("profiles_options", profileOptions(all, pid));
+        v.put("v_pid", esc(pid));
+        v.put("ro_num", readOnly ? "1" : "0");
+        v.put("ro_banner", esc(c.getString(R.string.web_readonly_banner)));
 
         // ---- labels
         label(c, v, "card_profile", R.string.card_profile);
@@ -58,6 +63,7 @@ final class WebPage {
         label(c, v, "lbl_dns", R.string.hint_dns_auto);
         label(c, v, "lbl_splitnet", R.string.hint_splitnet);
         label(c, v, "lbl_language", R.string.settings_language);
+        label(c, v, "metrics_off", R.string.settings_value_off);
         label(c, v, "auth_anonymous", R.string.auth_anonymous);
         label(c, v, "auth_standard", R.string.auth_standard);
         label(c, v, "auth_cert", R.string.auth_cert);
@@ -80,6 +86,10 @@ final class WebPage {
         label(c, v, "btn_connect", R.string.action_connect);
         label(c, v, "btn_disconnect", R.string.action_disconnect);
         label(c, v, "btn_finish", R.string.web_finish);
+        label(c, v, "profile_label", R.string.profile_label);
+        label(c, v, "btn_profile_add", R.string.profile_add_short);
+        label(c, v, "btn_profile_delete", R.string.action_delete);
+        label(c, v, "web_err_readonly", R.string.web_err_readonly);
         label(c, v, "btn_test", R.string.action_test);
         label(c, v, "btn_ping", R.string.action_ping);
         label(c, v, "btn_tunnel", R.string.btn_tunnel);
@@ -157,6 +167,17 @@ final class WebPage {
             default:
                 return c.getString(R.string.status_disconnected_short);
         }
+    }
+
+    /** The profile list of the page header, active one selected. */
+    private static String profileOptions(java.util.List<Profile> all, String pid) {
+        StringBuilder sb = new StringBuilder();
+        for (Profile p : all) {
+            sb.append("<option value=\"").append(esc(p.id)).append('"')
+                    .append(p.id.equals(pid) ? " selected" : "").append('>')
+                    .append(esc(p.name)).append("</option>");
+        }
+        return sb.toString();
     }
 
     private static String langOptions(Context c) {

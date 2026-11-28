@@ -39,7 +39,8 @@ final class LocaleHelper {
     }
 
     static String current(Context ctx) {
-        String code = Profile.load(ctx).language;
+        // the language is app-wide (AppPrefs), not part of a connection profile
+        String code = AppPrefs.lang(ctx);
         return isValid(code) ? code : DEFAULT;
     }
 

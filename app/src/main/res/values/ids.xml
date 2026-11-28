@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    View ids for the form grid: the grid is built in code (FormGrid) because the
+    column count depends on the device, so the ids cannot come from a layout.
+    Keeping them here also keeps `uiautomator dump` output readable for tests.
+-->
+<resources>
+    <item name="sp_profile" type="id" />
+    <item name="et_name" type="id" />
+    <item name="et_server" type="id" />
+    <item name="et_port" type="id" />
+    <item name="et_user" type="id" />
+    <item name="et_pass" type="id" />
+    <item name="et_hub" type="id" />
+    <item name="sp_auth" type="id" />
+    <item name="rg_ipmode" type="id" />
+    <item name="rb_dhcp" type="id" />
+    <item name="rb_static" type="id" />
+    <item name="cb_half" type="id" />
+    <item name="cb_compress" type="id" />
+    <item name="cb_udp" type="id" />
+    <item name="cb_reconnect" type="id" />
+    <item name="cb_autoconnect" type="id" />
+    <item name="cb_split" type="id" />
+    <item name="et_static_ip" type="id" />
+    <item name="et_static_mask" type="id" />
+    <item name="et_static_gw" type="id" />
+    <item name="et_dns" type="id" />
+    <item name="et_maxconn" type="id" />
+    <item name="et_mtu" type="id" />
+    <item name="et_splitnet" type="id" />
+    <item name="btn_tunnel" type="id" />
+    <item name="btn_delete" type="id" />
+    <item name="slot_profile_inline" type="id" />
+    <item name="slot_profile_below" type="id" />
+    <item name="form_host" type="id" />
+    <item name="form_container" type="id" />
+    <item name="panel_events" type="id" />
+    <item name="tv_events" type="id" />
+    <item name="tv_mcp" type="id" />
+    <item name="tv_lock_hint" type="id" />
+</resources>
