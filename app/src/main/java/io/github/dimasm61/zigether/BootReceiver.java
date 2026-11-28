@@ -22,9 +22,11 @@ public class BootReceiver extends BroadcastReceiver {
             return;
         }
         LogSink.init(ctx);
-        Profile p = Profile.load(ctx);
-        LogSink.i("BootReceiver", "boot: wasConnected=" + p.wasConnected
-                + " autoconnect=" + p.autoconnect);
+        // The profile that carries the autoconnect flag is the only one started
+        // at boot; without it nothing comes up on its own.
+        Profile p = Profiles.autoconnect(ctx);
+        LogSink.i("BootReceiver", "boot: autoconnect profile="
+                + (p == null ? "<none>" : p.id + "/" + p.name));
         if (McpServer.atStart(ctx)) {
             try {
                 McpServer.start(ctx);
@@ -32,9 +34,10 @@ public class BootReceiver extends BroadcastReceiver {
                 LogSink.e("BootReceiver", "MCP start failed", e);
             }
         }
-        if (!p.wasConnected || !p.autoconnect) {
+        if (p == null) {
             return;
         }
+        SeVpnService.sProfileId = p.id;
         if (VpnService.prepare(ctx) != null) {
             // Consent dialog cannot be shown from a receiver; the user has to
             // open the app once after installing/revoking.

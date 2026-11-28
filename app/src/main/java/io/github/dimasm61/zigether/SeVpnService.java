@@ -62,6 +62,14 @@ public class SeVpnService extends VpnService {
     public static volatile String sIp = "";
     public static volatile long sRx = 0;
     public static volatile long sTx = 0;
+
+    /** Monotonic counters behind /metrics: they survive disconnect and reconnect. */
+    public static volatile long sReconnectsTotal = 0;
+    public static volatile long sErrorsTotal = 0;
+    public static volatile long sRxTotal = 0;
+    public static volatile long sTxTotal = 0;
+    /** Profile the live tunnel belongs to; empty when nothing is up. */
+    public static volatile String sProfileId = "";
     /** Live throughput in bit/s, recomputed by the ticker (0 when idle). */
     public static volatile long sRxSpeed = 0;
     /** What the app asked VpnService to route ("10.10.8.0/24"), newest tunnel.
@@ -216,11 +224,11 @@ public class SeVpnService extends VpnService {
         sInstance = this;
         LogSink.init(this);
         refreshLocale();
-        // The bench listener is OFF unless the user asked for it (see Profile):
+        // The bench listener is OFF unless the user asked for it (AppPrefs):
         // it opens a port on every interface, so it must never be implicit.
-        if (Profile.load(this).benchServer) {
+        if (AppPrefs.benchServer(this)) {
             SpeedTest.ensureServer(getApplicationContext());
-            LogSink.i(TAG, "bench server enabled by profile");
+            LogSink.i(TAG, "bench server enabled by settings");
         }
         registerNetReceiver();
     }
@@ -343,7 +351,13 @@ public class SeVpnService extends VpnService {
     };
 
     private void doConnect() {
-        Profile p = Profile.load(this);
+        // The tunnel belongs to one profile: remember which one it was started
+        // for, so a switch in the UI (allowed while connected) cannot make the
+        // reconnect use someone else's server.
+        if (sProfileId == null || sProfileId.isEmpty()) {
+            sProfileId = Profiles.activeId(this);
+        }
+        Profile p = Profiles.load(this, sProfileId);
         LogSink.i(TAG, "connect: " + p.describe());
         if (p.server.trim().isEmpty()) {
             fail(str(R.string.err_no_server));
@@ -603,8 +617,6 @@ public class SeVpnService extends VpnService {
 
         reconnectAttempt = 0;
         lastNetwork = null;   // pick it up on the next connectivity event
-        p.wasConnected = true;
-        p.save(this);
         sIp = ipStr;
         setState(STATE_CONNECTED, dns.isEmpty()
                 ? str(R.string.st_connected, ipStr, gwStr)
@@ -652,7 +664,9 @@ public class SeVpnService extends VpnService {
      * The user's "Disconnect" cancels the pending attempt.
      */
     private void reconnect(String reason) {
-        Profile p = Profile.load(this);
+        sReconnectsTotal++;
+        Profile p = Profiles.load(this, sProfileId == null || sProfileId.isEmpty()
+                ? Profiles.activeId(this) : sProfileId);
         if (stopRequested || !autoRestart || !p.reconnect) {
             LogSink.i(TAG, "no reconnect (" + reason + "): stop=" + stopRequested
                     + " auto=" + autoRestart + " pref=" + p.reconnect);
@@ -823,9 +837,7 @@ public class SeVpnService extends VpnService {
         sIp = "";
         lastNativeState = -1;
         if (userInitiated) {
-            Profile p = Profile.load(this);
-            p.wasConnected = false;
-            p.save(this);
+            sProfileId = "";
             setState(STATE_IDLE, str(R.string.detail_idle));
             stopForeground(true);
             stopSelf();
@@ -877,6 +889,9 @@ public class SeVpnService extends VpnService {
     }
 
     private static void setState(int state, String detail) {
+        if (state == STATE_ERROR) {
+            sErrorsTotal++;
+        }
         sState = state;
         sDetail = detail;
         LogSink.i(TAG, "state=" + stateName(state) + " :: " + detail);
@@ -899,6 +914,13 @@ public class SeVpnService extends VpnService {
             try {
                 long[] st = SeNative.getStats(h);
                 if (st != null && st.length >= 4) {
+                    // session numbers for the UI, monotonic sums for /metrics
+                    if (st[0] >= sTx) {
+                        sTxTotal += st[0] - sTx;
+                    }
+                    if (st[1] >= sRx) {
+                        sRxTotal += st[1] - sRx;
+                    }
                     sTx = st[0];
                     sRx = st[1];
                     updateSpeed();

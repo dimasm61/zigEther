@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- a settings row: card in both states, focus ring on top (remote-first screens) -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/field" />
+            <stroke android:width="2dp" android:color="@color/accent" />
+            <corners android:radius="10dp" />
+        </shape>
+    </item>
+    <item android:state_pressed="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/row_focus" />
+            <stroke android:width="1dp" android:color="@color/card_edge" />
+            <corners android:radius="10dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/field" />
+            <stroke android:width="1dp" android:color="@color/card_edge" />
+            <corners android:radius="10dp" />
+        </shape>
+    </item>
+</selector>
