@@ -60,7 +60,7 @@
     <string name="hint_mtu">MTU</string>
     <string name="hint_dns_vpn">DNS (пусто = из VPN)</string>
     <string name="hint_dns_auto">DNS (пусто = авто)</string>
-    <string name="hint_splitnet">Подсеть VPN, напр. 10.10.7.0/24</string>
+    <string name="hint_splitnet">Галочка стоит: через тоннель идёт только подсеть ниже, остальное — обычным подключением устройства. Галочка снята: через VPN идёт весь трафик.</string>
 
     <!-- switches -->
     <string name="rb_dhcp">DHCP</string>
@@ -71,7 +71,7 @@
     <string name="cb_reconnect">Переподключение при обрыве</string>
     <string name="cb_autoconnect">Автоподключение при старте</string>
     <string name="cb_split_tv">Только сеть VPN</string>
-    <string name="cb_split_phone">Только сеть VPN (сплит-туннель)</string>
+    <string name="cb_split_phone">Только VPN-сеть (split tunnel)</string>
 
     <!-- service targets -->
     <string name="hint_service1">Сервис 1</string>

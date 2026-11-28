@@ -65,7 +65,7 @@
     <string name="hint_tcp_short">TCP</string>
     <string name="hint_dns_vpn">DNS (kosong = dari VPN)</string>
     <string name="hint_dns_auto">DNS (kosong = otomatis)</string>
-    <string name="hint_splitnet">Subnet terpisah, mis. 10.10.7.0/24</string>
+    <string name="hint_splitnet">Dicentang: hanya subnet di bawah yang lewat tunnel, sisanya memakai koneksi perangkat. Tidak dicentang: semua lalu lintas lewat VPN.</string>
 
     <string name="cb_half">Half duplex (TCP terpisah)</string>
     <string name="cb_compress">Kompresi</string>
@@ -75,7 +75,7 @@
     <string name="rb_dhcp">DHCP</string>
     <string name="rb_static">Statis</string>
     <string name="cb_split_tv">Hanya jaringan VPN</string>
-    <string name="cb_split_phone">Hanya jaringan VPN (split tunnel)</string>
+    <string name="cb_split_phone">Hanya subnet VPN (split tunnel)</string>
 
     <string name="hint_service1">Layanan 1</string>
     <string name="hint_service2">Layanan 2</string>

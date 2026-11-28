@@ -60,7 +60,7 @@
     <string name="hint_mtu">MTU</string>
     <string name="hint_dns_vpn">DNS (留空 = 从 VPN 获取)</string>
     <string name="hint_dns_auto">DNS (留空 = 自动)</string>
-    <string name="hint_splitnet">VPN 网段，例如 10.10.7.0/24</string>
+    <string name="hint_splitnet">勾选: 只有下面的网段走隧道，其余走设备自身网络。未勾选: 全部流量都走 VPN。</string>
 
     <!-- switches -->
     <string name="rb_dhcp">DHCP</string>
@@ -71,7 +71,7 @@
     <string name="cb_reconnect">断线时自动重连</string>
     <string name="cb_autoconnect">启动时自动连接</string>
     <string name="cb_split_tv">仅 VPN 网络</string>
-    <string name="cb_split_phone">仅 VPN 网络 (分离隧道)</string>
+    <string name="cb_split_phone">仅 VPN 网段(分离隧道)</string>
 
     <!-- service targets -->
     <string name="hint_service1">服务 1</string>

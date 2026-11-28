@@ -70,6 +70,13 @@ public class SeVpnService extends VpnService {
     public static volatile long sTxTotal = 0;
     /** Profile the live tunnel belongs to; empty when nothing is up. */
     public static volatile String sProfileId = "";
+
+    /**
+     * Profile the UI is about to connect with, unsaved edits included: it is
+     * written to storage only once the tunnel is really up, so a failed attempt
+     * does not overwrite what the user had.
+     */
+    private static volatile Profile sPending;
     /** Live throughput in bit/s, recomputed by the ticker (0 when idle). */
     public static volatile long sRxSpeed = 0;
     /** What the app asked VpnService to route ("10.10.8.0/24"), newest tunnel.
@@ -126,6 +133,15 @@ public class SeVpnService extends VpnService {
     }
 
     private static volatile SeVpnService sInstance;
+
+    /** Hand the connect attempt the values from the form (saved on success). */
+    static void setPending(Profile p) {
+        sPending = p;
+    }
+
+    static void clearPending() {
+        sPending = null;
+    }
 
     /** The live service; libsoftether needs it to call VpnService.protect(fd). */
     static SeVpnService current() {
@@ -357,8 +373,11 @@ public class SeVpnService extends VpnService {
         if (sProfileId == null || sProfileId.isEmpty()) {
             sProfileId = Profiles.activeId(this);
         }
-        Profile p = Profiles.load(this, sProfileId);
-        LogSink.i(TAG, "connect: " + p.describe());
+        Profile pending = sPending;
+        Profile p = pending != null && sProfileId != null && sProfileId.equals(pending.id)
+                ? pending : Profiles.load(this, sProfileId);
+        LogSink.i(TAG, "connect: " + p.describe()
+                + (p == pending ? " (unsaved form values)" : ""));
         if (p.server.trim().isEmpty()) {
             fail(str(R.string.err_no_server));
             return;
@@ -618,6 +637,15 @@ public class SeVpnService extends VpnService {
         reconnectAttempt = 0;
         lastNetwork = null;   // pick it up on the next connectivity event
         sIp = ipStr;
+        // the tunnel is up: what the user typed is now worth keeping
+        if (pending != null && sProfileId != null && sProfileId.equals(pending.id)) {
+            Profiles.save(this, pending);
+            if (pending.autoconnect) {
+                Profiles.setAutoconnect(this, pending.id);
+            }
+            sPending = null;
+            LogSink.i(TAG, "connected: profile " + pending.id + " saved");
+        }
         setState(STATE_CONNECTED, dns.isEmpty()
                 ? str(R.string.st_connected, ipStr, gwStr)
                 : str(R.string.st_connected_dns, ipStr, gwStr, dns));

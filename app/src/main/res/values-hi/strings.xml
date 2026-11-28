@@ -65,7 +65,7 @@
     <string name="hint_tcp_short">TCP</string>
     <string name="hint_dns_vpn">DNS (खाली = VPN से)</string>
     <string name="hint_dns_auto">DNS (खाली = स्वतः)</string>
-    <string name="hint_splitnet">अलग सबनेट, जैसे 10.10.7.0/24</string>
+    <string name="hint_splitnet">चुना: केवल नीचे दिया सबनेट टनल से जाएगा, बाकी डिवाइस के अपने कनेक्शन से। अनचुना: सारा ट्रैफ़िक VPN से जाएगा।</string>
 
     <string name="cb_half">हाफ़ डुप्लेक्स (अलग TCP)</string>
     <string name="cb_compress">कम्प्रेशन</string>
@@ -75,7 +75,7 @@
     <string name="rb_dhcp">DHCP</string>
     <string name="rb_static">स्थिर</string>
     <string name="cb_split_tv">केवल VPN नेटवर्क</string>
-    <string name="cb_split_phone">केवल VPN नेटवर्क (स्प्लिट टनल)</string>
+    <string name="cb_split_phone">केवल VPN सबनेट (split tunnel)</string>
 
     <string name="hint_service1">सेवा 1</string>
     <string name="hint_service2">सेवा 2</string>

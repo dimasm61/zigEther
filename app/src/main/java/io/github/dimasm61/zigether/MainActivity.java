@@ -104,6 +104,10 @@ public class MainActivity extends Activity implements FormGrid.Host {
             // the soft keyboard must shrink the scroll view, not cover the field
             getWindow().setSoftInputMode(
                     android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        } else {
+            // a TV has no usable IME: never let one open and steal the D-pad
+            getWindow().setSoftInputMode(
+                    android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
         }
         if (AppPrefs.benchServer(this)) {
             SpeedTest.ensureServer(getApplicationContext());
@@ -466,6 +470,8 @@ public class MainActivity extends Activity implements FormGrid.Host {
             Profiles.setAutoconnect(this, cur.id);
         }
         Profiles.setActive(this, shownId);
+        SeVpnService.clearPending();
+        pendingProfile = null;
         // the save just fed the field histories: the arrows must become usable now
         form.refreshHistory();
         return true;
@@ -539,12 +545,20 @@ public class MainActivity extends Activity implements FormGrid.Host {
         return SeVpnService.busy() && shownId.equals(SeVpnService.sProfileId);
     }
 
+    /**
+     * Connect with what is on screen. The profile is NOT saved up front: the
+     * form values go to the service as a pending profile and land in storage
+     * only when the tunnel really comes up, so a typo in the server name or a
+     * rejected password does not replace the working settings.
+     */
     private void requestConnect() {
-        if (!saveForm()) {
+        if (!form.checkName(shownId)) {
             dialog(getString(R.string.dlg_bad_name));
             return;
         }
         final Profile p = Profiles.load(this, shownId);
+        form.store(p);                       // in memory only
+        pendingProfile = p;
         if (p.server.trim().isEmpty()) {
             dialog(getString(R.string.dlg_need_server));
             return;
@@ -580,7 +594,11 @@ public class MainActivity extends Activity implements FormGrid.Host {
             startActivityForResult(prep, REQ_VPN);
             return;
         }
+        if (pendingProfile == null) {
+            pendingProfile = Profiles.load(this, shownId);
+        }
         SeVpnService.sProfileId = shownId;
+        SeVpnService.setPending(pendingProfile);
         startService(new Intent(this, SeVpnService.class)
                 .setAction(SeVpnService.ACTION_CONNECT));
         handler.postDelayed(this::renderStatus, 300);
@@ -597,9 +615,7 @@ public class MainActivity extends Activity implements FormGrid.Host {
         }
         if (requestCode == REQ_VPN) {
             if (resultCode == RESULT_OK) {
-                SeVpnService.sProfileId = shownId;
-                startService(new Intent(this, SeVpnService.class)
-                        .setAction(SeVpnService.ACTION_CONNECT));
+                startConnect();
             } else {
                 dialog(getString(R.string.dlg_vpn_denied));
             }
@@ -728,6 +744,8 @@ public class MainActivity extends Activity implements FormGrid.Host {
     }
 
     private boolean formLocked;
+    /** Values the connect attempt carries; saved by the service once it is up. */
+    private Profile pendingProfile;
 
     /** "MCP 3:12 •" while a session is alive - the agent is in control. */
     private void renderMcpLine() {

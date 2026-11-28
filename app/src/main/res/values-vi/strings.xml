@@ -65,7 +65,7 @@
     <string name="hint_tcp_short">TCP</string>
     <string name="hint_dns_vpn">DNS (trống = lấy từ VPN)</string>
     <string name="hint_dns_auto">DNS (trống = tự động)</string>
-    <string name="hint_splitnet">Mạng con tách riêng, ví dụ 10.10.7.0/24</string>
+    <string name="hint_splitnet">Đã chọn: chỉ mạng con bên dưới đi qua tunnel, phần còn lại dùng kết nối của thiết bị. Bỏ chọn: mọi lưu lượng đi qua VPN.</string>
 
     <string name="cb_half">Bán song công (TCP riêng)</string>
     <string name="cb_compress">Nén</string>
@@ -75,7 +75,7 @@
     <string name="rb_dhcp">DHCP</string>
     <string name="rb_static">Tĩnh</string>
     <string name="cb_split_tv">Chỉ mạng VPN</string>
-    <string name="cb_split_phone">Chỉ mạng VPN (đường hầm tách)</string>
+    <string name="cb_split_phone">Chỉ mạng con VPN (split tunnel)</string>
 
     <string name="hint_service1">Dịch vụ 1</string>
     <string name="hint_service2">Dịch vụ 2</string>

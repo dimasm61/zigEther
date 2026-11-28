@@ -96,7 +96,7 @@
     <string name="hint_mtu">MTU</string>
     <string name="hint_dns_vpn">DNS (empty = from VPN)</string>
     <string name="hint_dns_auto">DNS (empty = auto)</string>
-    <string name="hint_splitnet">Split subnet, e.g. 10.10.7.0/24</string>
+    <string name="hint_splitnet">Checked: only the subnet below goes through the tunnel, everything else uses the device\'s own connection. Unchecked: all traffic goes through the VPN.</string>
 
     <!-- switches -->
     <string name="cb_half">Half duplex (separate TCP)</string>
@@ -107,7 +107,7 @@
     <string name="rb_dhcp">DHCP</string>
     <string name="rb_static">Static</string>
     <string name="cb_split_tv">VPN network only</string>
-    <string name="cb_split_phone">VPN network only (split tunnel)</string>
+    <string name="cb_split_phone">Only the VPN subnet (split tunnel)</string>
 
     <!-- service targets -->
     <string name="hint_service1">Service 1</string>

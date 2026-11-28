@@ -65,7 +65,7 @@
     <string name="hint_tcp_short">TCP</string>
     <string name="hint_dns_vpn">DNS (blangko = mula sa VPN)</string>
     <string name="hint_dns_auto">DNS (blangko = awtomatiko)</string>
-    <string name="hint_splitnet">Hiwalay na subnet, hal. 10.10.7.0/24</string>
+    <string name="hint_splitnet">Naka-check: ang subnet sa ibaba lang ang dumadaan sa tunnel, ang iba ay sa sariling koneksyon ng device. Hindi naka-check: lahat ng traffic ay sa VPN.</string>
 
     <string name="cb_half">Half duplex (hiwalay na TCP)</string>
     <string name="cb_compress">Compression</string>
@@ -75,7 +75,7 @@
     <string name="rb_dhcp">DHCP</string>
     <string name="rb_static">Static</string>
     <string name="cb_split_tv">VPN network lang</string>
-    <string name="cb_split_phone">VPN network lang (split tunnel)</string>
+    <string name="cb_split_phone">VPN subnet lang (split tunnel)</string>
 
     <string name="hint_service1">Serbisyo 1</string>
     <string name="hint_service2">Serbisyo 2</string>

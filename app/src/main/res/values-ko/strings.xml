@@ -65,7 +65,7 @@
     <string name="hint_tcp_short">TCP</string>
     <string name="hint_dns_vpn">DNS (비우면 VPN에서 받음)</string>
     <string name="hint_dns_auto">DNS (비우면 자동)</string>
-    <string name="hint_splitnet">분할 서브넷, 예: 10.10.7.0/24</string>
+    <string name="hint_splitnet">켜짐: 아래 서브넷만 터널을 지나고 나머지는 기기 연결을 사용합니다. 꺼짐: 모든 트래픽이 VPN을 지납니다.</string>
 
     <string name="cb_half">반이중 (TCP 분리)</string>
     <string name="cb_compress">압축</string>
@@ -75,7 +75,7 @@
     <string name="rb_dhcp">DHCP</string>
     <string name="rb_static">고정</string>
     <string name="cb_split_tv">VPN 네트워크만</string>
-    <string name="cb_split_phone">VPN 네트워크만 (분할 터널)</string>
+    <string name="cb_split_phone">VPN 서브넷만 (split tunnel)</string>
 
     <string name="hint_service1">서비스 1</string>
     <string name="hint_service2">서비스 2</string>
