@@ -247,4 +247,8 @@
     <string name="web_err_last_profile">마지막 프로필은 삭제되지 않고 초기화됩니다</string>
     <string name="web_err_profile_connected">이 프로필은 연결되어 있습니다 - 먼저 끊으세요</string>
     <string name="web_readonly_banner">에이전트가 MCP로 이 클라이언트를 설정 중입니다. 세션이 끝날 때까지 변경이 잠깁니다.</string>
+    <string name="action_copy">복사</string>
+    <string name="mcp_copied">주소를 복사했습니다</string>
+    <string name="mcp_qr_hint">스캔하여 에이전트에게 주소를 전달하세요</string>
+    <string name="mcp_qr_scan">또는 에이전트가 9701~9703 포트를 직접 찾습니다</string>
 </resources>

@@ -247,4 +247,8 @@
     <string name="web_err_last_profile">hồ sơ cuối cùng được đặt lại, không bị xóa</string>
     <string name="web_err_profile_connected">hồ sơ này đang kết nối - hãy ngắt trước</string>
     <string name="web_readonly_banner">Agent đang cấu hình ứng dụng qua MCP: mọi thay đổi bị khóa đến khi phiên kết thúc.</string>
+    <string name="action_copy">Sao chép</string>
+    <string name="mcp_copied">Đã sao chép địa chỉ</string>
+    <string name="mcp_qr_hint">Quét để gửi địa chỉ cho agent</string>
+    <string name="mcp_qr_scan">hoặc để agent tự tìm cổng 9701-9703</string>
 </resources>

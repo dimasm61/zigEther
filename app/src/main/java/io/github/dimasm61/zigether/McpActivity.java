@@ -1,7 +1,8 @@
 package io.github.dimasm61.zigether;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.media.AudioManager;
@@ -20,6 +21,7 @@ import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,10 +32,14 @@ import java.util.List;
  *
  * <p>Two states in one screen on purpose - the user comes here to see "who is
  * being let in", and after pairing wants to watch what the agent does. The form
- * shows the listener address, its QR code, the hosts that asked for a key in the
- * last 20 seconds, and the session length; the window shows the agent's address,
- * its action log and the extend/finish buttons. Closing the window keeps the
+ * shows the listener address, the hosts that asked for a key in the last 20
+ * seconds, and the session length; the window shows the agent's address, its
+ * action log and the extend/finish buttons. Closing the window keeps the
  * session alive (the status line counts down); finishing stops it.
+ *
+ * <p>How the address reaches the agent depends on the device: a TV has no
+ * keyboard and no clipboard, so the whole left third of the screen is the QR
+ * code; a phone or tablet shows the address with a "copy" button instead.
  */
 public class McpActivity extends Activity {
 
@@ -42,16 +48,17 @@ public class McpActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private CheckBox cbAllow;
-    private TextView tvAddr, tvInfo, tvAgent, tvLog, tvHint, reqTitle, durTitle;
+    private TextView tvAddr, tvInfo, tvAgent, tvLog, tvHint, reqTitle, durTitle, tvQrHint;
     private ImageView ivQr;
     private LinearLayout boxRequests, boxSession;
     private RadioGroup rgRequests, rgDuration;
-    private Button btnStart, btnExtend5, btnExtend10, btnExtend15, btnFinish, btnClose;
+    private Button btnStart, btnExtend5, btnExtend10, btnExtend15, btnFinish, btnClose, btnCopy;
     /** IP currently selected in the access-request list. */
     private String pickedIp = "";
     private List<String> shownReqs = new ArrayList<String>();
     private boolean extendBeeped;
     private ToneGenerator tone;
+    private boolean tv;
 
     @Override
     protected void attachBaseContext(Context base) {
@@ -68,6 +75,7 @@ public class McpActivity extends Activity {
         super.onCreate(savedInstanceState);
         LogSink.init(this);
         AppPrefs.ensureInit(this);
+        tv = isTelevision();
         setContentView(build());
     }
 
@@ -130,9 +138,28 @@ public class McpActivity extends Activity {
         page.addView(head, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        ScrollView scroll = new ScrollView(this);
-        page.addView(scroll, new LinearLayout.LayoutParams(
+        // The address label is built here and attached either to the TV QR pane
+        // or to the copy row - buildQrPane() must not be the one creating it.
+        tvAddr = new TextView(this);
+        tvAddr.setTextSize(13);
+        tvAddr.setTypeface(android.graphics.Typeface.MONOSPACE);
+        tvAddr.setTextColor(pc(R.attr.pal_text_alt));
+        tvAddr.setTextIsSelectable(false);
+
+        // TV: the QR code owns the left third, the form sits on the right.
+        // Touch devices: one column, the address comes with a copy button.
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.HORIZONTAL);
+        page.addView(body, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        if (tv) {
+            body.addView(buildQrPane(), new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        }
+
+        ScrollView scroll = new ScrollView(this);
+        body.addView(scroll, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.MATCH_PARENT, tv ? 2f : 1f));
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(12), dp(8), dp(12), dp(12));
@@ -152,24 +179,26 @@ public class McpActivity extends Activity {
         });
         root.addView(cbAllow, wrap());
 
-        // ---- address + QR
-        LinearLayout addrRow = new LinearLayout(this);
-        addrRow.setOrientation(LinearLayout.HORIZONTAL);
-        addrRow.setGravity(Gravity.CENTER_VERTICAL);
-        tvAddr = new TextView(this);
-        tvAddr.setTextSize(13);
-        tvAddr.setTypeface(android.graphics.Typeface.MONOSPACE);
-        tvAddr.setTextColor(pc(R.attr.pal_text_alt));
-        tvAddr.setTextIsSelectable(false);
-        addrRow.addView(tvAddr, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        ivQr = new ImageView(this);
-        ivQr.setBackgroundColor(0xFFFFFFFF);
-        ivQr.setPadding(dp(6), dp(6), dp(6), dp(6));
-        LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(dp(96), dp(96));
-        qlp.leftMargin = dp(8);
-        addrRow.addView(ivQr, qlp);
-        root.addView(addrRow, wrap());
+        // ---- address: copy on touch devices, the QR pane covers the TV
+        if (!tv) {
+            LinearLayout addrRow = new LinearLayout(this);
+            addrRow.setOrientation(LinearLayout.HORIZONTAL);
+            addrRow.setGravity(Gravity.CENTER_VERTICAL);
+            addrRow.addView(tvAddr, new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            btnCopy = new Button(this);
+            btnCopy.setText(R.string.action_copy);
+            btnCopy.setAllCaps(false);
+            btnCopy.setTextSize(12);
+            btnCopy.setBackgroundResource(R.drawable.btn_bg);
+            btnCopy.setTextColor(pc(R.attr.pal_text_value));
+            btnCopy.setOnClickListener(v -> copyAddress());
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, dp(38));
+            clp.leftMargin = dp(6);
+            addrRow.addView(btnCopy, clp);
+            root.addView(addrRow, wrap());
+        }
 
         tvInfo = new TextView(this);
         tvInfo.setTextSize(11);
@@ -259,9 +288,8 @@ public class McpActivity extends Activity {
         tvLog.setMinLines(4);
         ScrollView logScroll = new ScrollView(this);
         logScroll.addView(tvLog, wrap());
-        LinearLayout.LayoutParams lglp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(120));
-        boxSession.addView(logScroll, lglp);
+        boxSession.addView(logScroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(120)));
 
         LinearLayout ext = new LinearLayout(this);
         ext.setOrientation(LinearLayout.HORIZONTAL);
@@ -301,9 +329,9 @@ public class McpActivity extends Activity {
         btnClose.setTextColor(pc(R.attr.pal_text_value));
         btnClose.setOnClickListener(v -> finish());
         end.addView(btnFinish, new LinearLayout.LayoutParams(0, dp(40), 1f));
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, dp(40), 1f);
-        clp.leftMargin = dp(4);
-        end.addView(btnClose, clp);
+        LinearLayout.LayoutParams clp2 = new LinearLayout.LayoutParams(0, dp(40), 1f);
+        clp2.leftMargin = dp(4);
+        end.addView(btnClose, clp2);
         LinearLayout.LayoutParams endLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         endLp.topMargin = dp(6);
@@ -311,6 +339,67 @@ public class McpActivity extends Activity {
 
         render();
         return page;
+    }
+
+    /** TV left pane: a big QR code with the address printed under it. */
+    private View buildQrPane() {
+        LinearLayout pane = new LinearLayout(this);
+        pane.setOrientation(LinearLayout.VERTICAL);
+        pane.setGravity(Gravity.CENTER_HORIZONTAL);
+        pane.setBackgroundColor(pc(R.attr.pal_pane));
+        pane.setPadding(dp(16), dp(16), dp(8), dp(16));
+
+        TextView head = new TextView(this);
+        head.setText(R.string.mcp_qr_hint);
+        head.setTextSize(12);
+        head.setTextColor(pc(R.attr.pal_text_dim));
+        head.setGravity(Gravity.CENTER);
+        pane.addView(head, wrap());
+
+        ivQr = new ImageView(this);
+        ivQr.setBackgroundColor(0xFFFFFFFF);
+        ivQr.setPadding(dp(10), dp(10), dp(10), dp(10));
+        int side = Math.min(dp(280),
+                Math.max(dp(150), getResources().getDisplayMetrics().widthPixels / 3 - dp(40)));
+        LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(side, side);
+        qlp.topMargin = dp(10);
+        pane.addView(ivQr, qlp);
+
+        tvQrHint = new TextView(this);
+        tvQrHint.setTextSize(11);
+        tvQrHint.setTextColor(pc(R.attr.pal_text_faint));
+        tvQrHint.setGravity(Gravity.CENTER);
+        tvQrHint.setPadding(0, dp(8), 0, dp(4));
+        pane.addView(tvQrHint, wrap());
+
+        tvAddr.setGravity(Gravity.CENTER);
+        tvAddr.setTextSize(12);
+        pane.addView(tvAddr, wrap());
+        return pane;
+    }
+
+    private void copyAddress() {
+        String url = currentUrl();
+        if (url == null) {
+            return;
+        }
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(ClipData.newPlainText("zigEther MCP", url));
+            Toast.makeText(this, R.string.mcp_copied, Toast.LENGTH_SHORT).show();
+        } catch (Throwable t) {
+            LogSink.w(TAG, "clipboard: " + t);
+        }
+    }
+
+    /** The URL an agent should be given; null while the listener is down. */
+    private String currentUrl() {
+        String ip = ConfigServer.localIpv4();
+        int port = McpServer.port();
+        if (ip == null || port == 0) {
+            return null;
+        }
+        return "http://" + ip + ":" + port + "/mcp";
     }
 
     private void addDuration(RadioGroup group, int minutes) {
@@ -356,25 +445,31 @@ public class McpActivity extends Activity {
 
     private void render() {
         boolean live = sessionLive();
-        String ip = ConfigServer.localIpv4();
-        int port = McpServer.port();
-        if (live || McpServer.current() != null) {
-            String url = ip == null ? "http://<ip>:" + (port == 0 ? 9701 : port) + "/mcp"
-                    : "http://" + ip + ":" + port + "/mcp";
-            tvAddr.setText(url);
-            if (ivQr != null) {
-                try {
-                    Bitmap bmp = Qr.render(url, dp(84));
-                    ivQr.setImageBitmap(bmp);
-                } catch (Throwable t) {
-                    ivQr.setImageDrawable(null);
-                }
-            }
-        } else {
+        String url = currentUrl();
+        if (url == null) {
             tvAddr.setText(getString(R.string.mcp_listener_off));
             if (ivQr != null) {
                 ivQr.setImageDrawable(null);
             }
+            if (tvQrHint != null) {
+                tvQrHint.setText("");
+            }
+        } else {
+            tvAddr.setText(url);
+            if (tvQrHint != null) {
+                tvQrHint.setText(R.string.mcp_qr_scan);
+            }
+            if (ivQr != null) {
+                try {
+                    ivQr.setImageBitmap(Qr.render(url, ivQr.getLayoutParams().width));
+                } catch (Throwable t) {
+                    ivQr.setImageDrawable(null);
+                }
+            }
+        }
+        if (btnCopy != null) {
+            btnCopy.setEnabled(url != null);
+            btnCopy.setAlpha(url != null ? 1f : 0.4f);
         }
         tvInfo.setText(R.string.mcp_info);
 
@@ -475,6 +570,13 @@ public class McpActivity extends Activity {
             handler.postDelayed(this, 1000);
         }
     };
+
+    private boolean isTelevision() {
+        android.app.UiModeManager umm =
+                (android.app.UiModeManager) getSystemService(Context.UI_MODE_SERVICE);
+        return umm != null && umm.getCurrentModeType()
+                == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION;
+    }
 
     private LinearLayout.LayoutParams wrap() {
         return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,

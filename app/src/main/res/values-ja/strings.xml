@@ -263,4 +263,8 @@
     <string name="web_err_profile_connected">このプロファイルは接続中です - 先に切断してください</string>
     <string name="web_readonly_banner">エージェントが MCP でこのクライアントを設定中です。セッション終了まで変更できません。</string>
     <string name="lbl_mode">アドレスモード</string>
+    <string name="action_copy">コピー</string>
+    <string name="mcp_copied">アドレスをコピーしました</string>
+    <string name="mcp_qr_hint">スキャンしてエージェントにアドレスを渡します</string>
+    <string name="mcp_qr_scan">またはエージェントが 9701〜9703 を自分で探します</string>
 </resources>
