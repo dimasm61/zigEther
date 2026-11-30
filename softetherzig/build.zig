@@ -364,8 +364,13 @@ pub fn build(b: *std.Build) void {
                 step.addIncludePath(.{ .cwd_relative = and_inc });
                 // API-21 compatibility shims (getentropy/preadv64/pwritev64).
                 // Patched in softetherzig-tv; see native/android_shim.c.
+                // The shims live either next to the engine (native/ — vendored
+                // standalone repo) or one level up in the zigEther tree
+                // (../native/); prefer the local copy when present.
+                const shim_dir: []const u8 =
+                    if (std.fs.cwd().access("native/android_shim.c", .{})) |_| "native" else |_| "../native";
                 step.addCSourceFile(.{
-                    .file = builder.path("../native/android_shim.c"),
+                    .file = builder.path(builder.fmt("{s}/android_shim.c", .{shim_dir})),
                     .flags = &.{ "-std=c99", "-fno-sanitize=undefined" },
                 });
                 // Shims whose names carry NDK availability annotations
@@ -373,7 +378,7 @@ pub fn build(b: *std.Build) void {
                 // guarded by __ANDROID_API__ < 21 itself, so adding it is a
                 // no-op for the API-21 build.
                 step.addCSourceFile(.{
-                    .file = builder.path("../native/android_shim_legacy.c"),
+                    .file = builder.path(builder.fmt("{s}/android_shim_legacy.c", .{shim_dir})),
                     .flags = &.{ "-std=c99", "-fno-sanitize=undefined" },
                 });
                 step.linkSystemLibrary2("ssl", .{ .use_pkg_config = .no, .preferred_link_mode = .static });
