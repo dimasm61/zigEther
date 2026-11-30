@@ -4,8 +4,9 @@ A SoftEther VPN client for Android — TV, tablet and phone. Built for old hardw
 it runs on a 2015 Sony Bravia with a remote and 1 GB of RAM, and also on modern
 64-bit phones.
 
-The tunnel engine is [SoftEtherZig](https://github.com/devstroop/SoftEtherZig)
-(Apache-2.0, written in Zig), wrapped in a thin Java `VpnService`.
+The tunnel engine is [SoftEtherZig](https://github.com/dimasm61/SoftEtherZig)
+(Apache-2.0, written in Zig — a vendored fork; the upstream GitHub mirror was
+removed by the vendor), wrapped in a thin Java `VpnService`.
 
 | | |
 |---|---|

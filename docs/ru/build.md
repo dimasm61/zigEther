@@ -23,11 +23,27 @@
 ./scripts/build_native.sh ReleaseSmall arm64   # arm64-v8a (современные телефоны)
 ```
 
-### Вендоренный движок
+### Исходники и бинарники движка
 
-Движок — вендоренный клон `devstroop/SoftEtherZig` (коммит `cb46381`), git-ignored.
-Локальные правки — один патч `patches/softetherzig-android.patch`, применяется
-автоматически в `build_native.sh`. После правок `softetherzig/` перегенерировать
+Движок (SoftEtherZig) живёт в отдельном вендоренном форке:
+[dimasm61/SoftEtherZig](https://github.com/dimasm61/SoftEtherZig) — публичная
+копия `devstroop/SoftEtherZig` (коммит `cb46381`) с андроид-патчами zigEther
+(GitHub-зеркало апстрима удалено; оригинал на Codeberg жив). Релизы того репо
+несут собранные `libsoftether.so` по ABI/API, `softether.h` и `SHA256SUMS`,
+с provenance-подписями.
+
+`zigEther/scripts/fetch_engine_libs.sh` скачивает релиз, запиненный в
+`ENGINE_VERSION`, проверяет чексуммы и раскладывает `.so` по `jniLibs/`;
+`scripts/build_sejni.sh` собирает `libsejni.so` против них (clang из NDK,
+нужен `include/softether.h` — скрипт берёт скачанную копию, если дерева
+исходников нет). Релизная сборка в CI делает ровно это
+(`.github/workflows/release.yml`).
+
+Для правок **исходников** движка нужно полное рабочее дерево (~46 МБ:
+`src/`, `deps/`, `include/`) в `softetherzig/` (git-ignored, кроме
+`build.zig`). Локальные правки — один патч `patches/softetherzig-android.patch`,
+перегенерируется против базы апстрима и применяется автоматически в
+`build_native.sh`. После правок `softetherzig/` перегенерировать
 патч и проверить на чистом клоне:
 
 ```bash

@@ -4,8 +4,9 @@ VPN-клиент SoftEther для Android — ТВ, планшет и телеф
 железо: работает на Sony Bravia 2015 года с пультом и 1 ГБ оперативки, а также на
 современных 64-битных телефонах.
 
-Движок туннеля — [SoftEtherZig](https://github.com/devstroop/SoftEtherZig)
-(Apache-2.0, Zig), поверх — тонкий Java `VpnService`.
+Движок туннеля — [SoftEtherZig](https://github.com/dimasm61/SoftEtherZig)
+(Apache-2.0, Zig; вендоренный форк — GitHub-зеркало апстрима удалено),
+поверх — тонкий Java `VpnService`.
 
 | | |
 |---|---|

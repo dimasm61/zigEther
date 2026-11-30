@@ -82,19 +82,30 @@ build fails.
 under `$ANDROID_HOME/ndk` is used, the same path `make.sh` checks in preflight. For
 other APIs, ABIs, ARMv6 or musl see [custom-targets.md](custom-targets.md).
 
-### Vendored engine
+### Engine sources and binaries
 
-The engine is a vendored copy of `devstroop/SoftEtherZig` (commit `cb46381`),
-git-ignored except its `build.zig` — so **a fresh clone has no engine sources** and
-cannot build the `.so`. Copy the whole `softetherzig/` directory (~46 MB: `src/`,
-`deps/`, `include/`) from a working checkout before the first native build;
-`make.sh` says exactly that when `softetherzig/src` is missing. Upstream is no longer
-reachable, so there is no clone to fall back on.
+The engine (SoftEtherZig) lives in a standalone vendored fork:
+[dimasm61/SoftEtherZig](https://github.com/dimasm61/SoftEtherZig) — a public
+copy of `devstroop/SoftEtherZig` at commit `cb46381` with zigEther's Android
+patches applied (upstream's GitHub mirror was removed; Codeberg still hosts
+the original). Releases of that repo carry the built `libsoftether.so` per
+ABI/API plus `softether.h` and `SHA256SUMS`, with build-provenance
+attestations.
 
-Local changes live in one patch, `patches/softetherzig-android.patch`, applied
-automatically by `build_native.sh` (it warns and continues when the tree is already
-patched). After editing `softetherzig/`, regenerate the patch and verify it applies to
-a fresh upstream copy:
+`zigEther/scripts/fetch_engine_libs.sh` downloads the release pinned in
+`ENGINE_VERSION`, verifies the checksums and places the `.so` files into the
+flavor `jniLibs/` trees; `scripts/build_sejni.sh` builds `libsejni.so`
+against them (NDK clang, needs `include/softether.h` — the script falls back
+to the fetched copy when the source tree is absent). Release builds in CI do
+exactly this (`.github/workflows/release.yml`).
+
+For engine **source** work, a full working tree (~46 MB: `src/`, `deps/`,
+`include/`) is still the way to go — keep it at `softetherzig/` (git-ignored
+except `build.zig`). Local changes live in one patch,
+`patches/softetherzig-android.patch`, regenerated against the upstream base
+and applied automatically by `build_native.sh` (it warns and continues when
+the tree is already patched). After editing `softetherzig/`, regenerate the
+patch and verify it applies to a fresh upstream copy:
 
 ```bash
 git -C softetherzig add -N <new files>
