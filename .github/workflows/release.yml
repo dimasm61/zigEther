@@ -59,7 +59,9 @@ jobs:
       # ubuntu-latest runners ship the Android SDK preinstalled
       # (ANDROID_HOME=/usr/local/lib/android/sdk, licenses accepted).
       - name: Install platform and build tools
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" > /dev/null
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" > /dev/null
 
       - name: Set up Gradle (caching)
         uses: gradle/actions/setup-gradle@v4
