@@ -60,6 +60,12 @@ final class McpServer {
 
     static final int MINUTES_5 = 5;
     static final int MINUTES_10 = 10;
+    static final int MINUTES_15 = 15;
+
+    /** A host that polled zigether_pair within this window is offered to the user. */
+    static final int PAIR_WINDOW_MS = 20000;
+    /** Action log ring behind the session window. */
+    static final int LOG_MAX = 50;
 
     /** App-level setting (SharedPreferences "mcp"), never part of the profile. */
     private static final String PREFS = "mcp";
@@ -87,6 +93,20 @@ final class McpServer {
     private volatile String lastCallTool = "";
     private volatile String lastCallFrom = "";
     private volatile boolean stopped;
+
+    /** IP the session key was issued to; empty while nobody is paired. */
+    private volatile String pairedIp = "";
+    /** Chosen session length, echoed to the agent and to the session window. */
+    private volatile int sessionMinutes;
+    /** Hosts that called zigether_pair recently: ip -> last seen (ms). */
+    private final java.util.Map<String, Long> pairSeen =
+            new java.util.LinkedHashMap<String, Long>();
+    /** Ring of what the agent did in this session (newest first). */
+    private final java.util.List<String> actions = new java.util.ArrayList<String>();
+    /** Set when the agent asks for more time: the window grabs the focus and beeps. */
+    private volatile long extendAskedAt;
+    /** True while the session window is on screen (drives extend's "shown"). */
+    private static volatile boolean windowVisible;
 
     private McpServer(Context app, ServerSocket ss, int port) {
         this.app = app;
@@ -176,17 +196,126 @@ final class McpServer {
         }
     }
 
-    /** Opens the execution window; brings the listener up if it was down. */
-    static void openWindow(Context c, int minutes) {
+    /**
+     * Issues the session key to one host: this is the pairing step the user
+     * performs from the MCP form ("start session"). The key only answers calls
+     * coming from that address, so a second agent cannot ride along.
+     */
+    static void beginSession(Context c, String ip, int minutes) {
         try {
             McpServer s = start(c);
+            s.pairedIp = ip == null ? "" : ip;
+            s.sessionMinutes = minutes;
             s.sessionKey = randomKey(s.random);
             s.windowUntil = System.currentTimeMillis() + minutes * 60000L;
             s.lastCallAt = 0;
+            s.extendAskedAt = 0;
+            synchronized (s.actions) {
+                s.actions.clear();
+            }
+            s.log("session started for " + s.pairedIp + ", " + minutes + " min");
             LogSink.i(TAG, "window open for " + minutes + " min, key " + s.sessionKey
-                    + ", url " + s.url());
+                    + ", paired to " + s.pairedIp + ", url " + s.url());
         } catch (IOException e) {
             LogSink.e(TAG, "window: start failed", e);
+        }
+    }
+
+    /** The old entry point: no pairing, any LAN host may use the key. */
+    static void openWindow(Context c, int minutes) {
+        beginSession(c, "", minutes);
+    }
+
+    /** Adds time to the live session; makes no sense without one. */
+    static void extend(int minutes) {
+        McpServer s = sInstance;
+        if (s == null || s.windowLeft() <= 0) {
+            return;
+        }
+        s.windowUntil = System.currentTimeMillis() + minutes * 60000L;
+        s.extendAskedAt = 0;
+        s.log("extended by " + minutes + " min");
+        LogSink.i(TAG, "window extended by " + minutes + " min");
+    }
+
+    /** IP the key belongs to; "" when the window was opened without pairing. */
+    static String pairedIp() {
+        McpServer s = sInstance;
+        return s == null ? "" : s.pairedIp;
+    }
+
+    static int sessionMinutes() {
+        McpServer s = sInstance;
+        return s == null ? 0 : s.sessionMinutes;
+    }
+
+    /** Hosts seen in the pairing window, newest first (20 s ring). */
+    static java.util.List<String> pairRequests() {
+        McpServer s = sInstance;
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        if (s == null) {
+            return out;
+        }
+        long now = System.currentTimeMillis();
+        synchronized (s.pairSeen) {
+            for (java.util.Iterator<java.util.Map.Entry<String, Long>> it =
+                 s.pairSeen.entrySet().iterator(); it.hasNext(); ) {
+                java.util.Map.Entry<String, Long> e = it.next();
+                if (now - e.getValue() > PAIR_WINDOW_MS) {
+                    it.remove();
+                }
+            }
+            // most recent first
+            java.util.List<java.util.Map.Entry<String, Long>> list =
+                    new java.util.ArrayList<java.util.Map.Entry<String, Long>>(
+                            s.pairSeen.entrySet());
+            java.util.Collections.sort(list, (a, b) -> Long.compare(b.getValue(), a.getValue()));
+            for (java.util.Map.Entry<String, Long> e : list) {
+                out.add(e.getKey());
+            }
+        }
+        return out;
+    }
+
+    /** Action log of the current session, newest first. */
+    static java.util.List<String> actionLog() {
+        McpServer s = sInstance;
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        if (s == null) {
+            return out;
+        }
+        synchronized (s.actions) {
+            out.addAll(s.actions);
+        }
+        return out;
+    }
+
+    /** True when the agent asked for more time and nobody answered yet. */
+    static boolean extendRequested() {
+        McpServer s = sInstance;
+        return s != null && s.extendAskedAt > 0;
+    }
+
+    /** Called by the session window from onResume/onPause. */
+    static void setWindowVisible(boolean visible) {
+        windowVisible = visible;
+    }
+
+    static void clearExtendRequest() {
+        McpServer s = sInstance;
+        if (s != null) {
+            s.extendAskedAt = 0;
+        }
+    }
+
+    private void log(String line) {
+        String stamp = android.text.format.DateFormat.format("HH:mm:ss",
+                System.currentTimeMillis()).toString();
+        synchronized (actions) {
+            actions.add(0, stamp + "  " + line);
+            while (actions.size() > LOG_MAX) {
+                actions.remove(actions.size() - 1);
+            }
         }
     }
 
@@ -490,9 +619,11 @@ final class McpServer {
             info.put("name", "zigether");
             info.put("version", "1.0");
             r.put("serverInfo", info);
-            r.put("instructions", "zigEther VPN client control. tools/call needs an "
-                    + "activation window opened by the user on the device and the "
-                    + "session key returned here (header X-MCP-Key).");
+            r.put("instructions", "zigEther VPN client control. Reads work only inside a "
+                    + "session: call zigether_pair every 5-8 seconds until it answers "
+                    + "\"issued\" - the user picks this host on the device first - then send "
+                    + "the key as X-MCP-Key on every tools/call. Call zigether_extend before "
+                    + "the session runs out; profiles are managed with zigether_profiles.");
             r.put("activated", windowActive());
             r.put("session", sessionJson());
             return result(id, r);
@@ -556,19 +687,40 @@ final class McpServer {
         if (args == null) {
             args = new JSONObject();
         }
+        String fromIp = s != null && s.getInetAddress() != null
+                ? s.getInetAddress().getHostAddress() : "";
+        boolean loopback = s != null && s.getInetAddress() != null
+                && s.getInetAddress().isLoopbackAddress();
+        // tier "pair": the key request itself, outside both gates. It registers
+        // the caller so the user can pick an IP, and answers waiting/issued/taken.
+        if ("zigether_pair".equals(name)) {
+            return pairReply(id, fromIp, loopback);
+        }
+        if ("zigether_extend".equals(name)) {
+            return extendReply(id, fromIp, loopback, args);
+        }
         // gate 1: execution only inside the window
         if (!windowActive()) {
+            log("refused " + name + " (no session)");
             LogSink.i(TAG, "call " + name + " refused: not activated");
-            return error(id, -32001, "MCP not activated. Ask the user to tap 'MCP' in the "
-                    + "zigEther app and activate for 5 minutes (or tap it via adb during "
-                    + "development).");
+            return error(id, -32001, "No MCP session. Ask the user to open Settings > MCP "
+                    + "in the zigEther app, pick this host and press 'start session'; then "
+                    + "call zigether_pair for the key.");
         }
-        // gate 2: the key initialize handed out in this window
+        // gate 2: the key handed out in this window, from the address it was issued to
         String want = sessionKey;
         if (want != null && !want.isEmpty() && !want.equals(keyHeader)) {
+            log("refused " + name + " (bad key)");
             LogSink.i(TAG, "call " + name + " refused: missing session key");
             return error(id, -32002, "missing or wrong session key: send X-MCP-Key with "
-                    + "the value returned by initialize in this activation window.");
+                    + "the value returned by zigether_pair in this session.");
+        }
+        if (!loopback && pairedIp != null && !pairedIp.isEmpty() && !pairedIp.equals(fromIp)) {
+            log("refused " + name + " (key issued to " + pairedIp + ")");
+            LogSink.i(TAG, "call " + name + " refused: key issued to " + pairedIp);
+            return error(id, -32002, "key issued to " + pairedIp
+                    + ": this session belongs to another host. Finish it on the device "
+                    + "or wait for a new session.");
         }
         Tool tool = null;
         for (Tool t : TOOLS) {
@@ -586,6 +738,7 @@ final class McpServer {
             lastCallTool = name;
             lastCallFrom = s != null && s.getInetAddress() != null
                     ? s.getInetAddress().getHostAddress() : "";
+            log(name + " ok");
             LogSink.i(TAG, "call " + name + " ok from " + lastCallFrom);
             JSONObject r = new JSONObject();
             r.put("content", new JSONArray().put(new JSONObject()
@@ -605,6 +758,75 @@ final class McpServer {
             } catch (JSONException ignored) {
                 return error(id, -32603, msg);
             }
+        }
+    }
+
+    /** Answer to "give me the pairing key": waiting / issued / taken. */
+    private String pairReply(Object id, String fromIp, boolean loopback) {
+        long now = System.currentTimeMillis();
+        synchronized (pairSeen) {
+            pairSeen.put(fromIp, now);
+        }
+        try {
+            JSONObject r = new JSONObject();
+            r.put("your_ip", fromIp);
+            r.put("port", port);
+            if (windowLeft() <= 0 || pairedIp == null || pairedIp.isEmpty()) {
+                r.put("state", "waiting");
+                r.put("hint", "The user has to open Settings > MCP in the zigEther app, "
+                        + "pick this host from the access requests and press start. "
+                        + "Poll again in 5-8 seconds.");
+                return result(id, r);
+            }
+            if (loopback || pairedIp.equals(fromIp)) {
+                r.put("state", "issued");
+                r.put("key", sessionKey);
+                r.put("expires_sec", windowLeft());
+                r.put("minutes", sessionMinutes);
+                r.put("url", url());
+                r.put("hint", "Send X-MCP-Key with every tools/call. Ask for more time with "
+                        + "zigether_extend before it runs out.");
+                return result(id, r);
+            }
+            r.put("state", "taken");
+            r.put("holder", pairedIp);
+            r.put("hint", "The key is issued to another host. Ask the user to finish that "
+                    + "session or to start a new one for this address.");
+            return result(id, r);
+        } catch (JSONException e) {
+            return error(id, -32603, "pair: " + e.getMessage());
+        }
+    }
+
+    /** "I need more time": raises the flag the session window reacts to. */
+    private String extendReply(Object id, String fromIp, boolean loopback, JSONObject args) {
+        try {
+            JSONObject r = new JSONObject();
+            if (windowLeft() <= 0) {
+                r.put("state", "expired");
+                r.put("hint", "The session is over. Ask the user to start a new one.");
+                return result(id, r);
+            }
+            if (!loopback && pairedIp != null && !pairedIp.isEmpty()
+                    && !pairedIp.equals(fromIp)) {
+                r.put("state", "denied");
+                r.put("hint", "This session belongs to " + pairedIp + ".");
+                return result(id, r);
+            }
+            extendAskedAt = System.currentTimeMillis();
+            log("extend requested");
+            boolean shown = windowVisible;
+            r.put("state", "asked");
+            r.put("left_sec", windowLeft());
+            r.put("shown", shown);
+            r.put("tell_user", !shown);
+            r.put("hint", shown
+                    ? "The device shows the request and highlights 'extend by 5 minutes'."
+                    : "The session window is closed on the device: tell the user in chat "
+                            + "that they have to open Settings > MCP and extend.");
+            return result(id, r);
+        } catch (JSONException e) {
+            return error(id, -32603, "extend: " + e.getMessage());
         }
     }
 
@@ -671,6 +893,26 @@ final class McpServer {
     }
 
     private static final Tool[] TOOLS = new Tool[]{
+            new Tool("zigether_pair", "pairing",
+                    "Ask for the pairing key. Call this every 5-8 seconds until it answers "
+                            + "\"issued\" - the user has to pick this host from the access "
+                            + "requests on the device first. Answers {state:waiting} while "
+                            + "nobody started a session, {state:issued, key, expires_sec} for "
+                            + "the chosen host, or {state:taken, holder} for any other. Works "
+                            + "without a session key; LAN only.",
+                    "{\"type\":\"object\",\"properties\":{}}",
+                    (app, args) -> {
+                        throw new IllegalStateException("handled before the tool table");
+                    }),
+            new Tool("zigether_extend", "pairing",
+                    "Ask the user for more time in the current session (they see a request "
+                            + "on the device and can extend by 5, 10 or 15 minutes). Answer "
+                            + "carries shown/tell_user: when shown is false the window is "
+                            + "closed and you have to tell the user in chat.",
+                    "{\"type\":\"object\",\"properties\":{}}",
+                    (app, args) -> {
+                        throw new IllegalStateException("handled before the tool table");
+                    }),
             new Tool("zigether_state", "read-only",
                     "Tunnel state: numeric state, localized label, detail line, assigned IP and "
                             + "mask, ip mode, gateway, DNS, split subnet, route list the app "
@@ -679,15 +921,18 @@ final class McpServer {
                     (app, args) -> toolState(app)),
             new Tool("zigether_get_profile", "read-only",
                     "Saved connection profile without the password (password_set says whether "
-                            + "one is stored). Field names match the phone web form.",
-                    "{\"type\":\"object\",\"properties\":{}}",
-                    (app, args) -> toolGetProfile(app)),
+                            + "one is stored). Field names match the phone web form. profile "
+                            + "picks one by id (p1..p5) or name; without it the active profile "
+                            + "is returned.",
+                    "{\"type\":\"object\",\"properties\":{\"profile\":{\"type\":\"string\"}}}",
+                    (app, args) -> toolGetProfile(app, args)),
             new Tool("zigether_set_profile", "mutation",
                     "Save profile fields. Same contract as the phone web form: camelCase keys, "
                             + "booleans as true/false, ipMode static|dhcp, noUdp instead of "
                             + "udpAccel. Missing key keeps the saved value; empty password keeps "
                             + "the stored one.",
                     "{\"type\":\"object\",\"properties\":{"
+                            + "\"profile\":{\"type\":\"string\"},"
                             + "\"server\":{\"type\":\"string\"},\"port\":{\"type\":\"integer\"},"
                             + "\"user\":{\"type\":\"string\"},\"password\":{\"type\":\"string\"},"
                             + "\"hub\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},"
@@ -701,6 +946,16 @@ final class McpServer {
                             + "\"dns\":{\"type\":\"string\"},\"authMode\":{\"type\":\"integer\"},"
                             + "\"language\":{\"type\":\"string\"}}}",
                     (app, args) -> toolSetProfile(app, args)),
+            new Tool("zigether_profiles", "mutation",
+                    "List, create or delete connection profiles. action=list (default) | create "
+                            + "| delete; profile identifies one by id (p1..p5) or name. Names "
+                            + "must match ^[A-Za-z0-9][A-Za-z0-9_-]{0,11}$ and be unique; at "
+                            + "most 5 profiles. A connected profile cannot be deleted or "
+                            + "edited - disconnect first.",
+                    "{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\","
+                            + "\"enum\":[\"list\",\"create\",\"delete\"]},"
+                            + "\"profile\":{\"type\":\"string\"}}}",
+                    (app, args) -> toolProfiles(app, args)),
             new Tool("zigether_connect", "mutation",
                     "Bring the tunnel up with the saved profile. Fails with need_permission when "
                             + "the system VPN consent dialog has not been accepted yet.",
@@ -782,7 +1037,9 @@ final class McpServer {
         r.put("ip", ip);
         r.put("prefix", SeVpnService.sPrefix);
         r.put("net", ipv4Network(ip, SeVpnService.sPrefix));
-        Profile prof = Profile.load(app);
+        String liveId = SeVpnService.sProfileId;
+        Profile prof = Profiles.load(app, liveId == null || liveId.isEmpty()
+                ? Profiles.activeId(app) : liveId);
         r.put("ip_mode", prof.ipMode == Profile.IP_STATIC ? "static" : "dhcp");
         r.put("gateway", SeVpnService.sGw == null ? "" : SeVpnService.sGw);
         r.put("dns", SeVpnService.sDns == null ? "" : SeVpnService.sDns);
@@ -801,11 +1058,81 @@ final class McpServer {
         mcp.put("last_tool", agentLastTool());
         mcp.put("last_from", agentLastFrom());
         r.put("mcp", mcp);
+        r.put("profile", new JSONObject()
+                .put("id", prof.id).put("name", prof.name));
+        JSONObject metrics = new JSONObject();
+        metrics.put("enabled", MetricsServer.running());
+        metrics.put("port", MetricsServer.PORT);
+        metrics.put("url", MetricsServer.url(app));
+        JSONArray names = new JSONArray();
+        for (String n : MetricsServer.METRIC_NAMES) {
+            names.put(n);
+        }
+        metrics.put("names", names);
+        r.put("metrics", metrics);
         return r;
     }
 
-    private static JSONObject toolGetProfile(Context app) throws JSONException {
-        Profile p = Profile.load(app);
+    /** Id for an id-or-name argument; the active profile when it is absent. */
+    static String resolveProfileId(Context app, JSONObject args) throws Exception {
+        String want = args == null ? "" : args.optString("profile", "");
+        if (want == null || want.trim().isEmpty()) {
+            return Profiles.activeId(app);
+        }
+        want = want.trim();
+        for (String id : Profiles.ids(app)) {
+            if (id.equals(want) || want.equals(Profiles.load(app, id).name)) {
+                return id;
+            }
+        }
+        throw new Exception("unknown profile: " + want);
+    }
+
+    private static boolean isLive(String id) {
+        return SeVpnService.busy() && id != null && id.equals(SeVpnService.sProfileId);
+    }
+
+    private static JSONObject toolProfiles(Context app, JSONObject args) throws Exception {
+        String action = args.optString("action", "list");
+        JSONObject r = new JSONObject();
+        if ("create".equals(action)) {
+            if (Profiles.count(app) >= Profiles.MAX) {
+                throw new Exception("limit of " + Profiles.MAX + " profiles reached");
+            }
+            Profile created = Profiles.create(app);
+            r.put("created", created.id);
+            r.put("name", created.name);
+        } else if ("delete".equals(action)) {
+            String id = resolveProfileId(app, args);
+            if (isLive(id)) {
+                throw new Exception("profile connected: disconnect first");
+            }
+            if (Profiles.count(app) <= 1) {
+                throw new Exception("the last profile is reset, not deleted");
+            }
+            Profiles.delete(app, id);
+            r.put("deleted", id);
+        }
+        JSONArray list = new JSONArray();
+        for (String id : Profiles.ids(app)) {
+            Profile p = Profiles.load(app, id);
+            JSONObject o = new JSONObject();
+            o.put("id", id);
+            o.put("name", p.name);
+            o.put("active", id.equals(Profiles.activeId(app)));
+            o.put("connected", isLive(id));
+            o.put("autoconnect", p.autoconnect);
+            o.put("server", p.server);
+            list.put(o);
+        }
+        r.put("profiles", list);
+        r.put("active", Profiles.activeId(app));
+        r.put("limit", Profiles.MAX);
+        return r;
+    }
+
+    private static JSONObject toolGetProfile(Context app, JSONObject args) throws Exception {
+        Profile p = Profiles.load(app, resolveProfileId(app, args));
         JSONObject r = new JSONObject();
         for (Map.Entry<String, Object> e : ProfileForm.visible(p).entrySet()) {
             r.put(e.getKey(), e.getValue());
@@ -828,9 +1155,24 @@ final class McpServer {
                 f.put(k, String.valueOf(v));
             }
         }
-        Profile p = ProfileForm.save(app, f);
+        String id = resolveProfileId(app, args);
+        if (isLive(id)) {
+            JSONObject busy = new JSONObject();
+            busy.put("error", "profile connected");
+            busy.put("hint", "disconnect, update, connect");
+            busy.put("id", id);
+            return busy;
+        }
+        Profile p = ProfileForm.save(app, id, f);
         JSONObject r = new JSONObject();
         r.put("ok", true);
+        String wantName = f.get("name");
+        if (wantName != null && !wantName.trim().isEmpty()
+                && !wantName.trim().equals(p.name)) {
+            r.put("ok", false);
+            r.put("error", "invalid or duplicate name");
+            r.put("hint", "1-12 chars from [A-Za-z0-9_-], unique, not starting with -");
+        }
         for (Map.Entry<String, Object> e : ProfileForm.visible(p).entrySet()) {
             r.put(e.getKey(), e.getValue());
         }
@@ -843,6 +1185,10 @@ final class McpServer {
 
     private static JSONObject toolConnect(Context app) throws Exception {
         JSONObject r = new JSONObject();
+        if (SeVpnService.sProfileId == null || SeVpnService.sProfileId.isEmpty()
+                || !SeVpnService.busy()) {
+            SeVpnService.sProfileId = Profiles.activeId(app);
+        }
         boolean needPermission = false;
         try {
             needPermission = VpnService.prepare(app) != null;
@@ -1292,63 +1638,22 @@ final class McpServer {
         String method = args.optString("method", "GET").trim().toUpperCase(java.util.Locale.US);
         int timeout = Math.max(200, args.optInt("timeout_ms", 5000));
         int maxBytes = Math.min(Math.max(args.optInt("max_bytes", 2048), 0), 8192);
+        // one implementation with the diagnostics "curl" button
+        HttpProbe.Result p = HttpProbe.fetch(url, method, timeout, maxBytes);
         JSONObject r = new JSONObject();
-        if (url.isEmpty()) {
-            r.put("ok", false);
-            r.put("error", "url is required");
-            return r;
+        r.put("ok", p.ok);
+        r.put("url", p.url);
+        if (p.status > 0) {
+            r.put("status", p.status);
         }
-        if (!url.startsWith("http://") && !url.startsWith("https://")) {
-            r.put("ok", false);
-            r.put("error", "only http:// and https:// are supported");
-            return r;
+        r.put("ms", p.ms);
+        if (p.bytes > 0) {
+            r.put("bytes", p.bytes);
+            r.put("content_type", p.contentType);
+            r.put("body", p.body);
         }
-        long t0 = System.currentTimeMillis();
-        java.net.HttpURLConnection c = null;
-        try {
-            c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
-            c.setRequestMethod(method);
-            c.setConnectTimeout(timeout);
-            c.setReadTimeout(timeout);
-            c.setInstanceFollowRedirects(true);
-            c.setRequestProperty("User-Agent", "zigEther-diag/1");
-            int code = c.getResponseCode();
-            r.put("status", code);
-            r.put("ms", System.currentTimeMillis() - t0);
-            r.put("content_type", String.valueOf(c.getContentType()));
-            java.io.InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
-            StringBuilder body = new StringBuilder();
-            int total = 0;
-            if (in != null) {
-                byte[] buf = new byte[512];
-                while (total < maxBytes) {
-                    int n = in.read(buf, 0, Math.min(buf.length, maxBytes - total));
-                    if (n <= 0) {
-                        break;
-                    }
-                    total += n;
-                    for (int i = 0; i < n; i++) {
-                        char ch = (char) (buf[i] & 0xFF);
-                        body.append(ch >= 32 || ch == '\n' || ch == '\r' || ch == '\t' ? ch : '.');
-                    }
-                }
-                in.close();
-            }
-            r.put("bytes", total);
-            r.put("body", body.toString());
-            r.put("ok", code >= 200 && code < 400);
-        } catch (java.net.SocketTimeoutException e) {
-            r.put("ok", false);
-            r.put("ms", System.currentTimeMillis() - t0);
-            r.put("error", "timeout after " + timeout + " ms");
-        } catch (Exception e) {
-            r.put("ok", false);
-            r.put("ms", System.currentTimeMillis() - t0);
-            r.put("error", e.getClass().getSimpleName() + ": " + e.getMessage());
-        } finally {
-            if (c != null) {
-                c.disconnect();
-            }
+        if (p.error != null && !p.error.isEmpty()) {
+            r.put("error", p.error);
         }
         return r;
     }

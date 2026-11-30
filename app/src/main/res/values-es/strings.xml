@@ -65,7 +65,7 @@
     <string name="hint_tcp_short">TCP</string>
     <string name="hint_dns_vpn">DNS (vacío = desde la VPN)</string>
     <string name="hint_dns_auto">DNS (vacío = automático)</string>
-    <string name="hint_splitnet">Subred dividida, p. ej. 10.10.7.0/24</string>
+    <string name="hint_splitnet">Marcado: solo la subred de abajo pasa por el túnel, el resto usa la conexión del dispositivo. Desmarcado: todo el tráfico pasa por la VPN.</string>
 
     <string name="cb_half">Semidúplex (TCP separado)</string>
     <string name="cb_compress">Compresión</string>
@@ -75,7 +75,7 @@
     <string name="rb_dhcp">DHCP</string>
     <string name="rb_static">Estática</string>
     <string name="cb_split_tv">Solo red VPN</string>
-    <string name="cb_split_phone">Solo red VPN (túnel dividido)</string>
+    <string name="cb_split_phone">Solo la subred VPN (split tunnel)</string>
 
     <string name="hint_service1">Servicio 1</string>
     <string name="hint_service2">Servicio 2</string>
@@ -173,4 +173,82 @@
     <string name="web_done_text">La sesión está cerrada. Puede cerrar esta página: el servidor del dispositivo está detenido.</string>
     <string name="web_err_vpn_permission">Conceda el permiso de VPN en el dispositivo una vez y luego conéctese desde aquí.</string>
     <string name="web_err_need_server">La dirección del servidor está vacía</string>
+
+    <!-- profiles, settings rows, diagnostics, MCP pairing, metrics -->
+    <string name="cb_udp">Aceleración UDP</string>
+    <string name="eye_toggle">Mostrar contraseña</string>
+    <string name="btn_cert_choose_short">Certificado</string>
+    <string name="btn_key_choose_short">Clave privada</string>
+    <string name="lbl_auth_cert">Archivos del certificado</string>
+    <string name="history_button">Historial</string>
+    <string name="history_title">Valores recientes</string>
+    <string name="prof_name_bad">1-12 caracteres: letras, dígitos, - o _, sin empezar por -</string>
+    <string name="prof_name_taken">este perfil ya existe</string>
+    <string name="profile_label">Perfil</string>
+    <string name="profile_add">+ AÑADIR PERFIL</string>
+    <string name="profile_add_short">Añadir perfil</string>
+    <string name="dlg_dirty_title">Cambios sin guardar</string>
+    <string name="dlg_dirty_text">Este perfil tiene cambios sin guardar.</string>
+    <string name="dlg_save_and_switch">Guardar y cambiar</string>
+    <string name="dlg_discard_and_switch">Descartar y cambiar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_delete">Eliminar</string>
+    <string name="action_yes">Sí</string>
+    <string name="action_no">No</string>
+    <string name="dlg_delete_title">¿Eliminar el perfil?</string>
+    <string name="dlg_delete_text">El perfil %1$s y sus certificados se eliminarán.</string>
+    <string name="toast_profile_created">Perfil %1$s creado</string>
+    <string name="toast_profile_deleted">Perfil eliminado</string>
+    <string name="dlg_other_connected_title">Otro perfil está conectado</string>
+    <string name="dlg_other_connected_text">Ya conectado a %1$s. ¿Desconectar y conectar %2$s?</string>
+    <string name="status_line_profiled">%1$s · %2$s</string>
+    <string name="lock_hint">Desconecte para editar este perfil</string>
+    <string name="dlg_bad_name">Primero dé al perfil un nombre válido</string>
+    <string name="settings_row_diagnostics">Diagnóstico</string>
+    <string name="settings_row_mcp">MCP para el agente</string>
+    <string name="settings_row_metrics">Métricas</string>
+    <string name="settings_value_off">apagado</string>
+    <string name="metrics_state_on">Exposición Prometheus en el puerto %1$d, solo red local</string>
+    <string name="metrics_state_off">Ningún puerto de métricas abierto</string>
+    <string name="mcp_allow">Permitir el servidor MCP</string>
+    <string name="mcp_info">El agente ve la lista de herramientas en cuanto el servidor está activo, pero no puede cambiar nada hasta que elija su dirección abajo e inicie la sesión. Pase la dirección por texto, voz o QR; el agente también puede encontrar los puertos 9701-9703.</string>
+    <string name="mcp_requests_title">Solicitudes de acceso (últimos 20 s)</string>
+    <string name="mcp_waiting_agent">esperando un agente</string>
+    <string name="mcp_pick_host">Elija el equipo que recibirá la clave</string>
+    <string name="mcp_enable_first">Active primero el servidor MCP</string>
+    <string name="mcp_duration_title">Duración de la sesión</string>
+    <string name="mcp_minutes">%1$d min</string>
+    <string name="mcp_start_session">Iniciar sesión de configuración</string>
+    <string name="mcp_agent_line">Agente %1$s · quedan %2$s</string>
+    <string name="mcp_any_host">cualquier equipo de la red</string>
+    <string name="mcp_action_log">Acciones del agente</string>
+    <string name="mcp_log_empty">nada todavía</string>
+    <string name="extend_by">ampliar %1$d min</string>
+    <string name="mcp_finish">Terminar sesión</string>
+    <string name="mcp_close_window">Cerrar ventana</string>
+    <string name="mcp_extend_asked">El agente pide más tiempo: amplíe la sesión</string>
+    <string name="mcp_listener_off">Servidor MCP apagado</string>
+    <string name="diag_hint_service">my.home-flex.service</string>
+    <string name="diag_hint_addr">equipo o URL</string>
+    <string name="diag_port_hint">puerto</string>
+    <string name="diag_port_title">Puerto</string>
+    <string name="action_curl">curl</string>
+    <string name="curl_failed">la solicitud falló</string>
+    <string name="bench_title">Prueba de transferencia</string>
+    <string name="bench_allow">Permitir prueba de transferencia (puerto %1$d)</string>
+    <string name="bench_target">IP de destino</string>
+    <string name="bench_target_hint">10.10.8.1</string>
+    <string name="bench_note">El destino debe ejecutar el mismo cliente zigEther con esta opción activada.</string>
+    <string name="bench_start">Iniciar prueba</string>
+    <string name="bench_need_target">Indique la dirección de destino</string>
+    <string name="bench_need_tunnel">Conecte primero el túnel</string>
+    <string name="web_err_readonly">un agente está configurando el cliente</string>
+    <string name="web_err_profile_limit">el límite es 5 perfiles</string>
+    <string name="web_err_last_profile">el último perfil se reinicia, no se elimina</string>
+    <string name="web_err_profile_connected">este perfil está conectado - desconéctelo primero</string>
+    <string name="web_readonly_banner">Un agente está configurando este cliente por MCP: los cambios están bloqueados hasta que termine la sesión.</string>
+    <string name="action_copy">Copiar</string>
+    <string name="mcp_copied">Dirección copiada</string>
+    <string name="mcp_qr_hint">Escanee para pasar la dirección al agente</string>
+    <string name="mcp_qr_scan">o deje que el agente encuentre los puertos 9701-9703</string>
 </resources>

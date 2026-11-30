@@ -32,6 +32,9 @@ to the same command and only the Android SDK is needed.
 
 ## Features
 
+- **Profiles** — up to five connection profiles (home, work, ...), switched from a
+  dropdown in the header; the connected one is read-only until you disconnect.
+  Certificates live in `files/certs/<profile name>/` and move with a rename.
 - Profile: server / port / hub / user, virtual address (**DHCP or static** IP).
 - Tunnel: TCP connection count, MTU, DNS, half-duplex, compression, UDP acceleration,
   reconnect, autoconnect on boot.
@@ -39,10 +42,16 @@ to the same command and only the Android SDK is needed.
 - Authentication: anonymous, standard password, and **client certificate** (PEM).
 - **QR onboarding** — set the client up from a phone: the device runs a tiny
   token-protected HTTP server, the phone opens the settings page in a browser.
-- **Diagnostics** — in-tunnel ICMP ping and a two-way link test with CRC check.
+- **Diagnostics** — three address rows with history, ping and curl per row, and a
+  transfer benchmark (opt-in listener on 28765).
 - **MCP endpoint for agents** — an LLM agent on the same LAN can read state, edit
-  the profile, connect and run diagnostics over JSON-RPC; off by default, opened
-  for 5 or 10 minutes from the `MCP` button. See `MCP.md`.
+  profiles, connect and run diagnostics over JSON-RPC; off by default, and a session
+  is paired to one host from *Settings -> MCP for agent* for 5, 10 or 15 minutes.
+  See `MCP.md`.
+- **Metrics** — an optional Prometheus exposition on port 9710 (LAN only).
+- **One settings screen** — language, log, diagnostics, MCP and metrics as five
+  rows of the same shape; header keeps only the profile selector, QR (TV) and the
+  theme switch.
 - **14 languages**, RTL (Persian), units and technical messages kept in Latin.
 - TV-first UI: D-pad focus, on-screen QWERTY and numeric pads, launcher banner,
   no system IME.
@@ -50,15 +59,21 @@ to the same command and only the Android SDK is needed.
 ## Build
 
 ```bash
-./scripts/build_native.sh     # libsoftether.so (zig) + libsejni.so (NDK clang)
-gradle assembleDebug          # armeabi-v7a debug APK
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+./make.sh list                    # the five variants and what each one covers
+./make.sh modern-universal        # -> releases/zigEther-<version>-modern-universal.apk
 ```
 
-Requirements: Zig 0.15+, Android NDK 26+, JDK 17, Gradle 8.x. Set
-`sdk.dir=/path/to/android-sdk` in `local.properties`. The vendored SoftEtherZig
-engine is fetched separately (see `docs/build.md`); local engine changes live in
-`patches/softetherzig-android.patch`.
+Requirements: JDK 17, Zig 0.15+, Android NDK **23.2.8568313**, Gradle 8.14.3 (the
+wrapper `./gradlew` is in the repo). Set `sdk.dir` in `local.properties` or
+`ANDROID_HOME`. The r26 NDK has no API-17 sysroot, so it builds four variants out of
+five — the legacy product needs r23/r24.
+
+The engine sources (`softetherzig/`, ~46 MB) are not in git — only its `build.zig`
+is. Put a working copy of that directory in place before the first native build;
+upstream is no longer reachable, so a fresh clone alone cannot build the `.so`.
+
+Windows: the native libraries need WSL2 (or a Linux machine) — assembling and signing
+APKs works natively with `--skip-native`. Everything else is in `docs/build.md`.
 
 ## Documentation
 
@@ -68,7 +83,7 @@ engine is fetched separately (see `docs/build.md`); local engine changes live in
 | `docs/architecture.md` | engine / platform-host / UI split |
 | `docs/testing.md` | what was tested, on which device, and the results |
 | `docs/custom-targets.md` | building for other APIs, ABIs (ARMv6/musl) and CPUs |
-| `MCP.md` | agent guide: endpoint, access model, error codes, all 12 tools, diagnostic recipes |
+| `MCP.md` | agent guide: endpoint, access model, error codes, all 13 tools, diagnostic recipes |
 | `docs/ru/` | Russian copies of the same documents |
 
 ## License

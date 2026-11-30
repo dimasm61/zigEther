@@ -65,7 +65,7 @@
     <string name="hint_tcp_short">TCP</string>
     <string name="hint_dns_vpn">DNS (blangko = mula sa VPN)</string>
     <string name="hint_dns_auto">DNS (blangko = awtomatiko)</string>
-    <string name="hint_splitnet">Hiwalay na subnet, hal. 10.10.7.0/24</string>
+    <string name="hint_splitnet">Naka-check: ang subnet sa ibaba lang ang dumadaan sa tunnel, ang iba ay sa sariling koneksyon ng device. Hindi naka-check: lahat ng traffic ay sa VPN.</string>
 
     <string name="cb_half">Half duplex (hiwalay na TCP)</string>
     <string name="cb_compress">Compression</string>
@@ -75,7 +75,7 @@
     <string name="rb_dhcp">DHCP</string>
     <string name="rb_static">Static</string>
     <string name="cb_split_tv">VPN network lang</string>
-    <string name="cb_split_phone">VPN network lang (split tunnel)</string>
+    <string name="cb_split_phone">VPN subnet lang (split tunnel)</string>
 
     <string name="hint_service1">Serbisyo 1</string>
     <string name="hint_service2">Serbisyo 2</string>
@@ -173,4 +173,82 @@
     <string name="web_done_text">Sarado na ang sesyon. Maaaring isara ang pahinang ito - huminto na ang server sa device.</string>
     <string name="web_err_vpn_permission">Bigyan ng pahintulot sa VPN ang device nang isang beses, pagkatapos kumonekta mula dito.</string>
     <string name="web_err_need_server">Blangko ang address ng server</string>
+
+    <!-- profiles, settings rows, diagnostics, MCP pairing, metrics -->
+    <string name="cb_udp">UDP acceleration</string>
+    <string name="eye_toggle">Ipakita ang password</string>
+    <string name="btn_cert_choose_short">Sertipiko</string>
+    <string name="btn_key_choose_short">Pribadong susi</string>
+    <string name="lbl_auth_cert">Mga file ng sertipiko</string>
+    <string name="history_button">Kasaysayan</string>
+    <string name="history_title">Mga kamakailang halaga</string>
+    <string name="prof_name_bad">1-12 karakter: letra, digit, - o _, hindi nagsisimula sa -</string>
+    <string name="prof_name_taken">may ganito nang profile</string>
+    <string name="profile_label">Profile</string>
+    <string name="profile_add">+ MAGDAGDAG NG PROFILE</string>
+    <string name="profile_add_short">Magdagdag ng profile</string>
+    <string name="dlg_dirty_title">May hindi na-save na pagbabago</string>
+    <string name="dlg_dirty_text">May mga pagbabago sa profile na hindi pa na-save.</string>
+    <string name="dlg_save_and_switch">I-save at lumipat</string>
+    <string name="dlg_discard_and_switch">Itapon at lumipat</string>
+    <string name="action_cancel">Kanselahin</string>
+    <string name="action_delete">Burahin</string>
+    <string name="action_yes">Oo</string>
+    <string name="action_no">Hindi</string>
+    <string name="dlg_delete_title">Burahin ang profile?</string>
+    <string name="dlg_delete_text">Buburahin ang profile %1$s at ang mga sertipiko nito.</string>
+    <string name="toast_profile_created">Nagawa ang profile %1$s</string>
+    <string name="toast_profile_deleted">Nabura ang profile</string>
+    <string name="dlg_other_connected_title">May nakakonektang ibang profile</string>
+    <string name="dlg_other_connected_text">Nakakonekta na sa %1$s. Idiskonekta at ikonekta ang %2$s?</string>
+    <string name="status_line_profiled">%1$s · %2$s</string>
+    <string name="lock_hint">Magdiskonekta para i-edit ang profile na ito</string>
+    <string name="dlg_bad_name">Bigyan muna ng wastong pangalan ang profile</string>
+    <string name="settings_row_diagnostics">Diagnostics</string>
+    <string name="settings_row_mcp">MCP para sa agent</string>
+    <string name="settings_row_metrics">Metrics</string>
+    <string name="settings_value_off">off</string>
+    <string name="metrics_state_on">Prometheus sa port %1$d, lokal na network lang</string>
+    <string name="metrics_state_off">Walang bukas na port ng metrics</string>
+    <string name="mcp_allow">Payagan ang MCP server</string>
+    <string name="mcp_info">Nakikita ng agent ang listahan ng tool kapag tumatakbo ang server, pero wala siyang mababago hanggang piliin mo ang address sa ibaba at simulan ang session. Ibigay ang address sa text, boses o QR; mahahanap din ng agent ang port 9701-9703.</string>
+    <string name="mcp_requests_title">Mga kahilingan sa access (huling 20 s)</string>
+    <string name="mcp_waiting_agent">naghihintay ng agent</string>
+    <string name="mcp_pick_host">Piliin ang host na makakakuha ng susi</string>
+    <string name="mcp_enable_first">Buksan muna ang MCP server</string>
+    <string name="mcp_duration_title">Haba ng session</string>
+    <string name="mcp_minutes">%1$d min</string>
+    <string name="mcp_start_session">Simulan ang session ng setup</string>
+    <string name="mcp_agent_line">Agent %1$s · %2$s ang natitira</string>
+    <string name="mcp_any_host">kahit anong host sa LAN</string>
+    <string name="mcp_action_log">Mga aksyon ng agent</string>
+    <string name="mcp_log_empty">wala pa</string>
+    <string name="extend_by">dagdagan ng %1$d min</string>
+    <string name="mcp_finish">Tapusin ang session</string>
+    <string name="mcp_close_window">Isara ang window</string>
+    <string name="mcp_extend_asked">Humihingi ng dagdag na oras ang agent: dagdagan ang session</string>
+    <string name="mcp_listener_off">Patay ang MCP server</string>
+    <string name="diag_hint_service">my.home-flex.service</string>
+    <string name="diag_hint_addr">host o URL</string>
+    <string name="diag_port_hint">port</string>
+    <string name="diag_port_title">Port</string>
+    <string name="action_curl">curl</string>
+    <string name="curl_failed">bigo ang request</string>
+    <string name="bench_title">Transfer benchmark</string>
+    <string name="bench_allow">Payagan ang transfer benchmark (port %1$d)</string>
+    <string name="bench_target">Target IP</string>
+    <string name="bench_target_hint">10.10.8.1</string>
+    <string name="bench_note">Dapat tumatakbo ang parehong zigEther client sa target na may bukas na opsyong ito.</string>
+    <string name="bench_start">Simulan ang benchmark</string>
+    <string name="bench_need_target">Ilagay ang target address</string>
+    <string name="bench_need_tunnel">Ikonekta muna ang tunnel</string>
+    <string name="web_err_readonly">kinokonfigura ng agent ang client</string>
+    <string name="web_err_profile_limit">5 profile ang limitasyon</string>
+    <string name="web_err_last_profile">ang huling profile ay ni-reset, hindi binura</string>
+    <string name="web_err_profile_connected">nakakonekta ang profile na ito - idiskonekta muna</string>
+    <string name="web_readonly_banner">Kinokonfigura ng agent ang client na ito sa MCP: naka-lock ang mga pagbabago hanggang matapos ang session.</string>
+    <string name="action_copy">Kopyahin</string>
+    <string name="mcp_copied">Nakopya ang address</string>
+    <string name="mcp_qr_hint">I-scan para maibigay ang address sa agent</string>
+    <string name="mcp_qr_scan">o hayaang hanapin ng agent ang port 9701-9703</string>
 </resources>

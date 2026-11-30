@@ -3,10 +3,10 @@
     <string name="app_name">zigEther</string>
 
     <!-- header -->
-    <string name="header_title">SoftEther VPN</string>
+    <string name="header_title">zigEther</string>
     <string name="header_sub_tv">на базе SoftEtherZig</string>
-    <string name="header_sub_phone">zigEther · клиент для телефона</string>
-    <string name="header_sub_tablet">zigEther · клиент для планшета</string>
+    <string name="header_sub_phone">SoftEther VPN · клиент для телефона</string>
+    <string name="header_sub_tablet">SoftEther VPN · клиент для планшета</string>
     <string name="settings_title">Настройки</string>
     <string name="settings_section_interface">Интерфейс</string>
     <string name="settings_language">Язык</string>
@@ -60,7 +60,7 @@
     <string name="hint_mtu">MTU</string>
     <string name="hint_dns_vpn">DNS (пусто = из VPN)</string>
     <string name="hint_dns_auto">DNS (пусто = авто)</string>
-    <string name="hint_splitnet">Подсеть VPN, напр. 10.10.7.0/24</string>
+    <string name="hint_splitnet">Галочка стоит: через тоннель идёт только подсеть ниже, остальное — обычным подключением устройства. Галочка снята: через VPN идёт весь трафик.</string>
 
     <!-- switches -->
     <string name="rb_dhcp">DHCP</string>
@@ -71,7 +71,7 @@
     <string name="cb_reconnect">Переподключение при обрыве</string>
     <string name="cb_autoconnect">Автоподключение при старте</string>
     <string name="cb_split_tv">Только сеть VPN</string>
-    <string name="cb_split_phone">Только сеть VPN (сплит-туннель)</string>
+    <string name="cb_split_phone">Только VPN-сеть (split tunnel)</string>
 
     <!-- service targets -->
     <string name="hint_service1">Сервис 1</string>
@@ -159,7 +159,6 @@
     <!-- экран диагностики (пинг + тест канала) -->
     <string name="diag_title">Диагностика</string>
     <string name="diag_open">Диагностика: пинг и тест канала</string>
-    <string name="diag_hint">ICMP-пинг и двусторонний тест канала через туннель. Нужно активное VPN-подключение.</string>
     <string name="diag_host_title">Сервис (IP или DNS-имя)</string>
     <string name="diag_foot">Первый пинг может потеряться, пока идёт разрешение ARP.</string>
     <string name="toast_updated">Обновлено с телефона</string>
@@ -209,4 +208,84 @@
     <string name="diag_icmp_blocked">Прошивка не разрешает приложениям ICMP: пинг на этом устройстве отключён. Для проверки пути используйте тест канала, TCP-пробу или zigether_http.</string>
     <string name="ping_unavailable">ICMP запрещён прошивкой</string>
     <string name="platform_full_tunnel">Ограничение платформы: эта прошивка заворачивает весь трафик в VPN, режим split здесь не работает.</string>
+
+    <!-- профили, настройки, диагностика, привязка MCP, метрики -->
+    <string name="cb_udp">UDP-ускорение</string>
+    <string name="eye_toggle">Показать пароль</string>
+    <string name="btn_cert_choose_short">Сертификат</string>
+    <string name="btn_key_choose_short">Ключ</string>
+    <string name="lbl_auth_cert">Файлы сертификата</string>
+    <string name="history_button">История</string>
+    <string name="history_title">Недавние значения</string>
+    <string name="prof_name_bad">1-12 символов: латиница и цифры, - или _, не с - в начале</string>
+    <string name="prof_name_taken">такой профиль уже есть</string>
+    <string name="profile_label">Профиль</string>
+    <string name="profile_add">+ ДОБАВИТЬ ПРОФИЛЬ</string>
+    <string name="profile_add_short">Добавить профиль</string>
+    <string name="dlg_dirty_title">Есть несохранённые изменения</string>
+    <string name="dlg_dirty_text">В профиле есть правки, которые ещё не сохранены.</string>
+    <string name="dlg_save_and_switch">Сохранить и перейти</string>
+    <string name="dlg_discard_and_switch">Отменить и перейти</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_delete">Удалить</string>
+    <string name="action_yes">Да</string>
+    <string name="action_no">Нет</string>
+    <string name="dlg_delete_title">Удалить профиль?</string>
+    <string name="dlg_delete_text">Профиль %1$s и его сертификаты будут удалены.</string>
+    <string name="toast_profile_created">Создан профиль %1$s</string>
+    <string name="toast_profile_deleted">Профиль удалён</string>
+    <string name="dlg_other_connected_title">Подключён другой профиль</string>
+    <string name="dlg_other_connected_text">Уже подключено %1$s. Отключить и подключить %2$s?</string>
+    <string name="status_line_profiled">%1$s · %2$s</string>
+    <string name="lock_hint">Отключитесь, чтобы изменить этот профиль</string>
+    <string name="dlg_bad_name">Сначала задайте профилю корректное имя</string>
+    <string name="settings_row_diagnostics">Диагностика</string>
+    <string name="settings_row_mcp">MCP для агента</string>
+    <string name="settings_row_metrics">Метрики</string>
+    <string name="settings_value_off">выкл</string>
+    <string name="metrics_state_on">Prometheus на порту %1$d, только локальная сеть</string>
+    <string name="metrics_state_off">Порт метрик закрыт</string>
+    <string name="mcp_allow">Разрешить MCP-сервер</string>
+    <string name="mcp_info">Агент видит список инструментов сразу, но ничего не может изменить, пока вы не выберете его адрес ниже и не начнёте сессию. Передайте адрес выше любым способом — агент также может сам найти порты 9701-9703.</string>
+    <string name="mcp_requests_title">Запросы доступа (последние 20 с)</string>
+    <string name="mcp_waiting_agent">ожидание агента</string>
+    <string name="mcp_pick_host">Выберите хост, который получит ключ</string>
+    <string name="mcp_enable_first">Сначала включите MCP-сервер</string>
+    <string name="mcp_duration_title">Длительность сессии</string>
+    <string name="mcp_minutes">%1$d мин</string>
+    <string name="mcp_start_session">Начать сессию настройки</string>
+    <string name="mcp_agent_line">Агент %1$s · осталось %2$s</string>
+    <string name="mcp_any_host">любой хост в сети</string>
+    <string name="mcp_action_log">Действия агента</string>
+    <string name="mcp_log_empty">пока пусто</string>
+    <string name="extend_by">продлить на %1$d мин</string>
+    <string name="mcp_finish">Завершить сессию</string>
+    <string name="mcp_close_window">Закрыть окно</string>
+    <string name="mcp_extend_asked">Агент просит больше времени: продлите сессию</string>
+    <string name="mcp_listener_off">MCP-сервер выключен</string>
+    <string name="diag_hint_service">my.home-flex.service</string>
+    <string name="diag_hint_addr">адрес или URL</string>
+    <string name="diag_port_hint">порт</string>
+    <string name="diag_port_title">Порт</string>
+    <string name="action_curl">curl</string>
+    <string name="curl_failed">запрос не удался</string>
+    <string name="bench_title">Замер скорости (benchmark)</string>
+    <string name="bench_allow">Разрешить transfer benchmark (порт %1$d)</string>
+    <string name="bench_target">IP цели</string>
+    <string name="bench_target_hint">10.10.8.1</string>
+    <string name="bench_note">На другой стороне должен быть тот же клиент zigEther с включённой этой опцией.</string>
+    <string name="bench_start">Запустить замер</string>
+    <string name="bench_need_target">Укажите адрес цели</string>
+    <string name="bench_need_tunnel">Сначала подключите тоннель</string>
+    <string name="web_err_readonly">клиент настраивается агентом</string>
+    <string name="web_err_profile_limit">предел — 5 профилей</string>
+    <string name="web_err_last_profile">последний профиль сбрасывается, а не удаляется</string>
+    <string name="web_err_profile_connected">профиль подключён — сначала отключите его</string>
+    <string name="web_readonly_banner">Агент настраивает клиент по MCP: изменения заблокированы до конца сессии.</string>
+    <string name="diag_hint">Пинг идёт внутри тоннеля — сначала подключитесь. curl использует обычный маршрут устройства и работает без тоннеля.</string>
+    <string name="lbl_mode">Режим адреса</string>
+    <string name="action_copy">Копировать</string>
+    <string name="mcp_copied">Адрес скопирован</string>
+    <string name="mcp_qr_hint">Сканируйте, чтобы передать агенту адрес</string>
+    <string name="mcp_qr_scan">либо агент сам найдёт порты 9701-9703</string>
 </resources>

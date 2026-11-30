@@ -51,6 +51,20 @@
             android:exported="false"
             android:label="@string/diag_title" />
 
+        <!-- language, log, diagnostics, MCP, metrics: one row each -->
+        <activity
+            android:name=".SettingsActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false"
+            android:label="@string/settings_title" />
+
+        <!-- MCP pairing form and the session window -->
+        <activity
+            android:name=".McpActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false"
+            android:label="@string/mcp_title" />
+
         <service
             android:name=".SeVpnService"
             android:exported="true"

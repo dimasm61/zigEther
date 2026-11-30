@@ -3,68 +3,56 @@ package io.github.dimasm61.zigether;
 import android.app.Activity;
 import android.content.Context;
 import android.content.res.Configuration;
-import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.Editable;
 import android.text.InputType;
-import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ArrayAdapter;
-import android.widget.AutoCompleteTextView;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Diagnostics screen: ping and the peer-to-peer link test.
+ * Diagnostics: three address rows (host + port + history), each with its own
+ * ping and curl buttons, and the transfer benchmark below them.
  *
- * <p>Two things live here that are easy to get wrong elsewhere:
- * <ul>
- *   <li><b>Addresses are an editable combo</b> - the last {@link #HISTORY_MAX}
- *       values typed here (one shared list for all three fields) are offered as
- *       a dropdown and stored the moment they are typed, not when TEST is
- *       pressed.</li>
- *   <li><b>The bench listener is opt-in</b> - port {@link SpeedTest#PORT} is
- *       only opened while the checkbox says so, because it is reachable by
- *       anyone inside the VPN.</li>
- * </ul>
+ * <p>Everything here is app-wide, not part of a profile: the same three targets
+ * are useful with any hub. The port belongs to curl only - ping always gets the
+ * bare host, so a URL pasted into the field cannot break the ICMP probe. When a
+ * scheme is missing, curl tries https (3 s) and then http, which is what a
+ * home service on 8080 needs.
  */
 public class DiagnosticsActivity extends Activity {
 
     private static final String TAG = "Diagnostics";
-    private static final int HISTORY_MAX = 10;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private AutoCompleteTextView[] hosts;
-    private TextView[] pingOut;
-    private android.widget.Button[] pingBtn;
-    private TextView tvHint;
-    /** The ROM refuses ICMP from app uids: ping is not a usable probe here. */
-    private boolean noIcmp;
-    private TextView[] testOut;
-    private TextView tvState;
-    private TextView tvChannel;
-    private TextView tvResults;
+    private final EditText[] hosts = new EditText[3];
+    private final EditText[] ports = new EditText[3];
+    private final TextView[] results = new TextView[3];
+    private final Button[] pingButtons = new Button[3];
+    private final Button[] curlButtons = new Button[3];
+
+    private TextView tvHint, tvResults, tvBenchResult;
+    private LinearLayout rowsBox, benchPanel;
     private CheckBox cbBench;
-    private ArrayAdapter<String> comboAdapter;
-    private final List<String> history = new ArrayList<>();
+    private EditText etBenchTarget;
+    private Button btnBench;
     private boolean tv;
+    private boolean twoPane;
 
     @Override
     protected void attachBaseContext(Context base) {
         super.attachBaseContext(ThemePref.wrap(LocaleHelper.wrapCurrent(base)));
     }
 
-    /** Palette slot of the current theme (safe inside inner classes too). */
     private int pc(int attr) {
         return Pal.c(this, attr);
     }
@@ -74,109 +62,339 @@ public class DiagnosticsActivity extends Activity {
         setTheme(ThemePref.themeId(this));
         super.onCreate(savedInstanceState);
         LogSink.init(this);
+        AppPrefs.ensureInit(this);
+        AppPrefs.seedDiagnostics(this);
         tv = isTelevision();
+        twoPane = !tv && isTablet() && !isPortrait();
         setContentView(build());
         loadValues();
-        handler.post(tick);
-        probeIcmp();
     }
 
-    // ------------------------------------------------------------------ ui
+    // ------------------------------------------------------------------ build
 
     private View build() {
-        final boolean twoPane = !tv && isTablet() && isLandscape();
-
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setBackgroundColor(pc(R.attr.pal_bg));
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setBackgroundColor(pc(R.attr.pal_pane));
+        head.setPadding(dp(16), dp(12), dp(16), dp(12));
+        TextView title = new TextView(this);
+        title.setText(R.string.diag_title);
+        title.setTextColor(pc(R.attr.pal_text));
+        title.setTextSize(20);
+        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        head.addView(title, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView back = new TextView(this);
+        back.setText("\u2039 " + getString(R.string.action_close));
+        back.setTextSize(14);
+        back.setTextColor(pc(R.attr.pal_text_value));
+        back.setBackgroundResource(R.drawable.btn_bg);
+        back.setGravity(Gravity.CENTER);
+        back.setPadding(dp(10), dp(6), dp(10), dp(6));
+        back.setFocusable(true);
+        back.setClickable(true);
+        back.setOnClickListener(v -> finish());
+        head.addView(back);
+        page.addView(head, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.HORIZONTAL);
         page.addView(body, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-
         if (twoPane) {
             body.addView(buildResultsPane(), new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
         }
-
         ScrollView scroll = new ScrollView(this);
         body.addView(scroll, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.MATCH_PARENT, twoPane ? 2f : 1f));
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(14), dp(12), dp(14), dp(14));
+        root.setPadding(dp(12), dp(8), dp(12), dp(12));
         scroll.addView(root, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        // header
-        LinearLayout head = new LinearLayout(this);
-        head.setOrientation(LinearLayout.HORIZONTAL);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = new TextView(this);
-        title.setText(R.string.diag_title);
-        title.setTextColor(pc(R.attr.pal_text));
-        title.setTextSize(18);
-        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        head.addView(title, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        tvState = new TextView(this);
-        tvState.setTextColor(pc(R.attr.pal_text_disabled));
-        tvState.setTextSize(13);
-        head.addView(tvState);
-        root.addView(head, match());
+        tvHint = new TextView(this);
+        tvHint.setText(R.string.diag_hint);
+        tvHint.setTextColor(pc(R.attr.pal_text_dim));
+        tvHint.setTextSize(11);
+        root.addView(tvHint, wrap());
 
-        TextView hint = new TextView(this);
-        tvHint = hint;
-        hint.setText(R.string.diag_hint);
-        hint.setTextColor(pc(R.attr.pal_text_dim));
-        hint.setTextSize(12);
-        hint.setPadding(0, dp(4), 0, dp(4));
-        root.addView(hint, match());
+        rowsBox = new LinearLayout(this);
+        rowsBox.setOrientation(LinearLayout.VERTICAL);
+        root.addView(rowsBox, wrap());
+        for (int i = 0; i < 3; i++) {
+            rowsBox.addView(buildRow(i), wrap());
+        }
 
-        tvChannel = new TextView(this);
-        tvChannel.setTextColor(pc(R.attr.pal_accent));
-        tvChannel.setTextSize(12);
-        tvChannel.setPadding(0, 0, 0, dp(8));
-        root.addView(tvChannel, match());
+        root.addView(buildBenchBlock(), wrap());
 
-        // ---- three address rows
+        TextView foot = new TextView(this);
+        foot.setText(R.string.diag_foot);
+        foot.setTextColor(pc(R.attr.pal_text_faint));
+        foot.setTextSize(10);
+        foot.setPadding(0, dp(8), 0, 0);
+        root.addView(foot, wrap());
+        return page;
+    }
+
+    /** [host ............][port][v]  /  result  /  [ping][curl] */
+    private View buildRow(final int i) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackgroundResource(R.drawable.card_bg);
-        card.setPadding(dp(10), dp(10), dp(10), dp(10));
-        root.addView(card, match());
+        card.setPadding(dp(8), dp(6), dp(8), dp(6));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(6);
+        card.setLayoutParams(lp);
 
-        hosts = new AutoCompleteTextView[3];
-        pingOut = new TextView[3];
-        pingBtn = new android.widget.Button[3];
-        testOut = new TextView[3];
+        LinearLayout line = new LinearLayout(this);
+        line.setOrientation(LinearLayout.HORIZONTAL);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+
+        final EditText host = new EditText(this);
+        host.setHint(i == 0 ? R.string.diag_hint_service : R.string.diag_hint_addr);
+        host.setTextSize(13);
+        host.setSingleLine(true);
+        host.setBackgroundResource(R.drawable.field_bg);
+        host.setTextColor(pc(R.attr.pal_text));
+        host.setHintTextColor(pc(R.attr.pal_text_dim3));
+        host.setPadding(dp(6), 0, dp(6), 0);
+        if (tv) {
+            FieldMode.bind(host, getString(R.string.diag_host_title), FieldMode.HOST, 80);
+        } else {
+            FieldMode.bindTouch(host,
+                    InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        }
+        line.addView(host, new LinearLayout.LayoutParams(0, dp(38), 1f));
+
+        final EditText port = new EditText(this);
+        port.setTextSize(13);
+        port.setSingleLine(true);
+        port.setHint(R.string.diag_port_hint);
+        port.setBackgroundResource(R.drawable.field_bg);
+        port.setTextColor(pc(R.attr.pal_text));
+        port.setHintTextColor(pc(R.attr.pal_text_dim3));
+        port.setPadding(dp(6), 0, dp(6), 0);
+        port.setInputType(InputType.TYPE_CLASS_NUMBER);
+        if (tv) {
+            FieldMode.bind(port, getString(R.string.diag_port_title), FieldMode.NUM, 5);
+        } else {
+            FieldMode.bindTouch(port, InputType.TYPE_CLASS_NUMBER);
+        }
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(56), dp(38));
+        plp.leftMargin = dp(4);
+        line.addView(port, plp);
+
+        final Button hist = new Button(this);
+        hist.setText("\u25BE");
+        hist.setTextSize(12);
+        hist.setTextColor(pc(R.attr.pal_text_value));
+        hist.setBackgroundResource(R.drawable.field_bg);
+        hist.setMinWidth(0);
+        hist.setMinimumWidth(0);
+        hist.setPadding(0, 0, 0, 0);
+        hist.setContentDescription(getString(R.string.history_button));
+        hist.setOnClickListener(v -> openHistory(host, port));
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(dp(30), dp(38));
+        hlp.leftMargin = dp(3);
+        line.addView(hist, hlp);
+        card.addView(line, wrap());
+
+        final TextView result = new TextView(this);
+        result.setTextSize(11);
+        result.setTextColor(pc(R.attr.pal_text_dim));
+        result.setMinLines(1);
+        result.setMaxLines(3);
+        result.setPadding(dp(2), dp(3), dp(2), dp(3));
+        result.setTextIsSelectable(true);
+        card.addView(result, wrap());
+
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        final Button ping = new Button(this);
+        ping.setText(R.string.action_ping);
+        ping.setAllCaps(false);
+        ping.setTextSize(12);
+        ping.setBackgroundResource(R.drawable.btn_bg);
+        ping.setTextColor(pc(R.attr.pal_text_value));
+        ping.setOnClickListener(v -> doPing(i));
+        final Button curl = new Button(this);
+        curl.setText(R.string.action_curl);
+        curl.setAllCaps(false);
+        curl.setTextSize(12);
+        curl.setBackgroundResource(R.drawable.btn_bg);
+        curl.setTextColor(pc(R.attr.pal_text_value));
+        curl.setOnClickListener(v -> doCurl(i));
+        buttons.addView(ping, new LinearLayout.LayoutParams(0, dp(36), 1f));
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, dp(36), 1f);
+        clp.leftMargin = dp(4);
+        buttons.addView(curl, clp);
+        card.addView(buttons, wrap());
+
+        hosts[i] = host;
+        ports[i] = port;
+        results[i] = result;
+        pingButtons[i] = ping;
+        curlButtons[i] = curl;
+        // two-pane mode writes everything into the left log, row blocks stay tucked away
+        result.setVisibility(twoPane ? View.GONE : View.VISIBLE);
+        return card;
+    }
+
+    /** Benchmark: opt-in listener, target address, hint, result, start. */
+    private View buildBenchBlock() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackgroundResource(R.drawable.card_bg);
+        card.setPadding(dp(8), dp(8), dp(8), dp(8));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(12);
+        card.setLayoutParams(lp);
+
+        TextView title = new TextView(this);
+        title.setText(R.string.bench_title);
+        title.setTextSize(12);
+        title.setTextColor(pc(R.attr.pal_text_dim));
+        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        card.addView(title, wrap());
+
+        cbBench = new CheckBox(this);
+        cbBench.setText(getString(R.string.bench_allow, SpeedTest.PORT));
+        cbBench.setTextSize(13);
+        cbBench.setTextColor(pc(R.attr.pal_text_alt));
+        cbBench.setButtonDrawable(getResources().getDrawable(R.drawable.sel_check));
+        cbBench.setChecked(AppPrefs.benchServer(this));
+        cbBench.setOnCheckedChangeListener((v, on) -> {
+            AppPrefs.setBenchServer(this, on);
+            if (on) {
+                SpeedTest.ensureServer(getApplicationContext());
+            } else {
+                SpeedTest.stopServer();
+            }
+            renderBenchEnabled();
+            LogSink.i(TAG, "bench listener -> " + on);
+        });
+        card.addView(cbBench, wrap());
+
+        LinearLayout targetRow = new LinearLayout(this);
+        targetRow.setOrientation(LinearLayout.HORIZONTAL);
+        targetRow.setGravity(Gravity.CENTER_VERTICAL);
+        etBenchTarget = new EditText(this);
+        etBenchTarget.setTextSize(13);
+        etBenchTarget.setHint(R.string.bench_target_hint);
+        etBenchTarget.setSingleLine(true);
+        etBenchTarget.setBackgroundResource(R.drawable.field_bg);
+        etBenchTarget.setTextColor(pc(R.attr.pal_text));
+        etBenchTarget.setHintTextColor(pc(R.attr.pal_text_dim3));
+        etBenchTarget.setPadding(dp(6), 0, dp(6), 0);
+        if (tv) {
+            FieldMode.bind(etBenchTarget, getString(R.string.bench_target), FieldMode.HOST, 40);
+        } else {
+            FieldMode.bindTouch(etBenchTarget,
+                    InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        }
+        LinearLayout targetCol = new LinearLayout(this);
+        targetCol.setOrientation(LinearLayout.VERTICAL);
+        TextView targetCap = new TextView(this);
+        targetCap.setText(R.string.bench_target);
+        targetCap.setTextSize(10);
+        targetCap.setTextColor(pc(R.attr.pal_text_dim2));
+        targetCol.addView(targetCap, wrap());
+        targetCol.addView(etBenchTarget, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(38)));
+        targetRow.addView(targetCol, new LinearLayout.LayoutParams(0, dp(58), 1f));
+        final Button hist = new Button(this);
+        hist.setText("\u25BE");
+        hist.setTextSize(12);
+        hist.setTextColor(pc(R.attr.pal_text_value));
+        hist.setBackgroundResource(R.drawable.field_bg);
+        hist.setMinWidth(0);
+        hist.setMinimumWidth(0);
+        hist.setPadding(0, 0, 0, 0);
+        hist.setContentDescription(getString(R.string.history_button));
+        hist.setOnClickListener(v -> {
+            List<String> items = AppPrefs.history(this, AppPrefs.H_BENCH);
+            HistoryPopup.show(this, getString(R.string.history_title), items,
+                    value -> etBenchTarget.setText(value));
+        });
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(dp(30), dp(38));
+        hlp.leftMargin = dp(3);
+        targetRow.addView(hist, hlp);
+        card.addView(targetRow, wrap());
+
+        TextView note = new TextView(this);
+        note.setText(R.string.bench_note);
+        note.setTextSize(10);
+        note.setTextColor(pc(R.attr.pal_text_faint));
+        card.addView(note, wrap());
+
+        tvBenchResult = new TextView(this);
+        tvBenchResult.setTextSize(11);
+        tvBenchResult.setTextColor(pc(R.attr.pal_text_dim));
+        tvBenchResult.setPadding(0, dp(4), 0, dp(4));
+        card.addView(tvBenchResult, wrap());
+
+        btnBench = new Button(this);
+        btnBench.setText(R.string.bench_start);
+        btnBench.setAllCaps(false);
+        btnBench.setTextSize(13);
+        btnBench.setBackgroundResource(R.drawable.btn_bg);
+        btnBench.setTextColor(pc(R.attr.pal_text_value));
+        btnBench.setOnClickListener(v -> runBench());
+        card.addView(btnBench, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(40)));
+
+        benchPanel = card;
+        return card;
+    }
+
+    private View buildResultsPane() {
+        LinearLayout pane = new LinearLayout(this);
+        pane.setOrientation(LinearLayout.VERTICAL);
+        pane.setBackgroundResource(R.drawable.card_bg);
+        pane.setPadding(dp(10), dp(10), dp(10), dp(10));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        lp.setMargins(dp(10), dp(8), 0, dp(12));
+        pane.setLayoutParams(lp);
+        TextView label = new TextView(this);
+        label.setText(R.string.diag_results);
+        label.setTextColor(pc(R.attr.pal_text_dim));
+        label.setTextSize(12);
+        label.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        pane.addView(label, wrap());
+        ScrollView scroll = new ScrollView(this);
+        tvResults = new TextView(this);
+        tvResults.setText(R.string.diag_no_results);
+        tvResults.setTextColor(pc(R.attr.pal_text_dim));
+        tvResults.setTextSize(11);
+        tvResults.setTypeface(android.graphics.Typeface.MONOSPACE);
+        tvResults.setTextIsSelectable(true);
+        tvResults.setPadding(0, dp(6), 0, 0);
+        scroll.addView(tvResults, wrap());
+        pane.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        return pane;
+    }
+
+    // ------------------------------------------------------------------ logic
+
+    private void loadValues() {
         for (int i = 0; i < 3; i++) {
+            hosts[i].setText(AppPrefs.diagHost(this, i));
+            ports[i].setText(AppPrefs.diagPort(this, i));
             final int idx = i;
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(0, dp(3), 0, dp(3));
-
-            AutoCompleteTextView host = new AutoCompleteTextView(this);
-            host.setHint(getString(i == 0 ? R.string.hint_service1
-                    : i == 1 ? R.string.hint_service2 : R.string.hint_service3));
-            host.setTextColor(pc(R.attr.pal_text));
-            host.setHintTextColor(pc(R.attr.pal_text_faint));
-            host.setTextSize(14);
-            host.setSingleLine(true);
-            host.setThreshold(1);
-            host.setBackgroundResource(R.drawable.field_bg);
-            host.setPadding(dp(8), dp(8), dp(8), dp(8));
-            host.setFocusableInTouchMode(true);
-            host.setOnClickListener(v -> host.showDropDown());
-            host.setOnFocusChangeListener((v, has) -> {
-                if (has && !history.isEmpty()) {
-                    host.showDropDown();
-                }
-            });
-            host.addTextChangedListener(new TextWatcher() {
+            hosts[i].addTextChangedListener(new android.text.TextWatcher() {
                 @Override
                 public void beforeTextChanged(CharSequence s, int a, int b, int c) {
                 }
@@ -186,98 +404,40 @@ public class DiagnosticsActivity extends Activity {
                 }
 
                 @Override
-                public void afterTextChanged(Editable s) {
-                    // stored immediately: the user may never press TEST
-                    scheduleSave();
+                public void afterTextChanged(android.text.Editable s) {
+                    AppPrefs.setDiagHost(DiagnosticsActivity.this, idx, s.toString());
                 }
             });
-            if (tv) {
-                FieldMode.bind(host, getString(R.string.diag_host_title), FieldMode.HOST, 60);
-            } else {
-                FieldMode.bindTouch(host,
-                        InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-            }
-            hosts[i] = host;
-            row.addView(host, new LinearLayout.LayoutParams(0,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            ports[i].addTextChangedListener(new android.text.TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int a, int b, int c) {
+                }
 
-            android.widget.Button pingButton =
-                    smallButton(R.string.action_ping, v -> ping(idx));
-            pingBtn[i] = pingButton;
-            row.addView(pingButton);
-            row.addView(smallButton(R.string.action_test, v -> test(idx)));
-            card.addView(row, match());
+                @Override
+                public void onTextChanged(CharSequence s, int a, int b, int c) {
+                }
 
-            LinearLayout outs = new LinearLayout(this);
-            outs.setOrientation(LinearLayout.HORIZONTAL);
-            TextView pingText = new TextView(this);
-            pingText.setTextColor(pc(R.attr.pal_text_dim));
-            pingText.setTextSize(12);
-            pingText.setText("—");
-            pingText.setPadding(dp(2), 0, 0, dp(6));
-            outs.addView(pingText, new LinearLayout.LayoutParams(0,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            TextView testText = new TextView(this);
-            testText.setTextColor(pc(R.attr.pal_text_dim));
-            testText.setTextSize(12);
-            testText.setPadding(0, 0, dp(2), dp(6));
-            outs.addView(testText, new LinearLayout.LayoutParams(0,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, 1.6f));
-            pingOut[i] = pingText;
-            testOut[i] = testText;
-            card.addView(outs, match());
+                @Override
+                public void afterTextChanged(android.text.Editable s) {
+                    AppPrefs.setDiagPort(DiagnosticsActivity.this, idx, s.toString());
+                }
+            });
         }
-
-        // ---- bench listener toggle
-        cbBench = new CheckBox(this);
-        cbBench.setText(getString(R.string.diag_bench, SpeedTest.PORT));
-        cbBench.setTextColor(pc(R.attr.pal_text_alt));
-        cbBench.setTextSize(13);
-        cbBench.setPadding(0, dp(10), 0, 0);
-        cbBench.setChecked(Profile.load(this).benchServer);
-        cbBench.setOnCheckedChangeListener((v, checked) -> {
-            // saved on every change, restored on the next start (see SeVpnService)
-            Profile p = Profile.load(this);
-            p.benchServer = checked;
-            p.save(this);
-            if (checked) {
-                SpeedTest.ensureServer(getApplicationContext());
-            } else {
-                SpeedTest.stopServer();
-            }
-            LogSink.i(TAG, "bench listener -> " + checked);
-        });
-        root.addView(cbBench, match());
-
-        TextView benchHint = new TextView(this);
-        benchHint.setText(R.string.diag_bench_hint);
-        benchHint.setTextColor(pc(R.attr.pal_text_faint));
-        benchHint.setTextSize(11);
-        root.addView(benchHint, match());
-
-        if (!twoPane) {
-            root.addView(buildResultsPane(), match());
-        }
-
-        TextView foot = new TextView(this);
-        foot.setText(R.string.diag_foot);
-        foot.setTextColor(pc(R.attr.pal_text_faint));
-        foot.setTextSize(11);
-        foot.setPadding(0, dp(10), 0, dp(6));
-        root.addView(foot, match());
-
-        Button close = new Button(this);
-        close.setText(R.string.action_close);
-        close.setTextSize(14);
-        close.setTextColor(getResources().getColor(R.color.btn_text));
-        close.setBackgroundResource(R.drawable.btn_bg);
-        close.setOnClickListener(v -> finish());
-        root.addView(close, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(42)));
-        return page;
+        etBenchTarget.setText(AppPrefs.benchTarget(this));
+        renderBenchEnabled();
+        renderChannel();
+        probeIcmp();
     }
 
-    /** Ping needs a raw ICMP socket; some 4.x ROMs deny it to apps outright. */
+    /** The target field and the start button only matter with the flag on. */
+    private void renderBenchEnabled() {
+        boolean on = cbBench.isChecked();
+        etBenchTarget.setEnabled(on);
+        etBenchTarget.setAlpha(on ? 1f : 0.45f);
+        btnBench.setEnabled(on);
+        btnBench.setAlpha(on ? 1f : 0.4f);
+    }
+
     private void probeIcmp() {
         new Thread(() -> {
             final boolean allowed = Diag.icmpAllowed();
@@ -289,266 +449,159 @@ public class DiagnosticsActivity extends Activity {
     }
 
     private void applyNoIcmp() {
-        noIcmp = true;
-        if (tvHint != null) {
-            tvHint.setText(R.string.diag_icmp_blocked);
-            tvHint.setTextColor(pc(R.attr.pal_warn));
-        }
+        tvHint.setText(R.string.diag_icmp_blocked);
+        tvHint.setTextColor(pc(R.attr.pal_warn));
         for (int i = 0; i < 3; i++) {
-            if (pingBtn[i] != null) {
-                pingBtn[i].setEnabled(false);
-                pingBtn[i].setAlpha(0.4f);
+            if (pingButtons[i] != null) {
+                pingButtons[i].setEnabled(false);
+                pingButtons[i].setAlpha(0.4f);
             }
-            if (pingOut[i] != null) {
-                pingOut[i].setText(R.string.ping_unavailable);
-                pingOut[i].setTextColor(pc(R.attr.pal_text_disabled));
+            if (results[i] != null) {
+                results[i].setText(R.string.ping_unavailable);
+                results[i].setTextColor(pc(R.attr.pal_text_disabled));
             }
         }
     }
 
-    /** Card with the running log of pings and tests (left column on tablets). */
-    private View buildResultsPane() {
-        LinearLayout pane = new LinearLayout(this);
-        pane.setOrientation(LinearLayout.VERTICAL);
-        pane.setBackgroundResource(R.drawable.card_bg);
-        pane.setPadding(dp(10), dp(10), dp(10), dp(10));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-        lp.setMargins(dp(8), dp(12), 0, dp(14));
-        pane.setLayoutParams(lp);
-
-        TextView label = new TextView(this);
-        label.setText(R.string.diag_results);
-        label.setTextColor(pc(R.attr.pal_text_dim));
-        label.setTextSize(12);
-        label.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        pane.addView(label, match());
-
-        ScrollView scroll = new ScrollView(this);
-        tvResults = new TextView(this);
-        tvResults.setText(R.string.diag_no_results);
-        tvResults.setTextColor(pc(R.attr.pal_text_dim));
-        tvResults.setTextSize(11);
-        tvResults.setTypeface(android.graphics.Typeface.MONOSPACE);
-        tvResults.setTextIsSelectable(true);
-        tvResults.setPadding(0, dp(6), 0, 0);
-        scroll.addView(tvResults, match());
-        pane.addView(scroll, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        return pane;
+    private void openHistory(final EditText host, final EditText port) {
+        List<String> items = AppPrefs.history(this, AppPrefs.H_DIAG);
+        HistoryPopup.show(this, getString(R.string.history_title), items, value -> {
+            int colon = value.lastIndexOf(':');
+            if (colon > 0 && value.indexOf(':') == colon) {
+                host.setText(value.substring(0, colon));
+                port.setText(value.substring(colon + 1));
+            } else {
+                host.setText(value);
+            }
+        });
     }
 
-    private Button smallButton(int textRes, View.OnClickListener l) {
-        Button b = new Button(this);
-        b.setText(textRes);
-        b.setTextSize(13);
-        b.setTextColor(getResources().getColor(R.color.btn_text));
-        b.setBackgroundResource(R.drawable.btn_bg);
-        b.setMinWidth(0);
-        b.setMinimumWidth(0);
-        b.setPadding(dp(10), 0, dp(10), 0);
-        b.setOnClickListener(l);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(36));
-        lp.setMargins(dp(6), 0, 0, 0);
-        b.setLayoutParams(lp);
-        return b;
-    }
-
-    private LinearLayout.LayoutParams match() {
-        return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT);
-    }
-
-    private int dp(float v) {
-        return (int) (v * getResources().getDisplayMetrics().density);
-    }
-
-    private boolean isLandscape() {
-        return getResources().getConfiguration().orientation
-                == Configuration.ORIENTATION_LANDSCAPE;
-    }
-
-    private boolean isTablet() {
-        return getResources().getConfiguration().smallestScreenWidthDp >= 600;
-    }
-
-    // ------------------------------------------------------------------ logic
-
-    private void loadValues() {
-        Profile p = Profile.load(this);
-        loadHistory(p.diagHistory);
-        comboAdapter = new ArrayAdapter<>(this,
-                android.R.layout.simple_dropdown_item_1line, history);
-        hosts[0].setText(p.svc1);
-        hosts[1].setText(p.svc2);
-        hosts[2].setText(p.svc3);
-        for (AutoCompleteTextView h : hosts) {
-            h.setAdapter(comboAdapter);
-        }
-        showChannel(p);
-    }
-
-    private void loadHistory(String packed) {
-        history.clear();
-        if (packed == null || packed.isEmpty()) {
+    private void rememberPair(String host, String port) {
+        if (host == null || host.trim().isEmpty()) {
             return;
         }
-        for (String s : packed.split(";")) {
-            String v = s.trim();
-            if (!v.isEmpty() && !history.contains(v) && history.size() < HISTORY_MAX) {
-                history.add(v);
-            }
-        }
+        AppPrefs.remember(this, AppPrefs.H_DIAG, port == null || port.trim().isEmpty()
+                ? host.trim() : host.trim() + ":" + port.trim());
     }
 
-    private void showChannel(Profile p) {
-        if (p.testAt == 0 || p.testDownBps == 0) {
-            tvChannel.setText(R.string.channel_never);
-            return;
-        }
-        long age = (System.currentTimeMillis() - p.testAt) / 1000;
-        String when = age < 60 ? getString(R.string.ago_now)
-                : age < 3600 ? getString(R.string.ago_min, (int) (age / 60))
-                : getString(R.string.ago_hour, (int) (age / 3600));
-        tvChannel.setText(getString(R.string.channel_line,
-                Units.speed(this, p.testDownBps), Units.speed(this, p.testUpBps), when));
-    }
-
-    private void scheduleSave() {
-        handler.removeCallbacks(saveTask);
-        handler.postDelayed(saveTask, 500);
-    }
-
-    private final Runnable saveTask = this::saveValues;
-
-    private void saveValues() {
-        Profile p = Profile.load(this);
-        p.svc1 = hosts[0].getText().toString().trim();
-        p.svc2 = hosts[1].getText().toString().trim();
-        p.svc3 = hosts[2].getText().toString().trim();
-        for (String v : new String[]{p.svc1, p.svc2, p.svc3}) {
-            if (!v.isEmpty()) {
-                remember(p, v);
-            }
-        }
-        p.diagHistory = packHistory(p.diagHistory);
-        p.save(this);
-    }
-
-    /** Newest first, no duplicates, at most HISTORY_MAX entries. */
-    private void remember(Profile p, String value) {
-        loadHistory(p.diagHistory);
-        history.remove(value);
-        history.add(0, value);
-        while (history.size() > HISTORY_MAX) {
-            history.remove(history.size() - 1);
-        }
-        if (comboAdapter != null) {
-            comboAdapter.notifyDataSetChanged();
-        }
-    }
-
-    private String packHistory(String previous) {
-        if (history.isEmpty()) {
-            return "";
-        }
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < history.size(); i++) {
-            if (i > 0) {
-                sb.append(';');
-            }
-            sb.append(history.get(i));
-        }
-        return sb.toString();
-    }
-
-    private final Runnable tick = new Runnable() {
-        @Override
-        public void run() {
-            int st = SeVpnService.sState;
-            int color;
-            String label;
-            switch (st) {
-                case SeVpnService.STATE_CONNECTED:
-                    label = getString(R.string.status_connected);
-                    color = pc(R.attr.pal_ok);
-                    break;
-                case SeVpnService.STATE_RECONNECTING:
-                    label = getString(R.string.status_connecting);
-                    color = pc(R.attr.pal_warn);
-                    break;
-                case SeVpnService.STATE_CONNECTING:
-                    label = getString(R.string.status_connecting);
-                    color = pc(R.attr.pal_warn);
-                    break;
-                case SeVpnService.STATE_ERROR:
-                    label = getString(R.string.status_error);
-                    color = pc(R.attr.pal_err);
-                    break;
-                default:
-                    label = getString(R.string.status_disconnected);
-                    color = pc(R.attr.pal_text_disabled);
-                    break;
-            }
-            tvState.setText(label);
-            tvState.setTextColor(color);
-            if (!isFinishing()) {
-                handler.postDelayed(this, 1000);
-            }
-        }
-    };
-
-    private void ping(final int i) {
-        if (noIcmp) {
-            return;
-        }
-        final String host = hosts[i].getText().toString().trim();
-        saveValues();
+    private void doPing(final int i) {
+        final String typed = hosts[i].getText().toString().trim();
+        final String port = ports[i].getText().toString().trim();
+        rememberPair(typed, port);
+        final String host = HttpProbe.hostOnly(typed);
         if (host.isEmpty()) {
-            setResult(pingOut[i], "—", pc(R.attr.pal_text_disabled));
+            show(i, getString(R.string.diag_need_host), pc(R.attr.pal_text_disabled));
             return;
         }
-        setResult(pingOut[i], "…", pc(R.attr.pal_warn));
+        show(i, "\u2026", pc(R.attr.pal_warn));
         new Thread(() -> {
             final int rtt = Diag.ping(host);
             final String txt = Diag.pingText(DiagnosticsActivity.this, rtt);
             LogSink.i(TAG, "ping " + host + " -> " + txt);
             runOnUiThread(() -> {
-                setResult(pingOut[i], txt, Diag.pingOk(rtt) ? pc(R.attr.pal_ok) : pc(R.attr.pal_err));
+                show(i, txt, Diag.pingOk(rtt) ? pc(R.attr.pal_ok) : pc(R.attr.pal_err));
                 addResult(host + "  ping: " + txt);
             });
         }, "diag-ping").start();
     }
 
-    private void test(final int i) {
+    private void doCurl(final int i) {
         final String host = hosts[i].getText().toString().trim();
-        saveValues();
+        final String port = ports[i].getText().toString().trim();
+        rememberPair(host, port);
         if (host.isEmpty()) {
-            setResult(testOut[i], "", pc(R.attr.pal_text_disabled));
+            show(i, getString(R.string.diag_need_host), pc(R.attr.pal_text_disabled));
             return;
         }
-        setResult(testOut[i], getString(R.string.test_running, SpeedTest.BYTES / 1048576),
-                pc(R.attr.pal_warn));
+        show(i, "\u2026", pc(R.attr.pal_warn));
         new Thread(() -> {
-            final SpeedTest.Result r = SpeedTest.run(host);
-            final String txt = Diag.testText(DiagnosticsActivity.this, r);
-            if (r.ok && r.txMs > 0 && r.rxMs > 0) {
-                Profile p = Profile.load(this);
-                p.testUpBps = r.txBytes * 8000 / r.txMs;
-                p.testDownBps = r.rxBytes * 8000 / r.rxMs;
-                p.testAt = System.currentTimeMillis();
-                p.save(this);
-            }
+            final HttpProbe.Result r = HttpProbe.curl(host, port, 3000);
+            final String txt = r.ok
+                    ? r.status + " \u00b7 " + r.ms + " ms \u00b7 " + r.bytes + " B\n"
+                        + r.url + "\n" + firstLine(r.body)
+                    : r.line(DiagnosticsActivity.this) + "\n"
+                        + (r.url == null ? "" : r.url);
+            LogSink.i(TAG, "curl " + host + ":" + port + " -> " + txt.replace('\n', ' '));
             runOnUiThread(() -> {
-                setResult(testOut[i], txt, Diag.testOk(r) ? pc(R.attr.pal_ok) : pc(R.attr.pal_err));
-                addResult(host + "  test: " + txt);
-                showChannel(Profile.load(DiagnosticsActivity.this));
+                show(i, txt, r.ok ? pc(R.attr.pal_ok) : pc(R.attr.pal_err));
+                addResult(host + (port.isEmpty() ? "" : ":" + port) + "  curl: "
+                        + txt.replace('\n', ' '));
             });
-        }, "diag-test").start();
+        }, "diag-curl").start();
     }
 
-    /** Appends one line to the results pane (newest at the bottom). */
+    private static String firstLine(String body) {
+        if (body == null || body.isEmpty()) {
+            return "";
+        }
+        int nl = body.indexOf('\n');
+        String line = nl > 0 ? body.substring(0, nl) : body;
+        return line.length() > 120 ? line.substring(0, 120) + "\u2026" : line;
+    }
+
+    private void runBench() {
+        final String target = etBenchTarget.getText().toString().trim();
+        AppPrefs.setBenchTarget(this, target);
+        AppPrefs.remember(this, AppPrefs.H_BENCH, target);
+        if (target.isEmpty()) {
+            tvBenchResult.setText(R.string.bench_need_target);
+            tvBenchResult.setTextColor(pc(R.attr.pal_err));
+            return;
+        }
+        if (!Diag.tunnelUp()) {
+            tvBenchResult.setText(R.string.bench_need_tunnel);
+            tvBenchResult.setTextColor(pc(R.attr.pal_err));
+            return;
+        }
+        tvBenchResult.setText(getString(R.string.test_running, SpeedTest.BYTES / 1048576));
+        tvBenchResult.setTextColor(pc(R.attr.pal_warn));
+        btnBench.setEnabled(false);
+        new Thread(() -> {
+            final SpeedTest.Result r = SpeedTest.run(target);
+            if (r.ok && r.txMs > 0 && r.rxMs > 0) {
+                AppPrefs.setBenchResult(DiagnosticsActivity.this,
+                        r.rxBytes * 8000 / r.rxMs, r.txBytes * 8000 / r.txMs);
+            }
+            final String txt = Diag.testText(DiagnosticsActivity.this, r);
+            runOnUiThread(() -> {
+                tvBenchResult.setText(txt);
+                tvBenchResult.setTextColor(Diag.testOk(r)
+                        ? pc(R.attr.pal_ok) : pc(R.attr.pal_err));
+                btnBench.setEnabled(cbBench.isChecked());
+                addResult(target + "  bench: " + txt);
+                renderChannel();
+            });
+        }, "diag-bench").start();
+    }
+
+    private void renderChannel() {
+        if (tvHint == null) {
+            return;
+        }
+        long at = AppPrefs.benchAt(this);
+        long down = AppPrefs.benchDownBps(this);
+        long up = AppPrefs.benchUpBps(this);
+        if (at == 0 || down == 0) {
+            return;
+        }
+        long age = (System.currentTimeMillis() - at) / 1000;
+        String when = age < 60 ? getString(R.string.ago_now)
+                : age < 3600 ? getString(R.string.ago_min, (int) (age / 60))
+                : getString(R.string.ago_hour, (int) (age / 3600));
+        tvBenchResult.setText(getString(R.string.channel_line,
+                Units.speed(this, down), Units.speed(this, up), when));
+    }
+
+    private void show(int i, String text, int color) {
+        if (twoPane) {
+            addResult(text);
+            return;
+        }
+        results[i].setText(text);
+        results[i].setTextColor(color);
+    }
+
+    /** Appends one line to the results pane (two-pane layouts only). */
     private void addResult(String line) {
         if (tvResults == null) {
             return;
@@ -556,38 +609,62 @@ public class DiagnosticsActivity extends Activity {
         String stamp = new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
                 .format(new java.util.Date());
         String prev = tvResults.getText().toString();
-        if (prev.equals(getString(R.string.diag_no_results)) || prev.isEmpty()) {
+        if (prev.equals(getString(R.string.diag_no_results))) {
             prev = "";
         }
         String all = prev + stamp + "  " + line + "\n";
-        // keep the pane bounded: the last ~40 lines are plenty
         String[] lines = all.split("\n");
-        if (lines.length > 40) {
+        if (lines.length > 60) {
             StringBuilder sb = new StringBuilder();
-            for (int i = lines.length - 40; i < lines.length; i++) {
+            for (int i = lines.length - 60; i < lines.length; i++) {
                 sb.append(lines[i]).append('\n');
             }
             all = sb.toString();
         }
         tvResults.setText(all);
-    }
-
-    private void setResult(TextView v, String text, int color) {
-        v.setText(text);
-        v.setTextColor(color == pc(R.attr.pal_text_disabled) ? Color.LTGRAY : color);
+        View parent = (View) tvResults.getParent();
+        if (parent instanceof ScrollView) {
+            final ScrollView sv = (ScrollView) parent;
+            sv.post(() -> sv.fullScroll(View.FOCUS_DOWN));
+        }
     }
 
     @Override
     protected void onPause() {
-        saveValues();
+        for (int i = 0; i < 3; i++) {
+            AppPrefs.setDiagHost(this, i, hosts[i] == null ? ""
+                    : hosts[i].getText().toString());
+            AppPrefs.setDiagPort(this, i, ports[i] == null ? ""
+                    : ports[i].getText().toString());
+        }
+        if (etBenchTarget != null) {
+            AppPrefs.setBenchTarget(this, etBenchTarget.getText().toString());
+        }
         super.onPause();
     }
 
     @Override
     protected void onDestroy() {
-        handler.removeCallbacks(tick);
-        handler.removeCallbacks(saveTask);
+        handler.removeCallbacksAndMessages(null);
         super.onDestroy();
+    }
+
+    private LinearLayout.LayoutParams wrap() {
+        return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    private boolean isPortrait() {
+        return getResources().getConfiguration().orientation
+                == Configuration.ORIENTATION_PORTRAIT;
+    }
+
+    private boolean isTablet() {
+        return getResources().getConfiguration().smallestScreenWidthDp >= 600;
     }
 
     private boolean isTelevision() {

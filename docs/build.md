@@ -18,10 +18,26 @@
 | `legacy-armv7` | legacy | `armeabi-v7a` | 17 | Android 4.2-4.4: BOYUE T80S, Lenovo A7600-H, Asus TF300T/TG, old TV boxes |
 
 The script checks the environment first and prints one line per missing piece
-(JDK 17, SDK, Zig, NDK) instead of letting gradle fail. `--docker` runs the same
-command in `eclipse-temurin:17-jdk-jammy` with `$ANDROID_HOME` mounted, so only
-Docker and the SDK are needed on the host. Artifacts go to `releases/` in the repo
-root with a `.sha256` next to each APK and a generated `releases/index.md`.
+(JDK 17, SDK, Zig, NDK) instead of letting gradle fail. Artifacts go to `releases/` in
+the repo root with a `.sha256` next to each APK and a generated `releases/index.md`.
+
+### `--docker`
+
+`./make.sh <variant> --docker` runs the same build in a container, so the host needs
+**only Docker and an Android SDK** (with the NDK under `$ANDROID_HOME/ndk`):
+
+- the image is `docker/build.Dockerfile` — JDK 17 + Zig 0.15.2 + Gradle 8.14.3, nothing
+  else; it is built once on the first `--docker` run (~1 min, needs network) and then
+  reused (`ZIGETHER_BUILD_IMAGE` overrides the tag);
+- the SDK is **not** in the image (3–5 GB, licences belong to the host): it is mounted
+  at `/a`, the NDK is found through `/a/ndk/*`;
+- the Gradle cache is a named volume (`zigether-gradle-8.14.3`), so dependencies are
+  downloaded once and survive between runs;
+- with a remote or nested Docker daemon the client and the daemon see different paths:
+  set `DOCKER_MOUNT_ROOT` to the repository path *as the daemon sees it*.
+
+On Windows `--docker` means Docker Desktop, i.e. a WSL2 container — the same Linux
+environment the native build needs anyway.
 
 If the checkout lost the executable bit (a ZIP download, or a share that does not
 store modes), run `bash make.sh …` — the script itself does not care.
@@ -39,7 +55,8 @@ release: `git tag -a v0.2 -m "0.2"` and run `./make.sh all --release`.
 | Gradle | 8.14.3, AGP 8.7.3 |
 | Zig | 0.15.2 |
 
-Set `ANDROID_HOME` or `sdk.dir` in `local.properties`.
+Set `ANDROID_HOME` or `sdk.dir` in `local.properties`. Gradle comes from the repo's
+wrapper (`./gradlew`, 8.14.3) — a 9.x `gradle` from `PATH` is refused by `make.sh`.
 
 ## Native libraries
 
@@ -61,16 +78,23 @@ build fails.
 ```
 
 `ANDROID_NDK_HOME` may point at any NDK whose sysroot carries the requested level
-(r23 for 16–18, r25 for 19–20, r26 for 21+); the script picks the first suitable
-one and says so when there is none. For other APIs, ABIs, ARMv6 or musl see
-[custom-targets.md](custom-targets.md).
+(r23 covers 16–32, r25 covers 19+, r26 covers 21+); otherwise the first suitable one
+under `$ANDROID_HOME/ndk` is used, the same path `make.sh` checks in preflight. For
+other APIs, ABIs, ARMv6 or musl see [custom-targets.md](custom-targets.md).
 
 ### Vendored engine
 
-The engine is a vendored clone of `devstroop/SoftEtherZig` (commit `cb46381`),
-git-ignored. Local changes are one patch, `patches/softetherzig-android.patch`,
-applied automatically by `build_native.sh`. After editing `softetherzig/`, regenerate
-the patch and verify it applies to a fresh upstream clone:
+The engine is a vendored copy of `devstroop/SoftEtherZig` (commit `cb46381`),
+git-ignored except its `build.zig` — so **a fresh clone has no engine sources** and
+cannot build the `.so`. Copy the whole `softetherzig/` directory (~46 MB: `src/`,
+`deps/`, `include/`) from a working checkout before the first native build;
+`make.sh` says exactly that when `softetherzig/src` is missing. Upstream is no longer
+reachable, so there is no clone to fall back on.
+
+Local changes live in one patch, `patches/softetherzig-android.patch`, applied
+automatically by `build_native.sh` (it warns and continues when the tree is already
+patched). After editing `softetherzig/`, regenerate the patch and verify it applies to
+a fresh upstream copy:
 
 ```bash
 git -C softetherzig add -N <new files>
@@ -80,6 +104,33 @@ git apply --check patches/softetherzig-android.patch   # on a clean clone
 
 Do not set `ANDROID_API_LEVEL` (a dangling-pointer bug in `build.zig`); always pass
 `-Dopt=<mode>` (a uv-installed zig ignores `--release=small`).
+
+## Windows
+
+Building the Android libraries and building an APK are two different jobs, and only
+the second one works on Windows:
+
+| job | Windows |
+|---|---|
+| `scripts/build_native.sh` (`libsoftether.so`, `libsejni.so`) | **no** — Zig and the NDK's clang are driven through a Linux/macOS shell; use WSL2, a Linux machine, or `--docker` |
+| `./make.sh <variant> --skip-native` (assemble + sign) | **yes**, Gradle and JDK 17 are fine natively |
+
+Typical split: build the libraries once in WSL2 (`./make.sh all`), then package on
+Windows whenever you want. `./make.sh` refuses the native step on a Windows host with
+that explanation instead of failing halfway.
+
+Windows specifics that cost time:
+
+- `ANDROID_HOME` must be in `C:/...` form, or better `sdk.dir=C:/Users/<you>/android-sdk`
+  in `local.properties`; the MSYS form `/c/Users/...` makes Gradle report
+  "SDK location not found" while preflight is happy.
+- The Windows SDK ships `sdkmanager.bat`, not `sdkmanager`.
+- Line endings: `.gitattributes` forces LF for `*.sh`/`gradlew`, so a normal clone is
+  fine; a ZIP download that arrived with CRLF cannot even start `./make.sh` (bash then
+  dies on `#!/usr/bin/env bash\r`) — run `dos2unix` or use `bash make.sh`.
+- `ziglang.org` can crawl; the same official binaries are on PyPI (`pip install ziglang`).
+- Keep the checkout on a local disk: `.zig-cache` renames fail on OneDrive and network
+  shares.
 
 ## APK
 
