@@ -1,0 +1,163 @@
+# zigEther release: signed APKs from the attested engine binaries.
+#
+# Chain (mirrors the locally validated procedure, see
+# openspec/changes/2026-11-30-zigether-release-ci/ in the private repo):
+#   1. fetch libsoftether.so from the dimasm61/SoftEtherZig release pinned in
+#      ENGINE_VERSION (checksums verified inside the script);
+#   2. build libsejni.so with NDK clang against those binaries;
+#   3. gradle assemble{Modern,Legacy}Release, signed from keystore secrets
+#      (the same self-signed key as all existing installs — never regenerate);
+#   4. build provenance attestations on both APKs, then a GitHub Release with
+#      SHA256SUMS and THIRD-PARTY-NOTICES.md.
+#
+# Versioning: versionName = tag without 'v', versionCode = commit count
+# (monotonic). Local builds fall back to 0.1/1.
+
+name: Release (Android APK)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout (full history for versionCode)
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            echo "name=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=0.0-dispatch" >> "$GITHUB_OUTPUT"
+          fi
+          echo "code=$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install platform and build tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" > /dev/null
+
+      - name: Set up Gradle (caching)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Restore release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          mkdir -p keystore
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > keystore/softetherzig-tv.jks
+          cat > keystore/keystore.properties <<EOF
+          storeFile=keystore/softetherzig-tv.jks
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          keyPassword=$ANDROID_KEY_PASSWORD
+          EOF
+
+      - name: Fetch attested engine libraries
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/fetch_engine_libs.sh
+
+      - name: Set up Android NDK r23b
+        id: ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r23b
+
+      - name: Build libsejni.so
+        run: bash scripts/build_sejni.sh "${{ steps.ndk.outputs.ndk-path }}"
+
+      - name: Build signed release APKs
+        run: |
+          gradle assembleModernRelease assembleLegacyRelease \
+            -PversionCode=${{ steps.version.outputs.code }} \
+            -PversionName=${{ steps.version.outputs.name }} \
+            --no-daemon --console=plain
+
+      - name: Verify signatures
+        run: |
+          BT="$(ls -d "$ANDROID_HOME/build-tools/"*/ | sort | tail -1)"
+          "$BT/apksigner" verify --print-certs app/build/outputs/apk/modern/release/app-modern-release.apk | head -2
+          "$BT/apksigner" verify --print-certs app/build/outputs/apk/legacy/release/app-legacy-release.apk | head -2
+
+      - name: Attest build provenance (modern)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: app/build/outputs/apk/modern/release/app-modern-release.apk
+
+      - name: Attest build provenance (legacy)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: app/build/outputs/apk/legacy/release/app-legacy-release.apk
+
+      - name: Stage release files
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/modern/release/app-modern-release.apk dist/zigEther-${{ steps.version.outputs.name }}-modern.apk
+          cp app/build/outputs/apk/legacy/release/app-legacy-release.apk dist/zigEther-${{ steps.version.outputs.name }}-legacy.apk
+          ( cd dist && sha256sum *.apk > SHA256SUMS && cat SHA256SUMS )
+          cp THIRD-PARTY-NOTICES.md dist/THIRD-PARTY-NOTICES.md
+
+      - name: Upload artifacts (dispatch runs stop here)
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: Release (tags only)
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download staged files
+        uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: dist
+
+      - name: GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.apk
+            dist/SHA256SUMS
+            dist/THIRD-PARTY-NOTICES.md
+          generate_release_notes: true
+          body: |
+            Signed release APKs (modern: Android 5.0+, armeabi-v7a/arm64-v8a/x86_64;
+            legacy: Android 4.2+, armeabi-v7a).
+
+            Engine: SoftEtherZig binaries from the release pinned in `ENGINE_VERSION`
+            (provenance: `gh attestation verify <lib> --repo dimasm61/SoftEtherZig`).
+            APK provenance: `gh attestation verify <apk> --repo dimasm61/zigEther`.
+            Third-party notices: `THIRD-PARTY-NOTICES.md` (Apache-2.0).
