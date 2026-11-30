@@ -56,9 +56,8 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+      # ubuntu-latest runners ship the Android SDK preinstalled
+      # (ANDROID_HOME=/usr/local/lib/android/sdk, licenses accepted).
       - name: Install platform and build tools
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0" > /dev/null
 
