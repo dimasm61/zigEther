@@ -10,6 +10,7 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -100,11 +101,42 @@ final class FormGrid {
         } else {
             buildWide();
         }
+        applyImeOrder();
         syncAuthUi();
         syncIpModeUi();
         syncTunnelLabel(false);
         refreshHistory();
         return root;
+    }
+
+    /**
+     * UI-20: the IME "Next" action follows this explicit chain instead of the
+     * directional focus search, which skipped a field sitting in the same row
+     * to the right. The order is the visual one, top to bottom, left to right,
+     * and is identical in buildWide() and buildNarrow(); the tunnel numbers
+     * close the chain with actionDone. TV is excluded: there the fields never
+     * show the system IME (bindTextPad), so the D-pad order stays untouched.
+     */
+    private void applyImeOrder() {
+        if (tv) {
+            return;
+        }
+        List<EditText> chain = new ArrayList<EditText>();
+        for (EditText et : new EditText[]{etName, etServer, etPort, etHub, etUser, etPass,
+                etStaticIp, etStaticMask, etStaticGw, etDns, etMaxConn, etMtu}) {
+            if (et != null) {
+                chain.add(et);
+            }
+        }
+        for (int i = 0; i < chain.size(); i++) {
+            EditText et = chain.get(i);
+            if (i == chain.size() - 1) {
+                et.setImeOptions(EditorInfo.IME_ACTION_DONE);
+            } else {
+                et.setImeOptions(EditorInfo.IME_ACTION_NEXT);
+                et.setNextFocusForwardId(chain.get(i + 1).getId());
+            }
+        }
     }
 
     /** README 5 - landscape TV/tablet/phone: up to five cells per row. */
