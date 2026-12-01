@@ -37,6 +37,9 @@ public class SeVpnService extends VpnService {
             "io.github.dimasm61.zigether.action.CONNECT";
     public static final String ACTION_DISCONNECT =
             "io.github.dimasm61.zigether.action.DISCONNECT";
+    /** Sent on every state change; the QS tile and the widget listen (QSW-1). */
+    public static final String ACTION_STATE_CHANGED =
+            "io.github.dimasm61.zigether.action.STATE_CHANGED";
 
     public static final int STATE_IDLE = 0;
     public static final int STATE_CONNECTING = 1;
@@ -70,6 +73,10 @@ public class SeVpnService extends VpnService {
     public static volatile long sTxTotal = 0;
     /** Profile the live tunnel belongs to; empty when nothing is up. */
     public static volatile String sProfileId = "";
+    /** Its display name; survives for the tile/widget after a state flip. */
+    public static volatile String sProfileName = "";
+    /** Inner MAC of the newest tunnel ("AA:BB:...", empty when none). */
+    public static volatile String sInnerMac = "";
 
     /**
      * Profile the UI is about to connect with, unsaved edits included: it is
@@ -426,6 +433,19 @@ public class SeVpnService extends VpnService {
         SeNative.configure(h, p.maxConn, p.halfDuplex, p.compress, p.udpAccel,
                 p.reconnect, p.mtu, CONNECT_TIMEOUT_MS);
 
+        // The engine must know the same network set the tun will get (TO-9):
+        // without it the self-healing route logic would pull an excluded
+        // subnet right back into the tunnel. After configure(), before connect().
+        applyEngineRoutes(h, p);
+        // Stable MAC by default (TO-14): neighbours keep their ARP entries.
+        applyInnerMac(h, p);
+        if (p.ipv6) {
+            // TO-11/TO-12: the engine has no IPv6 getters in this build yet;
+            // storing the settings must never endanger the IPv4 tunnel
+            LogSink.w(TAG, "IPv6 requested but not available in this engine "
+                    + "build: staying IPv4-only on this connect");
+        }
+
         final boolean staticMode = p.ipMode == Profile.IP_STATIC && !p.staticIp.trim().isEmpty();
         if (staticMode) {
             // The home server has no DHCP (addresses are assigned by hand), so
@@ -535,50 +555,78 @@ public class SeVpnService extends VpnService {
         b.setSession(p.name + " · " + p.hub);
         b.addAddress(ipStr, prefix);
 
-        // Routes: full tunnel (0.0.0.0/0) or only the VPN subnet.
-        String routed;
-        if (p.splitTunnel) {
-            String cidr = p.splitNet.trim().isEmpty() ? "10.10.7.0/24" : p.splitNet.trim();
-            int slash = cidr.indexOf('/');
-            String addr = slash > 0 ? cidr.substring(0, slash) : cidr;
-            int netPrefix = slash > 0 ? parseSmallInt(cidr.substring(slash + 1), 24) : 24;
-            int raw = ipToInt(addr);
-            if (raw == 0) {
-                // A profile edited by hand (or an old NumPad that dropped the
-                // dots) can hold anything. Route the address we were actually
-                // given instead of dropping the traffic, but say so in the log:
-                // this branch used to feed a HOST address to addRoute().
-                LogSink.i(TAG, "splitNet invalid: '" + cidr + "' -> fallback "
-                        + ipStr + "/" + prefix);
-                raw = ip;
-                netPrefix = prefix;
+        // Routes by routing mode (TO-5..TO-8). The network address is always
+        // handed to addRoute(): on API 24 LinkAddress rejects non-zero host
+        // bits ("Bad address") and the service crash-loops on every reconnect.
+        java.util.List<String> routed = new java.util.ArrayList<>();
+        java.util.List<String> bad4 = new java.util.ArrayList<>();
+        java.util.List<NetLists.Cidr> include4 = NetLists.parse(p.include4, bad4);
+        java.util.List<NetLists.Cidr> exclude4 = NetLists.parse(p.exclude4, bad4);
+        for (String junk : bad4) {
+            LogSink.w(TAG, "routing: invalid entry dropped: '" + junk + "'");
+        }
+        if (p.routingMode == Profile.ROUTE_ONLY) {
+            if (include4.isEmpty()) {
+                // defensive: the UI blocks an empty "only" list (TO-7); a
+                // profile edited by hand must still get a usable tunnel
+                LogSink.w(TAG, "route: only-list empty, falling back to " + ipStr + "/" + prefix);
+                b.addRoute(ipStr, prefix);
+                routed.add(ipStr + "/" + prefix);
+            } else {
+                for (NetLists.Cidr c : include4) {
+                    b.addRoute(SeVpnService.ipString(c.network), c.prefix);
+                    routed.add(NetLists.fmt(c));
+                }
             }
-            // Always hand addRoute() the NETWORK address: on API 24 LinkAddress
-            // rejects non-zero host bits ("Bad address") and the service then
-            // crash-loops on every reconnect. Newer APIs mask it themselves,
-            // which is why this only ever broke on the Bravia.
-            int netMask = netPrefix == 0 ? 0 : (int) (0xFFFFFFFFL << (32 - netPrefix));
-            int network = raw & netMask;
-            b.addRoute(ipString(network), netPrefix);
-            routed = ipString(network) + "/" + netPrefix + " (split)";
+        } else if (p.routingMode == Profile.ROUTE_EXCEPT && !exclude4.isEmpty()) {
+            if (Build.VERSION.SDK_INT >= 33) {
+                b.addRoute("0.0.0.0", 0);
+                for (NetLists.Cidr c : exclude4) {
+                    try {
+                        b.excludeRoute(new android.net.IpPrefix(
+                                java.net.InetAddress.getByName(SeVpnService.ipString(c.network)),
+                                c.prefix));
+                        routed.add("!" + NetLists.fmt(c));
+                    } catch (Exception e) {
+                        LogSink.w(TAG, "excludeRoute(" + NetLists.fmt(c) + ") failed: " + e);
+                    }
+                }
+            } else {
+                // no excludeRoute below API 33: carve the complement out of
+                // 0.0.0.0/0 (TO-8), capped at NetLists.MAX_PREFIXES
+                java.util.List<NetLists.Cidr> comp = NetLists.complement(exclude4);
+                if (comp == null) {
+                    LogSink.w(TAG, "route: exclude list too large for prefix "
+                            + "subtraction (>" + NetLists.MAX_PREFIXES
+                            + " prefixes), falling back to full tunnel");
+                    comp = java.util.Collections.singletonList(new NetLists.Cidr(0, 0));
+                }
+                for (NetLists.Cidr c : comp) {
+                    b.addRoute(SeVpnService.ipString(c.network), c.prefix);
+                    routed.add(NetLists.fmt(c));
+                }
+                LogSink.i(TAG, "route: " + routed.size() + " prefixes from "
+                        + exclude4.size() + " exclusions (no excludeRoute below API 33)");
+            }
         } else {
             b.addRoute("0.0.0.0", 0);
-            routed = "0.0.0.0/0 (full)";
+            routed.add("0.0.0.0/0");
         }
-        sRoutes = java.util.Collections.singletonList(routed.startsWith("0.0.0.0/0")
-                ? "0.0.0.0/0" : routed.substring(0, routed.indexOf(' ')));
+        sRoutes = routed;
         sGw = gwStr;
         sPrefix = prefix;
-        LogSink.i(TAG, "route: " + routed);
+        LogSink.i(TAG, "route: " + android.text.TextUtils.join(", ", routed)
+                + " (mode " + Profile.routingModeName(p.routingMode) + ")");
 
         // DNS: explicit override > DHCP option > virtual gateway.
-        // In split-tunnel mode the device keeps its own DNS unless the user
-        // pinned one, otherwise every lookup would detour through the VPN.
+        // When only listed subnets go through the tunnel the device keeps its
+        // own DNS unless the user pinned one, otherwise every lookup would
+        // detour through the VPN.
         java.util.List<String> dnsServers = new java.util.ArrayList<>();
         String dns = p.dns.trim();
         if (!dns.isEmpty()) {
             dnsServers.add(dns);
-        } else if (!p.splitTunnel) {
+        } else if (p.routingMode != Profile.ROUTE_ONLY) {
             int d1 = SeNative.getAssignedDns1(h);
             int d2 = SeNative.getAssignedDns2(h);
             if (d1 != 0) {
@@ -605,10 +653,11 @@ public class SeVpnService extends VpnService {
         if (Build.VERSION.SDK_INT >= 21) {
             b.setMtu(p.mtu);
         }
-        // NOTE: the app itself stays *inside* the tunnel (no
-        // addDisallowedApplication) so the built-in ping can reach home
-        // services; libsoftether protects its own sockets via
+        // NOTE: the app itself stays *inside* the tunnel (the per-app picker
+        // pins our own package, PAR-4) so the built-in ping/HTTP probes and MCP
+        // keep working; libsoftether protects its own sockets via
         // softether_set_android_protect -> VpnService.protect(fd).
+        applyPerAppFilters(b, p);
         b.setConfigureIntent(PendingIntent.getActivity(this, 0,
                 new Intent(this, MainActivity.class), piFlags()));
 
@@ -625,7 +674,11 @@ public class SeVpnService extends VpnService {
             return;
         }
         tun = t;
-        schedulePlatformRouteCheck(p.splitTunnel, p.splitNet);
+        if (p.routingMode == Profile.ROUTE_ONLY) {
+            schedulePlatformRouteCheck(true, p.include4);
+        }
+        sProfileName = p.name;
+        sInnerMac = p.innerMac;
         int rrc = SeNative.replaceTunFd(h, t.getFd());
         LogSink.i(TAG, "replace_tun_fd -> " + rrc);
         if (rrc != 0) {
@@ -925,6 +978,14 @@ public class SeVpnService extends VpnService {
         LogSink.i(TAG, "state=" + stateName(state) + " :: " + detail);
         SeVpnService inst = sInstance;
         if (inst != null) {
+            // one broadcast per state change: the tile and the widget just
+            // re-render from the static snapshot (QSW-1)
+            try {
+                inst.sendBroadcast(new Intent(ACTION_STATE_CHANGED)
+                        .setPackage(inst.getPackageName()));
+            } catch (Throwable t) {
+                LogSink.w(TAG, "state broadcast failed: " + t);
+            }
             if (state != STATE_CONNECTING) {
                 inst.handler.removeCallbacks(inst.connectWatchdog);
             }
@@ -1076,6 +1137,137 @@ public class SeVpnService extends VpnService {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /**
+     * The engine must see the same network set the tun gets (TO-9): only-list
+     * goes in as include, except-list as exclude, full traffic needs neither.
+     */
+    private void applyEngineRoutes(long h, Profile p) {
+        switch (p.routingMode) {
+            case Profile.ROUTE_ONLY:
+                SeNative.setEnableCustomRoutes(h, true);
+                SeNative.setIpv4Include(h, p.include4.trim());
+                SeNative.setIpv4Exclude(h, "");
+                LogSink.i(TAG, "engine routes: only [" + p.include4.trim() + "]");
+                break;
+            case Profile.ROUTE_EXCEPT:
+                SeNative.setEnableCustomRoutes(h, true);
+                SeNative.setIpv4Include(h, "");
+                SeNative.setIpv4Exclude(h, p.exclude4.trim());
+                LogSink.i(TAG, "engine routes: except [" + p.exclude4.trim() + "]");
+                break;
+            default:
+                SeNative.setEnableCustomRoutes(h, false);
+                SeNative.setIpv4Include(h, "");
+                SeNative.setIpv4Exclude(h, "");
+                LogSink.i(TAG, "engine routes: full tunnel");
+                break;
+        }
+    }
+
+    /**
+     * Stable MAC (TO-14..TO-16): the engine would randomize on every adapter
+     * creation, which leaves the hub neighbours holding a stale ARP entry for
+     * a minute or so. The MAC is generated once, stored in the profile and
+     * reused; "randomize" restores the old behaviour per connect.
+     */
+    private void applyInnerMac(long h, Profile p) {
+        if (p.randomMacPerConnect) {
+            SeNative.setInnerMac(h, null);   // null = engine randomizes
+            LogSink.i(TAG, "mac: random per connect");
+            return;
+        }
+        byte[] mac = Profile.macToBytes(p.innerMac);
+        if (mac == null) {
+            mac = Profile.macToBytes(Profile.generateMac());
+            p.innerMac = Profile.macToString(mac);
+            // The unsaved form (pending) carries the MAC to the post-success
+            // save; a stored profile gets it right away so a reconnect keeps it.
+            if (p != sPending && p.id != null && !p.id.isEmpty()) {
+                Profiles.save(this, p);
+            }
+            LogSink.i(TAG, "mac: generated " + p.innerMac + " (stable, saved to profile)");
+        } else {
+            LogSink.i(TAG, "mac: stable " + p.innerMac);
+        }
+        SeNative.setInnerMac(h, mac);
+    }
+
+    /**
+     * Per-app membership (PAR-3, PAR-4): allow = our package (always, so the
+     * probes and MCP stay alive) + the chosen list; block = the chosen list
+     * minus our package. Unknown packages are dropped here as well: the picker
+     * cleans on open, but a stale entry in the prefs would make
+     * addAllowedApplication throw and kill the connect.
+     */
+    private void applyPerAppFilters(Builder b, Profile p) {
+        if (Build.VERSION.SDK_INT < 21 || p.appMode == Profile.APP_OFF) {
+            return;
+        }
+        android.content.pm.PackageManager pm = getPackageManager();
+        java.util.List<String> allow = installedOnly(splitPackages(p.appsAllow), pm);
+        java.util.List<String> block = installedOnly(splitPackages(p.appsBlock), pm);
+        try {
+            if (p.appMode == Profile.APP_ALLOW) {
+                b.addAllowedApplication(getPackageName());
+                for (String pkg : allow) {
+                    if (!pkg.equals(getPackageName())) {
+                        b.addAllowedApplication(pkg);
+                    }
+                }
+                LogSink.i(TAG, "per-app: allow " + allow.size() + " + self");
+            } else {
+                for (String pkg : block) {
+                    if (!pkg.equals(getPackageName())) {
+                        b.addDisallowedApplication(pkg);
+                    }
+                }
+                LogSink.i(TAG, "per-app: block " + block.size()
+                        + " (self always stays inside, PAR-4)");
+            }
+        } catch (Exception e) {
+            // never kill the tunnel over a filter: fall back to "no filter",
+            // the user sees the warning in the log
+            LogSink.w(TAG, "per-app filter failed, continuing without: " + e);
+        }
+    }
+
+    /** Keeps only packages really installed on this device. */
+    private java.util.List<String> installedOnly(java.util.List<String> pkgs,
+            android.content.pm.PackageManager pm) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String pkg : pkgs) {
+            try {
+                pm.getPackageInfo(pkg, 0);
+                out.add(pkg);
+            } catch (Exception e) {
+                LogSink.w(TAG, "per-app: package not installed, dropped: " + pkg);
+            }
+        }
+        return out;
+    }
+
+    /** Kept for symmetry: the real parser lives in {@link NetLists}. */
+    static java.util.List<String> splitPackages(String text) {
+        return NetLists.splitPackages(text);
+    }
+
+    /** Packages that are installed right now (picker hygiene, PAR-10). */
+    static String dropUninstalled(Context c, String text) {
+        android.content.pm.PackageManager pm = c.getPackageManager();
+        StringBuilder sb = new StringBuilder();
+        for (String pkg : splitPackages(text)) {
+            try {
+                pm.getPackageInfo(pkg, 0);
+                if (sb.length() > 0) {
+                    sb.append(',');
+                }
+                sb.append(pkg);
+            } catch (Exception ignored) {
+            }
+        }
+        return sb.toString();
+    }
 
     private static String authModeName(int mode) {
         switch (mode) {
