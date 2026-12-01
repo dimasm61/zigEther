@@ -24,3 +24,7 @@ keystore/
 softetherzig/*
 !softetherzig/build.zig
 tmp/
+# native libs are fetched/built (scripts/fetch_engine_libs.sh + scripts/build_sejni.sh);
+# CI does the same in .github/workflows/release.yml — never commit them
+app/src/*/jniLibs/
+api16/app/src/*/jniLibs/
