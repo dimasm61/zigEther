@@ -67,6 +67,19 @@ public final class SeNative {
 
     public static native int getAssignedDns2(long handle);
 
+    /** Routes: hand the engine the same network set the Builder gets (TO-9). */
+    public static native void setEnableCustomRoutes(long handle, boolean on);
+
+    public static native void setIpv4Include(long handle, String routes);
+
+    public static native void setIpv4Exclude(long handle, String routes);
+
+    /** Inner adapter MAC (TO-14..TO-16); mac is 6 bytes or null (= random). */
+    public static native void setInnerMac(long handle, byte[] mac);
+
+    /** The MAC the adapter uses (or will use); 6 bytes, zeros when unset. */
+    public static native byte[] getInnerMac(long handle);
+
     public static native long[] getStats(long handle);
 
     public static native int disconnect(long handle);

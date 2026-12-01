@@ -34,6 +34,16 @@ extern void softether_set_static_ipv4_netmask(softether_client_t client, const c
 extern void softether_set_static_ipv4_gateway(softether_client_t client, const char *addr);
 extern uint32_t softether_get_assigned_dns1(const softether_client_t client);
 extern uint32_t softether_get_assigned_dns2(const softether_client_t client);
+/*
+ * Inner MAC control (zigEther TO-14..TO-16) and the custom-route set (TO-9).
+ * The routes are declared in the shipped header as well; a duplicate
+ * compatible declaration is legal C and keeps us against an older header.
+ */
+extern void softether_set_enable_custom_routes(softether_client_t client, bool enabled);
+extern void softether_set_ipv4_include(softether_client_t client, const char *routes);
+extern void softether_set_ipv4_exclude(softether_client_t client, const char *routes);
+extern void softether_set_inner_mac(softether_client_t client, const uint8_t *mac);
+extern void softether_get_inner_mac(softether_client_t client, uint8_t *out);
 
 #define TAG "SeJni"
 
@@ -489,6 +499,89 @@ Java_io_github_dimasm61_zigether_SeNative_getAssignedDns2(JNIEnv *env, jclass cl
     (void)cls;
     softether_client_t c = (softether_client_t)(intptr_t)h;
     return c == NULL ? 0 : (jint)softether_get_assigned_dns2(c);
+}
+
+/* -------------------------------------------- custom routes / inner MAC ---- */
+
+JNIEXPORT void JNICALL
+Java_io_github_dimasm61_zigether_SeNative_setEnableCustomRoutes(
+        JNIEnv *env, jclass cls, jlong h, jboolean on) {
+    (void)env;
+    (void)cls;
+    softether_client_t c = (softether_client_t)(intptr_t)h;
+    if (c != NULL) {
+        softether_set_enable_custom_routes(c, on == JNI_TRUE);
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_io_github_dimasm61_zigether_SeNative_setIpv4Include(
+        JNIEnv *env, jclass cls, jlong h, jstring routes) {
+    (void)cls;
+    softether_client_t c = (softether_client_t)(intptr_t)h;
+    if (c == NULL) {
+        return;
+    }
+    const char *s = routes != NULL ? (*env)->GetStringUTFChars(env, routes, NULL) : NULL;
+    softether_set_ipv4_include(c, s != NULL ? s : "");
+    if (s != NULL) {
+        (*env)->ReleaseStringUTFChars(env, routes, s);
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_io_github_dimasm61_zigether_SeNative_setIpv4Exclude(
+        JNIEnv *env, jclass cls, jlong h, jstring routes) {
+    (void)cls;
+    softether_client_t c = (softether_client_t)(intptr_t)h;
+    if (c == NULL) {
+        return;
+    }
+    const char *s = routes != NULL ? (*env)->GetStringUTFChars(env, routes, NULL) : NULL;
+    softether_set_ipv4_exclude(c, s != NULL ? s : "");
+    if (s != NULL) {
+        (*env)->ReleaseStringUTFChars(env, routes, s);
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_io_github_dimasm61_zigether_SeNative_setInnerMac(
+        JNIEnv *env, jclass cls, jlong h, jbyteArray mac) {
+    (void)cls;
+    softether_client_t c = (softether_client_t)(intptr_t)h;
+    if (c == NULL) {
+        return;
+    }
+    if (mac == NULL) {
+        // NULL = let the engine randomize again
+        softether_set_inner_mac(c, NULL);
+        return;
+    }
+    jsize len = (*env)->GetArrayLength(env, mac);
+    if (len < 6) {
+        return;
+    }
+    jbyte *b = (*env)->GetByteArrayElements(env, mac, NULL);
+    if (b != NULL) {
+        softether_set_inner_mac(c, (const uint8_t *) b);
+        (*env)->ReleaseByteArrayElements(env, mac, b, JNI_ABORT);
+    }
+}
+
+JNIEXPORT jbyteArray JNICALL
+Java_io_github_dimasm61_zigether_SeNative_getInnerMac(JNIEnv *env, jclass cls, jlong h) {
+    (void)cls;
+    softether_client_t c = (softether_client_t)(intptr_t)h;
+    uint8_t mac[6] = {0, 0, 0, 0, 0, 0};
+    if (c != NULL) {
+        softether_get_inner_mac(c, mac);
+    }
+    jbyteArray out = (*env)->NewByteArray(env, 6);
+    if (out == NULL) {
+        return NULL;
+    }
+    (*env)->SetByteArrayRegion(env, out, 0, 6, (const jbyte *) mac);
+    return out;
 }
 
 /* --------------------------------------------------------------- ping ---- */
