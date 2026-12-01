@@ -2,6 +2,8 @@ package io.github.dimasm61.zigether;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Typeface;
@@ -15,6 +17,7 @@ import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 /**
  * The settings screen: five rows of the same shape - name, current value, ">".
@@ -118,8 +121,10 @@ public class SettingsActivity extends Activity {
         back.setFocusable(true);
         back.setClickable(true);
         back.setOnClickListener(v -> finish());
+        // UI-21: a third of the screen width - the WRAP_CONTENT strip was hard
+        // to hit on a 480dp phone and with a TV remote
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(42));
+                getResources().getDisplayMetrics().widthPixels / 3, dp(42));
         blp.topMargin = dp(14);
         blp.leftMargin = dp(6);
         rows.addView(back, blp);
@@ -251,7 +256,11 @@ public class SettingsActivity extends Activity {
         tv.setPadding(dp(10), dp(10), dp(10), dp(10));
         String tail = LogSink.read(600);
         String crash = Crash.read(120);
-        tv.setText(crash.length() == 0 ? tail : tail + "\n==== crash reports ====\n" + crash);
+        // UI-22: Copy must put exactly what is shown into the clipboard, so the
+        // text is built once here and reused by the button handler
+        final String shown = crash.length() == 0 ? tail
+                : tail + "\n==== crash reports ====\n" + crash;
+        tv.setText(shown);
         tv.setFocusable(true);
         tv.setMovementMethod(new ScrollingMovementMethod());
         ScrollView sv = new ScrollView(this);
@@ -259,10 +268,12 @@ public class SettingsActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         sv.setBackgroundColor(pc(R.attr.pal_field_disabled));
         sv.post(() -> sv.fullScroll(View.FOCUS_DOWN));
+        // button order in AlertDialog: neutral (left) | negative (middle) | positive (right)
         AlertDialog dlg = new AlertDialog.Builder(this)
                 .setTitle(R.string.log_title)
                 .setView(sv)
                 .setPositiveButton(R.string.action_close, null)
+                .setNegativeButton(R.string.action_copy, (d, w) -> copyLog(shown))
                 .setNeutralButton(R.string.action_clear, (d, w) -> {
                     LogSink.clear();
                     Crash.clear();
@@ -275,6 +286,21 @@ public class SettingsActivity extends Activity {
                     (int) (getResources().getDisplayMetrics().heightPixels * 0.78f));
         }
         tv.requestFocus();
+    }
+
+    /** UI-22: the shown log tail into the clipboard; an empty log stays quiet. */
+    private void copyLog(String text) {
+        if (text.length() == 0) {
+            Toast.makeText(this, R.string.log_empty, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(ClipData.newPlainText("zigEther log", text));
+            Toast.makeText(this, R.string.log_copied, Toast.LENGTH_SHORT).show();
+        } catch (Throwable t) {
+            LogSink.w(TAG, "clipboard: " + t);
+        }
     }
 
     private String versionLine() {
