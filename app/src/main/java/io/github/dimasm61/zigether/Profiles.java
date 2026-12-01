@@ -37,7 +37,12 @@ final class Profiles {
             "name", "server", "port", "user", "password", "hub",
             "ipMode", "staticIp", "staticMask", "staticGw",
             "maxConn", "halfDuplex", "compress", "udpAccel", "reconnect", "mtu", "dns",
-            "autoconnect", "authMode", "certPath", "keyPath", "splitTunnel", "splitNet"};
+            "autoconnect", "authMode", "certPath", "keyPath", "splitTunnel", "splitNet",
+            "routingMode", "include4", "exclude4",
+            "ipv6", "ipv6Dhcp", "ipv6Addr", "ipv6Prefix", "ipv6Gw", "ipv6Dns1", "ipv6Dns2",
+            "ipv6RouteMode", "include6", "exclude6",
+            "appMode", "appsAllow", "appsBlock", "autoAllow", "autoBlock",
+            "innerMac", "randomMacPerConnect"};
 
     private Profiles() {
     }
@@ -127,7 +132,44 @@ final class Profiles {
         p.keyPath = orEmpty(s.getString(id + ".keyPath", ""));
         p.splitTunnel = s.getBoolean(id + ".splitTunnel", true);
         p.splitNet = s.getString(id + ".splitNet", "10.10.7.0/24");
+        loadExtended(p, s, id);
         return p;
+    }
+
+    /**
+     * Extended fields (TO-18): a profile saved before the Extended screen exists
+     * migrates from the two legacy keys — splitTunnel=true becomes
+     * "only listed" + the old splitNet, false becomes "all traffic".
+     */
+    private static void loadExtended(Profile p, SharedPreferences s, String id) {
+        boolean fresh = s.contains(id + ".routingMode");
+        p.routingMode = s.getInt(id + ".routingMode",
+                p.splitTunnel ? Profile.ROUTE_ONLY : Profile.ROUTE_ALL);
+        p.include4 = orEmpty(s.getString(id + ".include4",
+                p.splitTunnel ? p.splitNet : ""));
+        p.exclude4 = orEmpty(s.getString(id + ".exclude4", ""));
+        p.ipv6 = s.getBoolean(id + ".ipv6", false);
+        p.ipv6Dhcp = s.getBoolean(id + ".ipv6Dhcp", true);
+        p.ipv6Addr = orEmpty(s.getString(id + ".ipv6Addr", ""));
+        p.ipv6Prefix = s.getInt(id + ".ipv6Prefix", 64);
+        p.ipv6Gw = orEmpty(s.getString(id + ".ipv6Gw", ""));
+        p.ipv6Dns1 = orEmpty(s.getString(id + ".ipv6Dns1", ""));
+        p.ipv6Dns2 = orEmpty(s.getString(id + ".ipv6Dns2", ""));
+        p.ipv6RouteMode = s.getInt(id + ".ipv6RouteMode", Profile.ROUTE_ALL);
+        p.include6 = orEmpty(s.getString(id + ".include6", ""));
+        p.exclude6 = orEmpty(s.getString(id + ".exclude6", ""));
+        p.appMode = s.getInt(id + ".appMode", Profile.APP_OFF);
+        p.appsAllow = orEmpty(s.getString(id + ".appsAllow", ""));
+        p.appsBlock = orEmpty(s.getString(id + ".appsBlock", ""));
+        p.autoAllow = orEmpty(s.getString(id + ".autoAllow", ""));
+        p.autoBlock = orEmpty(s.getString(id + ".autoBlock", ""));
+        p.innerMac = orEmpty(s.getString(id + ".innerMac", ""));
+        p.randomMacPerConnect = s.getBoolean(id + ".randomMacPerConnect", false);
+        if (!fresh) {
+            // keep the legacy pair truthful for old readers
+            p.splitTunnel = p.routingMode == Profile.ROUTE_ONLY;
+            p.splitNet = p.include4.isEmpty() ? p.splitNet : p.include4;
+        }
     }
 
     private static String orEmpty(String s) {
@@ -181,11 +223,40 @@ final class Profiles {
         e.putString(p.id + ".keyPath", p.keyPath);
         e.putBoolean(p.id + ".splitTunnel", p.splitTunnel);
         e.putString(p.id + ".splitNet", p.splitNet);
+        saveExtended(e, p);
         e.commit();
         ensureCertDir(c, p.name);
         // field histories are filled by the one place that stores a profile,
         // so the form, the page and an agent all feed the same lists
         remember(c, p);
+    }
+
+    /** Extended fields (TO-3) plus the legacy pair kept in sync (TO-18). */
+    private static void saveExtended(SharedPreferences.Editor e, Profile p) {
+        e.putInt(p.id + ".routingMode", p.routingMode);
+        e.putString(p.id + ".include4", p.include4);
+        e.putString(p.id + ".exclude4", p.exclude4);
+        e.putBoolean(p.id + ".ipv6", p.ipv6);
+        e.putBoolean(p.id + ".ipv6Dhcp", p.ipv6Dhcp);
+        e.putString(p.id + ".ipv6Addr", p.ipv6Addr);
+        e.putInt(p.id + ".ipv6Prefix", p.ipv6Prefix);
+        e.putString(p.id + ".ipv6Gw", p.ipv6Gw);
+        e.putString(p.id + ".ipv6Dns1", p.ipv6Dns1);
+        e.putString(p.id + ".ipv6Dns2", p.ipv6Dns2);
+        e.putInt(p.id + ".ipv6RouteMode", p.ipv6RouteMode);
+        e.putString(p.id + ".include6", p.include6);
+        e.putString(p.id + ".exclude6", p.exclude6);
+        e.putInt(p.id + ".appMode", p.appMode);
+        e.putString(p.id + ".appsAllow", p.appsAllow);
+        e.putString(p.id + ".appsBlock", p.appsBlock);
+        e.putString(p.id + ".autoAllow", p.autoAllow);
+        e.putString(p.id + ".autoBlock", p.autoBlock);
+        e.putString(p.id + ".innerMac", p.innerMac);
+        e.putBoolean(p.id + ".randomMacPerConnect", p.randomMacPerConnect);
+        // the legacy pair follows the routing mode, so a page/tool from before
+        // the Extended screen still reads what the profile really does
+        e.putBoolean(p.id + ".splitTunnel", p.routingMode == Profile.ROUTE_ONLY);
+        e.putString(p.id + ".splitNet", p.include4.isEmpty() ? "10.10.7.0/24" : p.include4);
     }
 
     private static void remember(Context c, Profile p) {
@@ -212,7 +283,12 @@ final class Profiles {
         return path;
     }
 
-    /** Creates the profile and makes it active; the name is already unique. */
+    /**
+     * Creates the profile and makes it active; the name is already unique.
+     * The extended settings (routing, IPv6, apps, MAC) carry over from the
+     * active profile — "same setup, different server" (TO-17); the connection
+     * fields stay empty and autoconnect is off (PROF-11).
+     */
     static Profile create(Context c) {
         AppPrefs.ensureInit(c);
         List<String> order = ids(c);
@@ -225,10 +301,111 @@ final class Profiles {
         p.id = id;
         p.name = "profile-" + n;
         p.autoconnect = false;
+        copyExtended(load(c, activeId(c)), p);
         save(c, p);
         setActive(c, id);
         LogSink.i("Profiles", "created " + id + " (" + p.name + ")");
         return p;
+    }
+
+    /** Copies exactly the extended block: routing, IPv6, apps, MAC (TO-17). */
+    static void copyExtended(Profile src, Profile dst) {
+        dst.routingMode = src.routingMode;
+        dst.include4 = src.include4;
+        dst.exclude4 = src.exclude4;
+        dst.ipv6 = src.ipv6;
+        dst.ipv6Dhcp = src.ipv6Dhcp;
+        dst.ipv6Addr = src.ipv6Addr;
+        dst.ipv6Prefix = src.ipv6Prefix;
+        dst.ipv6Gw = src.ipv6Gw;
+        dst.ipv6Dns1 = src.ipv6Dns1;
+        dst.ipv6Dns2 = src.ipv6Dns2;
+        dst.ipv6RouteMode = src.ipv6RouteMode;
+        dst.include6 = src.include6;
+        dst.exclude6 = src.exclude6;
+        dst.appMode = src.appMode;
+        dst.appsAllow = src.appsAllow;
+        dst.appsBlock = src.appsBlock;
+        dst.autoAllow = src.autoAllow;
+        dst.autoBlock = src.autoBlock;
+        dst.innerMac = src.innerMac;
+        dst.randomMacPerConnect = src.randomMacPerConnect;
+    }
+
+    /**
+     * Full copy of a profile (PROF-15..PROF-18): every field, certificates
+     * included; a new id/name, autoconnect off, positioned right after the
+     * source and made active. Returns the copy.
+     */
+    static Profile duplicate(Context c, String srcId) {
+        AppPrefs.ensureInit(c);
+        Profile src = load(c, srcId);
+        Profile p = new Profile();
+        copyExtended(src, p);
+        p.id = nextFreeId(c);
+        int n = 1;
+        while (n <= MAX && nameTaken(c, "profile-" + n)) {
+            n++;
+        }
+        p.name = "profile-" + n;
+        p.autoconnect = false;           // PROF-11: the copy must not steal the flag
+        p.certPath = "";
+        p.keyPath = "";
+        // insert right after the source, then save (save() appends only when missing)
+        List<String> order = ids(c);
+        int at = order.indexOf(srcId);
+        order.add(at < 0 ? order.size() : at + 1, p.id);
+        sp(c).edit().putString(KEY_ORDER, join(order)).commit();
+        save(c, p);
+        copyCertDir(c, src.name, p.name);
+        if (!src.certPath.isEmpty() && certFile(c, p.name).isFile()) {
+            p.certPath = certFile(c, p.name).getAbsolutePath();
+        }
+        if (!src.keyPath.isEmpty() && keyFile(c, p.name).isFile()) {
+            p.keyPath = keyFile(c, p.name).getAbsolutePath();
+        }
+        if (!p.certPath.isEmpty() || !p.keyPath.isEmpty()) {
+            save(c, p);
+        }
+        p = load(c, p.id);
+        setActive(c, p.id);
+        LogSink.i("Profiles", "duplicated " + srcId + " -> " + p.id + " (" + p.name + ")");
+        return p;
+    }
+
+    private static boolean nameTaken(Context c, String name) {
+        for (String id : ids(c)) {
+            if (load(c, id).name.equals(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Certificates belong to the copy as well (PROF-15/D7); sources stay untouched. */
+    private static void copyCertDir(Context c, String srcName, String dstName) {
+        File from = certDir(c, srcName);
+        if (!from.isDirectory()) {
+            return;
+        }
+        File to = ensureCertDir(c, dstName);
+        File[] kids = from.listFiles();
+        if (kids == null) {
+            return;
+        }
+        for (File k : kids) {
+            File out = new File(to, k.getName());
+            try (java.io.FileInputStream in = new java.io.FileInputStream(k);
+                 java.io.FileOutputStream os = new java.io.FileOutputStream(out)) {
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    os.write(buf, 0, n);
+                }
+            } catch (Exception e) {
+                LogSink.w("Profiles", "copy cert " + k + " -> " + out + ": " + e);
+            }
+        }
     }
 
     private static String nextFreeId(Context c) {
