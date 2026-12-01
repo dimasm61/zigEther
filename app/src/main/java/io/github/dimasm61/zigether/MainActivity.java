@@ -214,10 +214,19 @@ public class MainActivity extends Activity implements FormGrid.Host {
         spProfile.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
-                if (spinnerGuard) {
+                // the spinner fires a callback for the initial layout before
+                // the form knows which profile it shows (shownId is empty);
+                // treating that as a user switch always re-activated the
+                // first profile and stomped the stored active one
+                if (spinnerGuard || shownId == null || shownId.isEmpty()) {
                     return;
                 }
                 List<String> ids = Profiles.ids(MainActivity.this);
+                if (pos < ids.size() && ids.get(pos).equals(shownId)) {
+                    // a layout artifact (re-parenting resets the selection):
+                    // the row that is already on screen is not a user switch
+                    return;
+                }
                 int n = ids.size();
                 if (pos == n && profileAdapter.duplicateEnabled()) {
                     // the "Duplicate profile" row (PROF-15)
@@ -338,6 +347,8 @@ public class MainActivity extends Activity implements FormGrid.Host {
 
     private void askSwitch(final String target) {
         Profile cur = Profiles.load(this, shownId);
+        LogSink.w(TAG, "askSwitch target=" + target + " shownId=" + shownId
+                + " differs=" + form.differs(cur));   // TEMP DEBUG
         if (!form.differs(cur)) {
             applySwitch(target);
             return;
@@ -500,6 +511,7 @@ public class MainActivity extends Activity implements FormGrid.Host {
         host.addView(form.build(), new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         shownId = Profiles.activeId(this);
+        LogSink.w(TAG, "buildForm shownId=" + shownId + " name=" + Profiles.load(this, shownId).name);   // TEMP DEBUG
         loadForm(Profiles.load(this, shownId));
         seenRevision = ConfigServer.revision();
         seenLangVersion = ConfigServer.langVersion();
@@ -977,6 +989,10 @@ public class MainActivity extends Activity implements FormGrid.Host {
             if (parent != null) {
                 parent.removeView(profileBox);
             }
+            // re-parenting resets the spinner selection and its callback would
+            // fire with position 0 = "user picked the first profile": hold the
+            // guard and re-select the shown profile once the callback settles
+            spinnerGuard = true;
             if (land) {
                 slotBelow.setVisibility(View.GONE);
                 slotInline.setVisibility(View.VISIBLE);
@@ -990,6 +1006,13 @@ public class MainActivity extends Activity implements FormGrid.Host {
                 slotBelow.addView(profileBox, new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             }
+            handler.post(() -> {
+                int pos = Profiles.ids(this).indexOf(shownId);
+                if (pos >= 0) {
+                    spProfile.setSelection(pos, false);
+                }
+                handler.postDelayed(() -> spinnerGuard = false, 300);
+            });
         }
         if (containerForm == null) {
             return;

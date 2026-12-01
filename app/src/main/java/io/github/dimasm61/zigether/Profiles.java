@@ -86,6 +86,7 @@ final class Profiles {
         }
         String id = sp(c).getString(KEY_ACTIVE, "");
         if (id == null || !list.contains(id)) {
+            LogSink.w("Profiles", "activeId fallback: id=" + id + " list=" + list);   // TEMP DEBUG
             id = list.get(0);
             sp(c).edit().putString(KEY_ACTIVE, id).apply();
         }
