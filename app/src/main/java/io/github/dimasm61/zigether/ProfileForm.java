@@ -99,6 +99,7 @@ final class ProfileForm {
         p.autoconnect = flag(f, "autoconnect", old.autoconnect);
         p.splitTunnel = flag(f, "splitTunnel", old.splitTunnel);
         p.splitNet = def(trimToEmpty(f.get("splitNet")), old.splitNet);
+        applyExtended(f, old, p);
         if (p.halfDuplex && p.maxConn < 2) {
             p.maxConn = 2;   // half duplex needs two TCP channels, see Profile
         }
@@ -139,7 +140,100 @@ final class ProfileForm {
         m.put("authMode", p.authMode);
         m.put("certPath", p.certPath);
         m.put("keyPath", p.keyPath);
+        m.putAll(extendedVisible(p));
         return m;
+    }
+
+    /**
+     * Extended fields (TO-18): routing mode + both subnet lists, the IPv6
+     * block, per-app mode and counts, MAC mode. The routing mode is the source
+     * of truth; splitTunnel/splitNet above remain the legacy view of it.
+     */
+    static Map<String, Object> extendedVisible(Profile p) {
+        Map<String, Object> m = new LinkedHashMap<String, Object>();
+        m.put("routingMode", Profile.routingModeName(p.routingMode));
+        m.put("include4", p.include4);
+        m.put("exclude4", p.exclude4);
+        m.put("ipv6", p.ipv6);
+        m.put("appMode", Profile.appModeName(p.appMode));
+        m.put("appCountAllow", NetLists.splitPackages(p.appsAllow).size());
+        m.put("appCountBlock", NetLists.splitPackages(p.appsBlock).size());
+        m.put("randomMacPerConnect", p.randomMacPerConnect);
+        m.put("innerMac", p.innerMac);
+        return m;
+    }
+
+    /**
+     * Extended keys of the web form / MCP tools (TO-18): routingMode as
+     * "all"/"only"/"except" (splitTunnel=true still maps to "only"), include4 /
+     * exclude4 CIDR lists, ipv6 on/off, appMode "off"/"allow"/"block",
+     * appsAllow / appsBlock package lists, randomMacPerConnect.
+     */
+    private static void applyExtended(Map<String, String> f, Profile old, Profile p) {
+        if (f.containsKey("routingMode")) {
+            String m = trimToEmpty(f.get("routingMode"));
+            if ("only".equals(m)) {
+                p.routingMode = Profile.ROUTE_ONLY;
+            } else if ("except".equals(m)) {
+                p.routingMode = Profile.ROUTE_EXCEPT;
+            } else if ("all".equals(m)) {
+                p.routingMode = Profile.ROUTE_ALL;
+            } else {
+                p.routingMode = old.routingMode;
+            }
+        } else if (f.containsKey("splitTunnel")) {
+            // legacy callers toggle the split with the old checkbox
+            p.routingMode = on(f.get("splitTunnel"))
+                    ? Profile.ROUTE_ONLY
+                    : (old.routingMode == Profile.ROUTE_EXCEPT
+                            ? Profile.ROUTE_EXCEPT : Profile.ROUTE_ALL);
+        } else {
+            p.routingMode = old.routingMode;
+        }
+        if (f.containsKey("include4")) {
+            p.include4 = trimToEmpty(f.get("include4"));
+        } else if (f.containsKey("splitNet") && p.routingMode == Profile.ROUTE_ONLY) {
+            p.include4 = trimToEmpty(f.get("splitNet"));
+        } else {
+            p.include4 = old.include4;
+        }
+        p.exclude4 = f.containsKey("exclude4") ? trimToEmpty(f.get("exclude4")) : old.exclude4;
+        if (f.containsKey("ipv6")) {
+            p.ipv6 = on(f.get("ipv6"));
+        } else {
+            p.ipv6 = old.ipv6;
+        }
+        if (f.containsKey("appMode")) {
+            String m = trimToEmpty(f.get("appMode"));
+            if ("allow".equals(m)) {
+                p.appMode = Profile.APP_ALLOW;
+            } else if ("block".equals(m)) {
+                p.appMode = Profile.APP_BLOCK;
+            } else if ("off".equals(m)) {
+                p.appMode = Profile.APP_OFF;
+            } else {
+                p.appMode = old.appMode;
+            }
+        } else {
+            p.appMode = old.appMode;
+        }
+        if (f.containsKey("appsAllow")) {
+            p.appsAllow = trimToEmpty(f.get("appsAllow"));
+            p.autoAllow = "";   // a hand-set list has no auto-placed subset
+        } else {
+            p.appsAllow = old.appsAllow;
+        }
+        if (f.containsKey("appsBlock")) {
+            p.appsBlock = trimToEmpty(f.get("appsBlock"));
+            p.autoBlock = "";
+        } else {
+            p.appsBlock = old.appsBlock;
+        }
+        if (f.containsKey("randomMacPerConnect")) {
+            p.randomMacPerConnect = on(f.get("randomMacPerConnect"));
+        } else {
+            p.randomMacPerConnect = old.randomMacPerConnect;
+        }
     }
 
     /** Writes a PEM into files/certs/<profile>; returns the path or null. */

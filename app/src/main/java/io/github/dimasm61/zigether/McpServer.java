@@ -1045,6 +1045,14 @@ final class McpServer {
         r.put("dns", SeVpnService.sDns == null ? "" : SeVpnService.sDns);
         r.put("split_tunnel", prof.splitTunnel);
         r.put("split_net", prof.splitNet);
+        // Extended parameters (TO-18, PAR-11): read-only view
+        r.put("routing_mode", Profile.routingModeName(prof.routingMode));
+        r.put("include4", prof.include4);
+        r.put("exclude4", prof.exclude4);
+        r.put("app_mode", Profile.appModeName(prof.appMode));
+        r.put("app_count_allow", NetLists.splitPackages(prof.appsAllow).size());
+        r.put("app_count_block", NetLists.splitPackages(prof.appsBlock).size());
+        r.put("inner_mac", SeVpnService.sInnerMac == null ? "" : SeVpnService.sInnerMac);
         r.put("routes_requested", new JSONArray(SeVpnService.sRoutes));
         r.put("rx", SeVpnService.sRx);
         r.put("tx", SeVpnService.sTx);
