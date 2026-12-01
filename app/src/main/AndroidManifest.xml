@@ -65,6 +65,20 @@
             android:exported="false"
             android:label="@string/mcp_title" />
 
+        <!-- Extended parameters (routing / apps / IPv6 / MAC) -->
+        <activity
+            android:name=".ExtendedParamsActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false"
+            android:label="@string/ext_title" />
+
+        <!-- Per-app picker (Extended -> Applications) -->
+        <activity
+            android:name=".AppPickerActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false"
+            android:label="@string/ext_pick_title_simple" />
+
         <service
             android:name=".SeVpnService"
             android:exported="true"

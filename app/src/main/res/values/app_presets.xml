@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Popular apps for the per-app preset (PAR-7). Package names, not labels:
+     they are matched against what is really installed on the device, so the
+     list needs no translation. -->
+<resources>
+    <string-array name="preset_popular_apps" translatable="false">
+        <item>org.telegram.messenger</item>
+        <item>org.telegram.plus</item>
+        <item>com.android.chrome</item>
+        <item>org.mozilla.firefox</item>
+        <item>com.google.android.youtube</item>
+        <item>com.whatsapp</item>
+        <item>org.videolan.vlc</item>
+        <item>org.jellyfin.mobile</item>
+        <item>com.spotify.music</item>
+        <item>ru.ok.android</item>
+        <item>com.vkontakte.android</item>
+        <item>ru.yandex.searchplugin</item>
+        <item>ru.ivi.client</item>
+        <item>ru.kinopoisk</item>
+        <item>com.netflix.mediaclient</item>
+        <item>com.google.android.apps.maps</item>
+        <item>ru.mail.mailapp</item>
+        <item>com.dd.circle</item>
+        <item>ru.rutube.app</item>
+        <item>com.github.android</item>
+    </string-array>
+</resources>

@@ -288,4 +288,72 @@
     <string name="mcp_copied">Адрес скопирован</string>
     <string name="mcp_qr_hint">Сканируйте, чтобы передать агенту адрес</string>
     <string name="mcp_qr_scan">либо агент сам найдёт порты 9701-9703</string>
+
+    <!-- Экран Extended parameters (TO-1..TO-18) -->
+    <string name="btn_extended">Extended-параметры</string>
+    <string name="ext_title">Extended-параметры</string>
+    <string name="ext_sec_routing">Маршруты</string>
+    <string name="ext_sec_apps">Приложения</string>
+    <string name="ext_sec_ipv6">IPv6</string>
+    <string name="ext_sec_identity">Идентичность (MAC)</string>
+    <string name="ext_route_all">Весь трафик</string>
+    <string name="ext_route_only">Только перечисленные</string>
+    <string name="ext_route_except">Всё, кроме перечисленных</string>
+    <string name="ext_inc4_label">Подсети через VPN</string>
+    <string name="ext_inc4_hint">10.10.7.0/24, 192.168.5.0/24</string>
+    <string name="ext_exc4_label">Подсети вне VPN</string>
+    <string name="ext_exc4_hint">192.168.5.0/24, 10.0.0.0/8</string>
+    <string name="ext_list_example">Подсети в CIDR, через запятую или пробел. Невалидные записи отбрасываются с записью в лог.</string>
+    <string name="ext_err_empty_only">«Только перечисленные» требует хотя бы одну подсеть, иначе в тоннель пойдёт только само приложение.</string>
+    <string name="ext_err_bad_cidr">Невалидные записи отброшены: %1$s</string>
+    <string name="ext_apps_off">Выключено (всё в тоннеле)</string>
+    <string name="ext_apps_only">Только выбранные приложения</string>
+    <string name="ext_apps_except">Всё, кроме выбранных</string>
+    <string name="ext_apps_chosen">Выбрано: %1$d</string>
+    <string name="ext_pick_apps">Выбрать приложения…</string>
+    <string name="ext_apps_hint">Само приложение всегда остаётся в тоннеле, чтобы работали ping/HTTP/MCP. Применяется со следующего подключения.</string>
+    <string name="ext_apps_unsupported">Разделение по приложениям требует Android 5.0+; это устройство пускает весь трафик в тоннель.</string>
+    <string name="ext_err_empty_allow">«Только выбранные» требует хотя бы одно приложение кроме самого zigEther.</string>
+    <string name="ext_ipv6_toggle">IPv6</string>
+    <string name="ext_ipv6_engine_note">Требует обновления движка (в этой сборке нет): настройки сохраняются и заработают, когда движок отдаст IPv6-геттеры.</string>
+    <string name="ext_ipv6_prefix_hint">Длина префикса</string>
+    <string name="ext_ipv6_dns1_hint">IPv6 DNS 1</string>
+    <string name="ext_ipv6_dns2_hint">IPv6 DNS 2</string>
+    <string name="ext_inc6_hint">IPv6-подсети через VPN (CIDR)</string>
+    <string name="ext_exc6_hint">IPv6-подсети вне VPN (CIDR)</string>
+    <string name="ext_mac_random">Случайный MAC на каждое подключение</string>
+    <string name="ext_mac_current">Inner MAC: %1$s</string>
+    <string name="ext_mac_none">сгенерируется при первом подключении</string>
+    <string name="ext_mac_new">Новый MAC</string>
+    <string name="ext_applies">Изменения маршрутов и приложений применяются со следующего подключения.</string>
+    <string name="ext_reconnect_title">Настройки изменились</string>
+    <string name="ext_reconnect_text">Профиль подключён с прежними настройками маршрутов/приложений. Переподключить сейчас?</string>
+    <string name="ext_reconnect_now">Переподключить</string>
+    <string name="ext_reconnect_later">Позже</string>
+
+    <!-- Строка-сводка под кнопкой Extended (TO-2) -->
+    <string name="sum_routing_all">Маршруты: всё</string>
+    <string name="sum_routing_only">Маршруты: только %1$d</string>
+    <string name="sum_routing_except">Маршруты: кроме %1$d</string>
+    <string name="sum_ipv6_on">IPv6 вкл</string>
+    <string name="sum_ipv6_off">IPv6 выкл</string>
+    <string name="sum_apps_off">Прил.: выкл</string>
+    <string name="sum_apps_only">Прил.: только %1$d</string>
+    <string name="sum_apps_except">Прил.: кроме %1$d</string>
+    <string name="sum_mac_stable">MAC стабильный</string>
+    <string name="sum_mac_random">MAC случайный</string>
+
+    <!-- Клонирование профиля (PROF-15..PROF-18) -->
+    <string name="profile_duplicate">Дублировать профиль</string>
+    <string name="toast_duplicated">%1$s создан из %2$s</string>
+
+    <!-- Пикер приложений (PAR-6..PAR-10) -->
+    <string name="ext_pick_title_simple">Выбор приложений</string>
+    <string name="ext_pick_title">Приложения — %1$s</string>
+    <string name="ext_pick_self">Сам zigEther остаётся в тоннеле и не снимается.</string>
+    <string name="ext_pick_search">Поиск по имени или пакету…</string>
+    <string name="ext_pick_system">Показывать системные</string>
+    <string name="ext_pick_counter">Показано: %1$d · выбрано: %2$d</string>
+    <string name="ext_pick_popular">Выбрать популярные</string>
+    <string name="ext_pick_reset_auto">Сбросить авто-выбор</string>
 </resources>

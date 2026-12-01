@@ -44,6 +44,7 @@ public class MainActivity extends Activity implements FormGrid.Host {
     private static final int REQ_CERT = 2;
     private static final int REQ_KEY = 3;
     private static final int REQ_NOTIFY = 4;
+    private static final int REQ_EXTENDED = 5;
     private static final String TAG = "MainActivity";
 
     /** true on Android TV: landscape, D-pad, our own on-screen pads. */
@@ -217,11 +218,19 @@ public class MainActivity extends Activity implements FormGrid.Host {
                     return;
                 }
                 List<String> ids = Profiles.ids(MainActivity.this);
-                if (pos >= ids.size()) {
-                    // the spinner must keep showing the profile the form shows
-                    // until the new one really exists
+                int n = ids.size();
+                if (pos == n && profileAdapter.duplicateEnabled()) {
+                    // the "Duplicate profile" row (PROF-15)
                     snapSpinnerBack();
-                    addProfile();      // the "+ ADD NEW PROFILE" entry
+                    askDuplicate(shownId);
+                } else if (pos >= n) {
+                    // the "+ ADD NEW PROFILE" entry (or a disabled duplicate at the limit)
+                    snapSpinnerBack();
+                    if (pos == n && !profileAdapter.duplicateEnabled()) {
+                        // no-op on purpose
+                    } else {
+                        addProfile();
+                    }
                 } else if (!ids.get(pos).equals(shownId)) {
                     String target = ids.get(pos);
                     snapSpinnerBack();
@@ -248,10 +257,21 @@ public class MainActivity extends Activity implements FormGrid.Host {
             for (String id : Profiles.ids(MainActivity.this)) {
                 add(Profiles.load(MainActivity.this, id).name);
             }
+            // "Duplicate profile" sits first, above "+ ADD NEW PROFILE" (PROF-15)
+            add(getString(R.string.profile_duplicate));
             if (Profiles.count(MainActivity.this) < Profiles.MAX) {
                 add(getString(R.string.profile_add));
             }
             notifyDataSetChanged();
+        }
+
+        int profileCount() {
+            return Profiles.ids(MainActivity.this).size();
+        }
+
+        /** Duplicate row is a no-op at the 5-profile limit (PROF-15). */
+        boolean duplicateEnabled() {
+            return profileCount() < Profiles.MAX;
         }
 
         @Override
@@ -268,12 +288,14 @@ public class MainActivity extends Activity implements FormGrid.Host {
         @Override
         public View getDropDownView(int position, View convertView, ViewGroup parent) {
             TextView v = (TextView) super.getDropDownView(position, convertView, parent);
-            v.setTextColor(pc(R.attr.pal_text));
-            v.setTextSize(13);
-            v.setBackgroundColor(pc(R.attr.pal_field));
-            v.setPadding(dp(12), dp(10), dp(12), dp(10));
-            boolean isAdd = position >= Profiles.ids(MainActivity.this).size();
-            if (isAdd) {
+            int n = profileCount();
+            boolean isDuplicate = position == n;
+            boolean isAdd = position > n;
+            if (isDuplicate) {
+                v.setText("⎘ " + v.getText());
+                boolean ok = duplicateEnabled();
+                v.setTextColor(pc(ok ? R.attr.pal_accent_soft : R.attr.pal_text_disabled));
+            } else if (isAdd) {
                 v.setTextColor(pc(R.attr.pal_accent_soft));
             } else {
                 boolean active = Profiles.ids(MainActivity.this).get(position).equals(shownId);
@@ -385,6 +407,39 @@ public class MainActivity extends Activity implements FormGrid.Host {
         toast(getString(R.string.toast_profile_created, p.name));
     }
 
+    /** Duplicate with the dirty-form modal (PROF-4); cancel creates nothing. */
+    private void askDuplicate(final String id) {
+        Profile cur = Profiles.load(this, id);
+        if (form.differs(cur)) {
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.dlg_dirty_title)
+                    .setMessage(R.string.dlg_dirty_text)
+                    .setPositiveButton(R.string.dlg_save_and_switch, (d, w) -> {
+                        if (saveForm()) {
+                            doDuplicate(id);
+                        } else {
+                            restoreSpinner();
+                        }
+                    })
+                    .setNeutralButton(R.string.dlg_discard_and_switch, (d, w) -> doDuplicate(id))
+                    .setNegativeButton(R.string.action_cancel, (d, w) -> restoreSpinner())
+                    .setOnCancelListener(d -> restoreSpinner())
+                    .show();
+            return;
+        }
+        doDuplicate(id);
+    }
+
+    private void doDuplicate(String id) {
+        String srcName = Profiles.load(this, id).name;
+        Profile p = Profiles.duplicate(this, id);
+        shownId = p.id;
+        loadForm(p);
+        refreshProfileSpinner();
+        renderStatus();
+        toast(getString(R.string.toast_duplicated, p.name, srcName));
+    }
+
     private void confirmDelete() {
         final Profile p = Profiles.load(this, shownId);
         AlertDialog dlg = new AlertDialog.Builder(this)
@@ -483,6 +538,13 @@ public class MainActivity extends Activity implements FormGrid.Host {
         boolean locked = isLocked();
         btnSave.setEnabled(ok && !locked);
         btnSave.setAlpha(ok && !locked ? 1f : 0.4f);
+    }
+
+    @Override
+    public void onOpenExtended() {
+        Intent i = new Intent(this, ExtendedParamsActivity.class);
+        i.putExtra("profile", shownId);
+        startActivityForResult(i, REQ_EXTENDED);
     }
 
     @Override
@@ -607,6 +669,12 @@ public class MainActivity extends Activity implements FormGrid.Host {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_EXTENDED) {
+            // the Extended screen saved the profile itself: reload and refresh
+            // the summary line under the button
+            loadForm(Profiles.load(this, shownId));
+            return;
+        }
         if (requestCode == REQ_CERT || requestCode == REQ_KEY) {
             if (resultCode == RESULT_OK) {
                 onPemPicked(requestCode, data);

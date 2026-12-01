@@ -30,6 +30,7 @@
     <item name="et_mtu" type="id" />
     <item name="et_splitnet" type="id" />
     <item name="btn_tunnel" type="id" />
+    <item name="btn_extended" type="id" />
     <item name="btn_delete" type="id" />
     <item name="slot_profile_inline" type="id" />
     <item name="slot_profile_below" type="id" />
