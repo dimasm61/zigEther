@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Strings for the Quick Settings tile and the home-screen widget (QSW-10).
+    Kept in a separate file so the shared strings.xml stays untouched; the
+    status texts and the Connect/Disconnect labels reuse the existing
+    status_*_short / action_* keys.
+-->
+<resources>
+    <string name="qs_profile_incomplete">Hindi kumpleto ang profile: %s</string>
+    <string name="qs_missing_server">Server</string>
+    <string name="qs_missing_login">Login</string>
+</resources>

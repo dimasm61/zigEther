@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- modern-only components. The QS tile (QSW-2) is declared here and only
+     here: TileService exists from API 24, so on API 21-23 (this flavor's
+     minSdk) the system simply cannot bind it, and the legacy flavor (API 17+)
+     never sees the component at all. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+
+        <!-- Quick Settings tile (QSW-1): tap connects/disconnects the active
+             profile, long-press opens the app via the QS_TILE_PREFERENCES
+             intent filter on MainActivity (declared in the main manifest). -->
+        <service
+            android:name=".SeTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_vpn"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>
