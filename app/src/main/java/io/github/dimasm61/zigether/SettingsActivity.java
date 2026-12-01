@@ -256,11 +256,16 @@ public class SettingsActivity extends Activity {
         tv.setPadding(dp(10), dp(10), dp(10), dp(10));
         String tail = LogSink.read(600);
         String crash = Crash.read(120);
-        // UI-22: Copy must put exactly what is shown into the clipboard, so the
+        // UI-22: "(log is empty)" is a placeholder, not content - Copy on an
+        // empty log must leave the clipboard alone (U5)
+        boolean empty = tail.equals(getString(R.string.log_empty)) && crash.length() == 0;
+        // Copy must put exactly what is shown into the clipboard, so the
         // text is built once here and reused by the button handler
-        final String shown = crash.length() == 0 ? tail
+        final String shown = empty ? tail
+                : crash.length() == 0 ? tail
                 : tail + "\n==== crash reports ====\n" + crash;
         tv.setText(shown);
+        final boolean emptyLog = empty;
         tv.setFocusable(true);
         tv.setMovementMethod(new ScrollingMovementMethod());
         ScrollView sv = new ScrollView(this);
@@ -273,7 +278,7 @@ public class SettingsActivity extends Activity {
                 .setTitle(R.string.log_title)
                 .setView(sv)
                 .setPositiveButton(R.string.action_close, null)
-                .setNegativeButton(R.string.action_copy, (d, w) -> copyLog(shown))
+                .setNegativeButton(R.string.action_copy, (d, w) -> copyLog(shown, emptyLog))
                 .setNeutralButton(R.string.action_clear, (d, w) -> {
                     LogSink.clear();
                     Crash.clear();
@@ -288,9 +293,9 @@ public class SettingsActivity extends Activity {
         tv.requestFocus();
     }
 
-    /** UI-22: the shown log tail into the clipboard; an empty log stays quiet. */
-    private void copyLog(String text) {
-        if (text.length() == 0) {
+    /** UI-22: an empty log never touches the clipboard, it only says so. */
+    private void copyLog(String text, boolean empty) {
+        if (empty || text.length() == 0) {
             Toast.makeText(this, R.string.log_empty, Toast.LENGTH_SHORT).show();
             return;
         }
