@@ -185,8 +185,8 @@ Response shapes:
 ```json
 {"jsonrpc":"2.0","id":4,"result":{
   "content":[{"type":"text","text":"No MCP session. Ask the user to open Settings > MCP ..."}],
-  "structuredContent":{"error":"no_session","hint":"No MCP session. Ask the user ..."},
-  "isError":true,"resultType":"complete",
+  "structuredContent":{"ok":false,"error":"no_session","hint":"No MCP session. Ask the user ..."},
+  "isError":false,"resultType":"complete",
   "_meta":{"io.modelcontextprotocol/serverInfo":{"name":"zigether","version":"0.1"}}}}
 ```
 
@@ -198,16 +198,21 @@ otherwise. A tool that fails internally answers `200` with `isError: true` and
 
 ## Errors
 
-Business refusals are **results** in the modern era (`isError: true`) so the model
-sees them; protocol errors are JSON-RPC errors, and a client MAY hide those from
-the model.
+Business refusals are **normal results** in the modern era: `isError: false`,
+`structuredContent.ok: false` plus `error` and `hint`. That is deliberate — an
+`isError` answer is counted as a server failure by at least one real client
+(Hermes), which then opens a circuit breaker and refuses *every* call, including
+`zigether_pair`, for a minute: the agent locks itself out exactly when it needs
+the key. The model still sees the refusal in `content[0].text` and `structuredContent`.
+Protocol errors are JSON-RPC errors, and a client MAY hide those from the model;
+`isError: true` is reserved for a tool that actually failed (`error: "tool_failed"`).
 
 | modern `structuredContent.error` | legacy code | meaning | what to do |
 |---|---|---|---|
 | `no_session` | `-32001` | nobody opened a window | ask the human to open *Settings → MCP*, pick this host and press *Start configuration session*; then call `zigether_pair` |
 | `bad_key` | `-32002` | key missing, stale, or argument ≠ header | call `zigether_pair` again |
 | `key_issued_to` (+`holder`) | `-32002` | the window belongs to another host | finish that session or start a new one for this address |
-| `tool_failed` | `200` + `isError` | the tool itself refused or threw; `message` says why | read `message`, then `zigether_logs` |
+| `tool_failed` | `200` + `isError: true` | the tool itself threw; `message` says why | read `message`, then `zigether_logs` |
 
 | code / status | meaning |
 |---|---|

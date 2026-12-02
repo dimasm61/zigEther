@@ -1158,9 +1158,11 @@ final class McpServer {
     }
 
     /**
-     * A business refusal. In 2026-07-28 it is a normal result with isError, so
-     * the model sees it (protocol errors MAY be hidden by the client); the legacy
-     * path keeps -32001/-32002 bit for bit.
+     * A business refusal: a normal result with {@code ok:false}, so the model sees
+     * it and the client does not count it as a server failure (an {@code isError}
+     * answer trips the circuit breaker of at least one real client, after which
+     * even {@code zigether_pair} is refused for a minute). The legacy path keeps
+     * -32001/-32002 bit for bit.
      */
     private String refuse(Object id, boolean modern, String code, String hint) {
         return refuse(id, modern, code, hint, null);
@@ -1172,6 +1174,7 @@ final class McpServer {
         }
         try {
             JSONObject sc = new JSONObject();
+            sc.put("ok", false);
             sc.put("error", code);
             sc.put("hint", hint);
             if (extra != null) {
@@ -1185,7 +1188,10 @@ final class McpServer {
             r.put("content", new JSONArray().put(new JSONObject()
                     .put("type", "text").put("text", hint)));
             r.put("structuredContent", sc);
-            r.put("isError", true);
+            // NOT isError: "no session yet" is an expected state, and a client that counts
+            // isError results as failures opens its circuit breaker and refuses even
+            // zigether_pair for the next minute.
+            r.put("isError", false);
             return result(id, r);
         } catch (JSONException e) {
             return error(id, -32603, "refuse: " + e.getMessage());
@@ -2099,11 +2105,16 @@ final class McpServer {
         }
         JSONArray rtts = new JSONArray();
         int ok = 0;
+        int lastCode = 0;
         for (int i = 0; i < count; i++) {
             int rtt = SeNative.ping(host, 2000);
-            rtts.put(rtt);
+            // a negative value is the engine's error code, not a round trip: keeping it in
+            // rtts made "0 received" look like a 4 ms reply
             if (rtt >= 0) {
+                rtts.put(rtt);
                 ok++;
+            } else {
+                lastCode = rtt;
             }
         }
         boolean icmpAllowed = Diag.icmpAllowed();
@@ -2113,6 +2124,9 @@ final class McpServer {
         r.put("sent", count);
         r.put("loss_percent", (count - ok) * 100 / count);
         r.put("icmp_allowed", icmpAllowed);
+        if (lastCode != 0 && ok == 0) {
+            r.put("ping_code", lastCode);
+        }
         if (!icmpAllowed) {
             // The probe stays available: on a ROM that denies ping sockets to apps it simply
             // cannot answer for the path, and saying so beats reporting a fake 100% loss.
