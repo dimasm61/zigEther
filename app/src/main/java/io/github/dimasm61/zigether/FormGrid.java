@@ -10,6 +10,7 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -45,6 +46,9 @@ final class FormGrid {
 
         /** Called on every keystroke in the name field (Save enable + spinner). */
         void onFormChanged();
+
+        /** Opens the Extended parameters screen (TO-1). */
+        void onOpenExtended();
     }
 
     private static final int FIELD_H = 34;
@@ -60,14 +64,15 @@ final class FormGrid {
     private final List<HistoryButton> historyButtons = new ArrayList<HistoryButton>();
 
     EditText etName, etServer, etPort, etUser, etPass, etHub;
-    EditText etStaticIp, etStaticMask, etStaticGw, etDns, etMaxConn, etMtu, etSplitNet;
+    EditText etStaticIp, etStaticMask, etStaticGw, etDns, etMaxConn, etMtu;
     RadioGroup rgIpMode;
     RadioButton rbDhcp, rbStatic;
-    CheckBox cbHalf, cbCompress, cbUdp, cbReconnect, cbAutoconnect, cbSplit;
+    CheckBox cbHalf, cbCompress, cbUdp, cbReconnect, cbAutoconnect;
     Spinner spAuth;
-    TextView tvAuthHint, tvCert, tvKey, tvSplitHint, tvNameError;
+    TextView tvAuthHint, tvCert, tvKey, tvNameError;
     View rowCert, containerTunnel;
-    Button btnTunnel;
+    Button btnTunnel, btnExtended;
+    TextView tvExtSummary;
 
     private boolean locked;
 
@@ -96,12 +101,42 @@ final class FormGrid {
         } else {
             buildWide();
         }
+        applyImeOrder();
         syncAuthUi();
         syncIpModeUi();
-        syncSplitUi();
         syncTunnelLabel(false);
         refreshHistory();
         return root;
+    }
+
+    /**
+     * UI-20: the IME "Next" action follows this explicit chain instead of the
+     * directional focus search, which skipped a field sitting in the same row
+     * to the right. The order is the visual one, top to bottom, left to right,
+     * and is identical in buildWide() and buildNarrow(); the tunnel numbers
+     * close the chain with actionDone. TV is excluded: there the fields never
+     * show the system IME (bindTextPad), so the D-pad order stays untouched.
+     */
+    private void applyImeOrder() {
+        if (tv) {
+            return;
+        }
+        List<EditText> chain = new ArrayList<EditText>();
+        for (EditText et : new EditText[]{etName, etServer, etPort, etHub, etUser, etPass,
+                etStaticIp, etStaticMask, etStaticGw, etDns, etMaxConn, etMtu}) {
+            if (et != null) {
+                chain.add(et);
+            }
+        }
+        for (int i = 0; i < chain.size(); i++) {
+            EditText et = chain.get(i);
+            if (i == chain.size() - 1) {
+                et.setImeOptions(EditorInfo.IME_ACTION_DONE);
+            } else {
+                et.setImeOptions(EditorInfo.IME_ACTION_NEXT);
+                et.setNextFocusForwardId(chain.get(i + 1).getId());
+            }
+        }
     }
 
     /** README 5 - landscape TV/tablet/phone: up to five cells per row. */
@@ -359,11 +394,32 @@ final class FormGrid {
             }
         });
         containerTunnel = tunnelPanel();
+
+        // Extended parameters (TO-1): its own screen, the form only carries the
+        // button and the one-line summary (TO-2)
+        btnExtended = new Button(a);
+        btnExtended.setId(R.id.btn_extended);
+        btnExtended.setBackgroundResource(R.drawable.btn_bg);
+        btnExtended.setAllCaps(false);
+        btnExtended.setTextSize(12);
+        btnExtended.setTextColor(Pal.c(a, R.attr.pal_accent_soft));
+        btnExtended.setText(R.string.btn_extended);
+        btnExtended.setOnClickListener(v -> host.onOpenExtended());
+        tvExtSummary = new TextView(a);
+        tvExtSummary.setTextSize(10);
+        tvExtSummary.setTextColor(Pal.c(a, R.attr.pal_text_dim2));
+        tvExtSummary.setSingleLine(false);
+
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
         col.addView(btnTunnel, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(FIELD_H)));
         col.addView(containerTunnel, wrap());
+        LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(FIELD_H));
+        elp.topMargin = dp(4);
+        col.addView(btnExtended, elp);
+        col.addView(tvExtSummary, wrap());
         return col;
     }
 
@@ -410,45 +466,7 @@ final class FormGrid {
             switches.addView(cellCaption(0, emptyCell(), 1));
             col.addView(switches, wrap());
         }
-
-        col.addView(routingBlock(), wrap());
         return col;
-    }
-
-    private View routingBlock() {
-        LinearLayout col = new LinearLayout(a);
-        col.setOrientation(LinearLayout.VERTICAL);
-        if (narrow) {
-            TextView title = new TextView(a);
-            title.setText(R.string.card_routing);
-            title.setTextSize(12);
-            title.setTextColor(Pal.c(a, R.attr.pal_text_dim));
-            title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-            col.addView(title, wrap());
-        }
-        cbSplit = check(R.id.cb_split, R.string.cb_split_phone);
-        cbSplit.setOnCheckedChangeListener((v, on) -> syncSplitUi());
-        col.addView(cbSplit, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(FIELD_H)));
-        tvSplitHint = new TextView(a);
-        tvSplitHint.setTextSize(10);
-        tvSplitHint.setTextColor(Pal.c(a, R.attr.pal_text_dim2));
-        col.addView(tvSplitHint, wrap());
-        etSplitNet = text(R.id.et_splitnet, R.string.pad_title_splitnet, "10.10.7.0/24", 18);
-        if (tv) {
-            FieldMode.bind(etSplitNet, a.getString(R.string.pad_title_splitnet),
-                    FieldMode.CIDR, 18);
-        } else {
-            FieldMode.bindTouch(etSplitNet, InputType.TYPE_CLASS_TEXT
-                    | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        }
-        col.addView(etSplitNet, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(FIELD_H)));
-        LinearLayout row = new LinearLayout(a);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.addView(col, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 4f));
-        return row;
     }
 
     // ---------------------------------------------------------------- fields
@@ -638,13 +656,11 @@ final class FormGrid {
         cbUdp.setChecked(p.udpAccel);
         cbReconnect.setChecked(p.reconnect);
         cbAutoconnect.setChecked(p.autoconnect);
-        cbSplit.setChecked(p.splitTunnel);
-        etSplitNet.setText(p.splitNet);
         spAuth.setSelection(authIndex(p.authMode));
         showCertNames(p);
+        setExtendedSummary(extendedSummary(a, p));
         syncAuthUi();
         syncIpModeUi();
-        syncSplitUi();
         refreshHistory();
     }
 
@@ -667,8 +683,6 @@ final class FormGrid {
         p.udpAccel = cbUdp.isChecked();
         p.reconnect = cbReconnect.isChecked();
         p.autoconnect = cbAutoconnect.isChecked();
-        p.splitTunnel = cbSplit.isChecked();
-        p.splitNet = val(etSplitNet).isEmpty() ? "10.10.7.0/24" : val(etSplitNet);
         p.authMode = AUTH_MODES[Math.max(0, spAuth.getSelectedItemPosition())];
     }
 
@@ -685,8 +699,7 @@ final class FormGrid {
                 || t.mtu != p.mtu || !t.dns.equals(p.dns)
                 || t.halfDuplex != p.halfDuplex || t.compress != p.compress
                 || t.udpAccel != p.udpAccel || t.reconnect != p.reconnect
-                || t.autoconnect != p.autoconnect || t.splitTunnel != p.splitTunnel
-                || !t.splitNet.equals(p.splitNet) || t.authMode != p.authMode;
+                || t.autoconnect != p.autoconnect || t.authMode != p.authMode;
     }
 
     /** Locked while the connected profile is on screen: no field may change. */
@@ -695,10 +708,10 @@ final class FormGrid {
         // a disabled ViewGroup still lets its children react: the radios are
         // listed one by one, not through rgIpMode
         View[] all = {etName, etServer, etPort, etUser, etPass, etHub, etStaticIp,
-                etStaticMask, etStaticGw, etDns, etMaxConn, etMtu, etSplitNet,
+                etStaticMask, etStaticGw, etDns, etMaxConn, etMtu,
                 rgIpMode, rbDhcp, rbStatic,
-                cbHalf, cbCompress, cbUdp, cbReconnect, cbAutoconnect, cbSplit,
-                spAuth, btnTunnel};
+                cbHalf, cbCompress, cbUdp, cbReconnect, cbAutoconnect,
+                spAuth, btnTunnel, btnExtended};
         for (View v : all) {
             if (v != null) {
                 v.setEnabled(!locked);
@@ -708,7 +721,6 @@ final class FormGrid {
         // conditional fields and the history buttons keep their own enable rules
         syncAuthUi();
         syncIpModeUi();
-        syncSplitUi();
         refreshHistory();
         if (locked) {
             View focused = a.getCurrentFocus();
@@ -779,24 +791,53 @@ final class FormGrid {
         refreshHistory();
     }
 
-    private void syncSplitUi() {
-        boolean split = cbSplit != null && cbSplit.isChecked();
-        boolean forced = PlatformNotes.forcesFullTunnel(a);
-        if (forced && !split && cbSplit != null) {
-            cbSplit.setChecked(true);      // re-enters through the listener
-            return;
+    /** One line under the Extended button: what is actually configured (TO-2). */
+    static String extendedSummary(android.content.Context c, Profile p) {
+        String routing;
+        switch (p.routingMode) {
+            case Profile.ROUTE_ONLY:
+                routing = c.getString(R.string.sum_routing_only,
+                        NetLists.parse(p.include4, null).size());
+                break;
+            case Profile.ROUTE_EXCEPT:
+                routing = c.getString(R.string.sum_routing_except,
+                        NetLists.parse(p.exclude4, null).size());
+                break;
+            default:
+                routing = c.getString(R.string.sum_routing_all);
         }
-        if (cbSplit != null) {
-            cbSplit.setEnabled(!forced && !locked);
-            cbSplit.setAlpha(forced ? 0.5f : 1f);
+        String apps;
+        if (!perAppSupported()) {
+            apps = c.getString(R.string.sum_apps_off);
+        } else {
+            switch (p.appMode) {
+                case Profile.APP_ALLOW:
+                    apps = c.getString(R.string.sum_apps_only,
+                            NetLists.splitPackages(p.appsAllow).size());
+                    break;
+                case Profile.APP_BLOCK:
+                    apps = c.getString(R.string.sum_apps_except,
+                            NetLists.splitPackages(p.appsBlock).size());
+                    break;
+                default:
+                    apps = c.getString(R.string.sum_apps_off);
+            }
         }
-        if (etSplitNet != null) {
-            etSplitNet.setEnabled(split && !forced && !locked);
-            etSplitNet.setAlpha((split && !forced) ? 1f : 0.4f);
-        }
-        if (tvSplitHint != null) {
-            tvSplitHint.setText(forced ? R.string.platform_full_tunnel : R.string.hint_splitnet);
-            tvSplitHint.setTextColor(Pal.c(a, forced ? R.attr.pal_warn : R.attr.pal_text_dim2));
+        return routing + " · "
+                + c.getString(p.ipv6 ? R.string.sum_ipv6_on : R.string.sum_ipv6_off) + " · "
+                + apps + " · "
+                + c.getString(p.randomMacPerConnect
+                        ? R.string.sum_mac_random : R.string.sum_mac_stable);
+    }
+
+    /** Per-app needs addAllowedApplication: API 21+ (PAR-8/legacy rule). */
+    static boolean perAppSupported() {
+        return android.os.Build.VERSION.SDK_INT >= 21;
+    }
+
+    void setExtendedSummary(String text) {
+        if (tvExtSummary != null) {
+            tvExtSummary.setText(text);
         }
     }
 

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- QS tile icon, CONNECTING/RECONNECTING/DISCONNECTING: shield outline with
+     activity bars inside. Used only by SeTileService (API 24+). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12,2L4,5.6v5.4c0,4.84 3.36,9.37 8,10.9 4.64,-1.53 8,-6.06 8,-10.9V5.6L12,2z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M8,11h8"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M9.5,15h5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2" />
+</vector>

@@ -10,10 +10,16 @@ in the private repo's `docs/10_ui_tests.md`.
 |---|---|---|---|---|
 | `neffos` | Neffos Y5L TP801A | 6.0.1 / 23 | armeabi-v7a | main debug device: smoke, regression, ABI check |
 | `bravia` | Sony Bravia W80C | 7.0 / 24 | armeabi-v7a | target TV: D-pad, pads, banner, 10-foot |
-| `dexpk48` | DEXP K48 | 11 / 30 | armeabi-v7a | tablet: landscape, events pane |
-| `samsunga40` | Samsung Galaxy A40 | 11 / 30 | armeabi-v7a | phone 360dp: localization |
+| `dexpk48` | DEXP K48 | 11 / 30 | arm64-v8a (+v7a) | tablet 600dp: landscape, events pane |
+| `samsunga40` | Samsung Galaxy A40 | 11 / 30 | arm64-v8a (+v7a) | phone 360dp: localization |
 | `oppo` | OPPO CPH2801 | 16 / 36 | arm64-v8a | modern 64-bit, cellular |
+| `meizu` | Meizu M6 (Flyme 7.1.2.0G) | 7.0 / 24 | arm64-v8a | phone 360dp near the modern API floor, vendor-quirk ROM |
+| `lenovo` | Lenovo A7600-H | 4.4.2 / 19 | armeabi-v7a | tablet 800dp below the `modern` minSdk → `legacy`/`api16` builds only |
+| `boyue` | BOYUE T80S (Boeye e-reader) | 4.2.2 / 17 | armeabi-v7a | the `api16` floor (minSdk 17); USB PID changes on replug (`2207:0006`↔`0010`) — keep the PVE passthrough rule updated or bind by port |
 | `emux86` | Android emulator, `sdk_gphone64_x86_64` | 13 / 33 | x86_64 | the only x86_64 device: x86_64 APK, native lib, tunnel, MCP, phone layout. **Started by hand** — it is not always running, see below |
+
+Added to the bench on 2026-12-01: `meizu`, `lenovo`, `boyue` (plus the DEXP K48
+back on the bus). No acceptance runs recorded yet — first runs pending.
 
 ## Results matrix
 

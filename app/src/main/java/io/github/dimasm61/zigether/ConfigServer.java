@@ -101,6 +101,21 @@ final class ConfigServer {
         return sRevision.get();
     }
 
+    /**
+     * Marks a store change made outside the web page (an MCP tool, for one) so
+     * every screen that polls the revision reloads its form. The page bumps the
+     * same counter after its own saves; without this an agent's
+     * {@code zigether_set_profile} stayed invisible in the UI until a restart.
+     */
+    static void bumpRevision() {
+        sRevision.incrementAndGet();
+    }
+
+    /** Marks a language switch made outside the page (MCP), same contract. */
+    static void bumpLangVersion() {
+        sLangVersion++;
+    }
+
     /** Language the web page switched to, consumed (and cleared) by the TV UI. */
     /**
      * Counter of language changes made from the page. Every screen remembers

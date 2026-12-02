@@ -304,6 +304,74 @@
     <string name="dlg_delete_text">Profile %1$s and its certificates will be deleted.</string>
     <string name="toast_profile_created">Profile %1$s created</string>
     <string name="toast_profile_deleted">Profile deleted</string>
+
+    <!-- Extended parameters screen (TO-1..TO-18) -->
+    <string name="btn_extended">Extended parameters</string>
+    <string name="ext_title">Extended parameters</string>
+    <string name="ext_sec_routing">Routing</string>
+    <string name="ext_sec_apps">Applications</string>
+    <string name="ext_sec_ipv6">IPv6</string>
+    <string name="ext_sec_identity">Identity (MAC)</string>
+    <string name="ext_route_all">All traffic</string>
+    <string name="ext_route_only">Only listed</string>
+    <string name="ext_route_except">Except listed</string>
+    <string name="ext_inc4_label">Subnets through the VPN</string>
+    <string name="ext_inc4_hint">10.10.7.0/24, 192.168.5.0/24</string>
+    <string name="ext_exc4_label">Subnets outside the VPN</string>
+    <string name="ext_exc4_hint">192.168.5.0/24, 10.0.0.0/8</string>
+    <string name="ext_list_example">Subnets as CIDR, comma or space separated. Invalid entries are dropped with a log note.</string>
+    <string name="ext_err_empty_only">“Only listed” needs at least one subnet, otherwise nothing but this app would go through the VPN.</string>
+    <string name="ext_err_bad_cidr">Invalid entries dropped: %1$s</string>
+    <string name="ext_apps_off">Off (everything in the tunnel)</string>
+    <string name="ext_apps_only">Only chosen apps</string>
+    <string name="ext_apps_except">All except chosen apps</string>
+    <string name="ext_apps_chosen">Selected: %1$d</string>
+    <string name="ext_pick_apps">Choose apps…</string>
+    <string name="ext_apps_hint">The app itself always stays inside the tunnel, so ping/HTTP/MCP keep working. Applies on next connect.</string>
+    <string name="ext_apps_unsupported">Per-app split needs Android 5.0+; this device routes everything through the tunnel.</string>
+    <string name="ext_err_empty_allow">“Only chosen apps” needs at least one app besides zigEther itself.</string>
+    <string name="ext_ipv6_toggle">IPv6</string>
+    <string name="ext_ipv6_engine_note">Needs an engine update (not in this build): the settings are stored and applied once the engine provides IPv6 getters.</string>
+    <string name="ext_ipv6_prefix_hint">Prefix length</string>
+    <string name="ext_ipv6_dns1_hint">IPv6 DNS 1</string>
+    <string name="ext_ipv6_dns2_hint">IPv6 DNS 2</string>
+    <string name="ext_inc6_hint">IPv6 subnets through the VPN (CIDR)</string>
+    <string name="ext_exc6_hint">IPv6 subnets outside the VPN (CIDR)</string>
+    <string name="ext_mac_random">Randomize MAC per connect</string>
+    <string name="ext_mac_current">Inner MAC: %1$s</string>
+    <string name="ext_mac_none">generated at first connect</string>
+    <string name="ext_mac_new">New MAC</string>
+    <string name="ext_applies">Routing and app changes apply on next connect.</string>
+    <string name="ext_reconnect_title">Settings changed</string>
+    <string name="ext_reconnect_text">This profile is connected with the previous routing/app settings. Reconnect now?</string>
+    <string name="ext_reconnect_now">Reconnect now</string>
+    <string name="ext_reconnect_later">Later</string>
+
+    <!-- Summary line under the Extended button (TO-2) -->
+    <string name="sum_routing_all">Routing: all traffic</string>
+    <string name="sum_routing_only">Routing: only %1$d listed</string>
+    <string name="sum_routing_except">Routing: except %1$d listed</string>
+    <string name="sum_ipv6_on">IPv6 on</string>
+    <string name="sum_ipv6_off">IPv6 off</string>
+    <string name="sum_apps_off">Apps: off</string>
+    <string name="sum_apps_only">Apps: only %1$d</string>
+    <string name="sum_apps_except">Apps: except %1$d</string>
+    <string name="sum_mac_stable">MAC stable</string>
+    <string name="sum_mac_random">MAC random</string>
+
+    <!-- Duplicate profile (PROF-15..PROF-18) -->
+    <string name="profile_duplicate">Duplicate profile</string>
+    <string name="toast_duplicated">%1$s created from %2$s</string>
+
+    <!-- Per-app picker (PAR-6..PAR-10) -->
+    <string name="ext_pick_title_simple">Choose applications</string>
+    <string name="ext_pick_title">Applications — %1$s</string>
+    <string name="ext_pick_self">zigEther itself stays inside the tunnel and cannot be unchecked.</string>
+    <string name="ext_pick_search">Search by name or package…</string>
+    <string name="ext_pick_system">Show system apps</string>
+    <string name="ext_pick_counter">%1$d shown · %2$d selected</string>
+    <string name="ext_pick_popular">Pick popular</string>
+    <string name="ext_pick_reset_auto">Reset auto-picks</string>
     <string name="dlg_other_connected_title">Another profile is connected</string>
     <string name="dlg_other_connected_text">Already connected to %1$s. Disconnect and connect %2$s?</string>
     <string name="status_line_profiled">%1$s · %2$s</string>

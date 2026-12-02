@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- UI-22: confirmation after the log was copied to the clipboard.
+     Kept in its own file so it can be added without touching strings.xml
+     (which is being edited in parallel). -->
+<resources>
+    <string name="log_copied">Copied</string>
+</resources>

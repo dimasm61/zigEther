@@ -96,10 +96,10 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
     <h2>{{card_profile}}</h2>
     <div class="card">
       <label for="name">{{lbl_name}}</label>
-      <input type="text" id="name" name="name" value="{{v_name}}">
+      <input type="text" id="name" name="name" value="{{v_name}}" tabindex="1" enterkeyhint="next">
 
       <label for="authMode">{{lbl_auth}}</label>
-      <select class="full" id="authMode" name="authMode">
+      <select class="full" id="authMode" name="authMode" tabindex="2" enterkeyhint="next">
         <option value="0"{{sel_auth_anon}}>{{auth_anonymous}}</option>
         <option value="1"{{sel_auth_pass}}>{{auth_standard}}</option>
         <option value="3"{{sel_auth_cert}}>{{auth_cert}}</option>
@@ -108,14 +108,14 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
 
       <div id="rowLogin">
         <label for="user">{{lbl_login}}</label>
-        <input type="text" id="user" name="user" value="{{v_user}}">
+        <input type="text" id="user" name="user" value="{{v_user}}" tabindex="3" enterkeyhint="next">
       </div>
 
       <div id="rowPass">
         <label for="pass">{{lbl_password}}</label>
         <div class="pass">
           <button class="eye" id="eye" type="button" title="{{btn_show}}">&#128065;</button>
-          <input type="password" id="pass" name="password" value="" placeholder="{{ph_password}}">
+          <input type="password" id="pass" name="password" value="" placeholder="{{ph_password}}" tabindex="4" enterkeyhint="next">
         </div>
       </div>
 
@@ -131,33 +131,33 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
       </div>
 
       <label for="hub">{{lbl_hub}}</label>
-      <input type="text" id="hub" name="hub" value="{{v_hub}}">
+      <input type="text" id="hub" name="hub" value="{{v_hub}}" tabindex="5" enterkeyhint="next">
 
       <label for="server">{{lbl_server}}</label>
       <div class="two">
-        <input type="text" id="server" name="server" value="{{v_server}}">
-        <input type="number" id="port" name="port" value="{{v_port}}">
+        <input type="text" id="server" name="server" value="{{v_server}}" tabindex="6" enterkeyhint="next">
+        <input type="number" id="port" name="port" value="{{v_port}}" tabindex="7" enterkeyhint="next">
       </div>
     </div>
 
     <h2>{{card_address}}</h2>
     <div class="card">
       <label for="ipMode">{{lbl_mode}}</label>
-      <select class="full" id="ipMode" name="ipMode">
+      <select class="full" id="ipMode" name="ipMode" tabindex="8" enterkeyhint="next">
         <option value="dhcp"{{sel_dhcp}}>{{rb_dhcp}}</option>
         <option value="static"{{sel_static}}>{{rb_static}}</option>
       </select>
       <div id="rowStatic">
         <label for="staticIp">{{lbl_ip}}</label>
-        <input type="text" id="staticIp" name="staticIp" value="{{v_ip}}">
+        <input type="text" id="staticIp" name="staticIp" value="{{v_ip}}" tabindex="9" enterkeyhint="next">
         <div class="two">
           <div>
             <label for="staticMask">{{lbl_mask}}</label>
-            <input type="text" id="staticMask" name="staticMask" value="{{v_mask}}">
+            <input type="text" id="staticMask" name="staticMask" value="{{v_mask}}" tabindex="10" enterkeyhint="next">
           </div>
           <div>
             <label for="staticGw">{{lbl_gw}}</label>
-            <input type="text" id="staticGw" name="staticGw" value="{{v_gw}}">
+            <input type="text" id="staticGw" name="staticGw" value="{{v_gw}}" tabindex="11" enterkeyhint="done">
           </div>
         </div>
       </div>
@@ -175,15 +175,15 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
       <div class="two">
         <div>
           <label for="maxConn">{{lbl_tcp}}</label>
-          <input type="number" id="maxConn" name="maxConn" value="{{v_maxconn}}">
+          <input type="number" id="maxConn" name="maxConn" value="{{v_maxconn}}" tabindex="12" enterkeyhint="next">
         </div>
         <div>
           <label for="mtu">{{lbl_mtu}}</label>
-          <input type="number" id="mtu" name="mtu" value="{{v_mtu}}">
+          <input type="number" id="mtu" name="mtu" value="{{v_mtu}}" tabindex="13" enterkeyhint="next">
         </div>
       </div>
       <label for="dns">{{lbl_dns}}</label>
-      <input type="text" id="dns" name="dns" value="{{v_dns}}">
+      <input type="text" id="dns" name="dns" value="{{v_dns}}" tabindex="14" enterkeyhint="next">
       <label class="chk"><input type="checkbox" id="halfDuplex" name="halfDuplex"{{chk_half}}>{{cb_half}}</label>
       <label class="chk"><input type="checkbox" id="compress" name="compress"{{chk_compress}}>{{cb_compress}}</label>
       <label class="chk"><input type="checkbox" id="noUdp" name="noUdp"{{chk_noudp}}>{{cb_noudp}}</label>
@@ -195,7 +195,7 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
     <div class="card">
       <label class="chk"><input type="checkbox" id="splitTunnel" name="splitTunnel"{{chk_split}}>{{cb_split}}</label>
       <label for="splitNet">{{lbl_splitnet}}</label>
-      <input type="text" id="splitNet" name="splitNet" value="{{v_splitnet}}">
+      <input type="text" id="splitNet" name="splitNet" value="{{v_splitnet}}" tabindex="15" enterkeyhint="done">
     </div>
 
     <div style="margin-top:14px">
@@ -209,7 +209,7 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
     <div class="card">
       <div class="hint" style="margin-top:0">{{web_diag_hint}}</div>
       <label for="host">{{diag_host_title}}</label>
-      <input type="text" id="host" name="host" autocomplete="off" placeholder="10.10.8.36">
+      <input type="text" id="host" name="host" autocomplete="off" placeholder="10.10.8.36" tabindex="16" enterkeyhint="done">
       <div class="two" style="margin-top:8px">
         <button type="button" id="ping" style="margin:0">{{btn_ping}}</button>
         <button type="button" id="test" style="margin:0">{{btn_test}}</button>

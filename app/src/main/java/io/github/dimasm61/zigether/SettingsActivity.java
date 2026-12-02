@@ -2,6 +2,9 @@ package io.github.dimasm61.zigether;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Dialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Typeface;
@@ -12,9 +15,11 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.CheckBox;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 /**
  * The settings screen: five rows of the same shape - name, current value, ">".
@@ -118,8 +123,10 @@ public class SettingsActivity extends Activity {
         back.setFocusable(true);
         back.setClickable(true);
         back.setOnClickListener(v -> finish());
+        // UI-21: a third of the screen width - the WRAP_CONTENT strip was hard
+        // to hit on a 480dp phone and with a TV remote
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(42));
+                getResources().getDisplayMetrics().widthPixels / 3, dp(42));
         blp.topMargin = dp(14);
         blp.leftMargin = dp(6);
         rows.addView(back, blp);
@@ -243,38 +250,131 @@ public class SettingsActivity extends Activity {
                 .show();
     }
 
+    /** The open Log dialog; Close clears it from the bottom button row. */
+    private Dialog logDialog;
+
     private void showLog() {
         TextView tv = new TextView(this);
         tv.setTextSize(12);
         tv.setTypeface(Typeface.MONOSPACE);
         tv.setTextColor(pc(R.attr.pal_text_alt));
         tv.setPadding(dp(10), dp(10), dp(10), dp(10));
+        // own layout: the log field stretches to the buttons pinned at the
+        // very bottom (owner's note on U4), the framework panel cannot do that
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(12), dp(10), dp(12), dp(10));
+        // the alert wraps its custom view otherwise: weight-1 child would
+        // collapse and the buttons would stick to the title instead of the bottom
+        root.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        TextView title = new TextView(this);
+        title.setText(R.string.log_title);
+        title.setTextSize(16);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTextColor(pc(R.attr.pal_text));
+        root.addView(title, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
         String tail = LogSink.read(600);
         String crash = Crash.read(120);
-        tv.setText(crash.length() == 0 ? tail : tail + "\n==== crash reports ====\n" + crash);
+        // UI-22: "(log is empty)" is a placeholder, not content - Copy on an
+        // empty log must leave the clipboard alone (U5)
+        boolean empty = tail.equals(getString(R.string.log_empty)) && crash.length() == 0;
+        // Copy must put exactly what is shown into the clipboard, so the
+        // text is built once here and reused by the button handler
+        final String shown = empty ? tail
+                : crash.length() == 0 ? tail
+                : tail + "\n==== crash reports ====\n" + crash;
+        tv.setText(shown);
+        final boolean emptyLog = empty;
         tv.setFocusable(true);
         tv.setMovementMethod(new ScrollingMovementMethod());
-        ScrollView sv = new ScrollView(this);
+        final ScrollView sv = new ScrollView(this);
         sv.addView(tv, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         sv.setBackgroundColor(pc(R.attr.pal_field_disabled));
-        sv.post(() -> sv.fullScroll(View.FOCUS_DOWN));
-        AlertDialog dlg = new AlertDialog.Builder(this)
-                .setTitle(R.string.log_title)
-                .setView(sv)
-                .setPositiveButton(R.string.action_close, null)
-                .setNeutralButton(R.string.action_clear, (d, w) -> {
-                    LogSink.clear();
-                    Crash.clear();
-                })
-                .create();
-        dlg.show();
-        Window w = dlg.getWindow();
+        // scrollbars stay visible while the log is scrollable, not fade out
+        sv.setScrollbarFadingEnabled(false);
+        LinearLayout.LayoutParams svLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        svLp.topMargin = dp(6);
+        root.addView(sv, svLp);
+
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
+                0, dp(44), 1f);
+        int gap = dp(4);
+        Button btnClear = logButton(R.string.action_clear, v -> {
+            LogSink.clear();
+            Crash.clear();
+            String newTail = LogSink.read(600);
+            String newCrash = Crash.read(120);
+            boolean newEmpty = newTail.equals(getString(R.string.log_empty))
+                    && newCrash.length() == 0;
+            tv.setText(newEmpty ? newTail
+                    : newCrash.length() == 0 ? newTail
+                    : newTail + "\n==== crash reports ====\n" + newCrash);
+        });
+        Button btnCopy = logButton(R.string.action_copy,
+                v -> copyLog(shown, emptyLog));
+        Button btnClose = logButton(R.string.action_close, v -> logDialog.dismiss());
+        buttons.addView(btnClear, new LinearLayout.LayoutParams(bLp));
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(bLp);
+        lp2.leftMargin = gap;
+        buttons.addView(btnCopy, lp2);
+        LinearLayout.LayoutParams lp3 = new LinearLayout.LayoutParams(bLp);
+        lp3.leftMargin = gap;
+        buttons.addView(btnClose, lp3);
+        LinearLayout.LayoutParams btnRowLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        btnRowLp.topMargin = dp(8);
+        root.addView(buttons, btnRowLp);
+
+        // plain Dialog: the AlertDialog frame wraps its custom view, so the
+        // weight-1 log field would never stretch to the bottom button row
+        logDialog = new Dialog(this);
+        logDialog.setTitle(getString(R.string.log_title));
+        logDialog.setContentView(root,
+                new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT));
+        logDialog.show();
+        Window w = logDialog.getWindow();
         if (w != null) {
             w.setLayout((int) (getResources().getDisplayMetrics().widthPixels * 0.82f),
                     (int) (getResources().getDisplayMetrics().heightPixels * 0.78f));
         }
+        sv.post(() -> sv.fullScroll(View.FOCUS_DOWN));
         tv.requestFocus();
+    }
+
+    /** One flat button of the log dialog row. */
+    private Button logButton(int textRes, View.OnClickListener l) {
+        Button b = new Button(this);
+        b.setText(textRes);
+        b.setAllCaps(true);
+        b.setTextSize(12);
+        b.setBackgroundResource(R.drawable.btn_bg);
+        b.setTextColor(pc(R.attr.pal_accent_soft));
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    /** UI-22: an empty log never touches the clipboard, it only says so. */
+    private void copyLog(String text, boolean empty) {
+        if (empty || text.length() == 0) {
+            Toast.makeText(this, R.string.log_empty, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(ClipData.newPlainText("zigEther log", text));
+            Toast.makeText(this, R.string.log_copied, Toast.LENGTH_SHORT).show();
+        } catch (Throwable t) {
+            LogSink.w(TAG, "clipboard: " + t);
+        }
     }
 
     private String versionLine() {

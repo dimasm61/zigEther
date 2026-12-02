@@ -10,6 +10,7 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
@@ -135,6 +136,33 @@ public class DiagnosticsActivity extends Activity {
         }
 
         root.addView(buildBenchBlock(), wrap());
+
+        // UI-20: IME "Next" in visual order (host, port row by row, then the
+        // benchmark target); TV never shows the system IME, so skip it there.
+        // The ids are plain runtime ints: aapt-generated ones start at 0x7f...,
+        // far above these, so there is no collision inside the window.
+        if (!tv) {
+            hosts[0].setId(9001);
+            ports[0].setId(9002);
+            hosts[1].setId(9003);
+            ports[1].setId(9004);
+            hosts[2].setId(9005);
+            ports[2].setId(9006);
+            etBenchTarget.setId(9007);
+            hosts[0].setImeOptions(EditorInfo.IME_ACTION_NEXT);
+            hosts[0].setNextFocusForwardId(9002);
+            ports[0].setImeOptions(EditorInfo.IME_ACTION_NEXT);
+            ports[0].setNextFocusForwardId(9003);
+            hosts[1].setImeOptions(EditorInfo.IME_ACTION_NEXT);
+            hosts[1].setNextFocusForwardId(9004);
+            ports[1].setImeOptions(EditorInfo.IME_ACTION_NEXT);
+            ports[1].setNextFocusForwardId(9005);
+            hosts[2].setImeOptions(EditorInfo.IME_ACTION_NEXT);
+            hosts[2].setNextFocusForwardId(9006);
+            ports[2].setImeOptions(EditorInfo.IME_ACTION_NEXT);
+            ports[2].setNextFocusForwardId(9007);
+            etBenchTarget.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        }
 
         TextView foot = new TextView(this);
         foot.setText(R.string.diag_foot);
