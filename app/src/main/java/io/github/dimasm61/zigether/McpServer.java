@@ -59,8 +59,27 @@ final class McpServer {
     static final int[] PORTS = {9701, 9702, 9703};
 
     static final int MINUTES_5 = 5;
-    static final int MINUTES_10 = 10;
     static final int MINUTES_15 = 15;
+    static final int MINUTES_30 = 30;
+
+    /**
+     * Protocol revisions we answer for. A request that states {@link #V_MODERN}
+     * gets the 2026-07-28 path; anything older must not see a single byte change.
+     */
+    static final String V_MODERN = "2026-07-28";
+    static final String V_LEGACY = "2025-11-25";
+    static final String[] SUPPORTED = {V_MODERN, V_LEGACY, "2024-11-05"};
+
+    /** The one text both {@code initialize} and {@code server/discover} hand out. */
+    static final String INSTRUCTIONS = "zigEther VPN client control (SoftEther). Reads and "
+            + "changes work only inside a session the user opens on the device: call "
+            + "zigether_pair every 5-8 seconds until it answers \"issued\" - the user picks "
+            + "this host and presses Start in Settings > MCP first - then pass the returned "
+            + "key as the \"key\" argument on every other tool (the X-MCP-Key header works "
+            + "too). Call zigether_extend before the session runs out. Start with "
+            + "zigether_state, then zigether_get_profile / zigether_profiles; diagnostics "
+            + "(zigether_routes, zigether_interfaces, zigether_ping, zigether_tcp_probe, "
+            + "zigether_http, zigether_server_check) work with the tunnel down as well.";
 
     /** A host that polled zigether_pair within this window is offered to the user. */
     static final int PAIR_WINDOW_MS = 20000;
@@ -75,6 +94,9 @@ final class McpServer {
     private static final int KEY_LEN = 12;
     private static final char[] KEY_ALPHABET =
             "abcdefghijkmnopqrstuvwxyz23456789".toCharArray();
+
+    /** versionName of the running app; the MCP identity, read once at start. */
+    private static volatile String sVersion = "";
 
     private static final Object LOCK = new Object();
     private static volatile McpServer sInstance;
@@ -107,6 +129,8 @@ final class McpServer {
     private volatile long extendAskedAt;
     /** True while the session window is on screen (drives extend's "shown"). */
     private static volatile boolean windowVisible;
+    /** Last clientInfo we logged, so the session window shows the agent's name. */
+    private volatile String clientSeen = "";
 
     private McpServer(Context app, ServerSocket ss, int port) {
         this.app = app;
@@ -163,6 +187,7 @@ final class McpServer {
             if (ss == null) {
                 throw last != null ? last : new IOException("no free port in 9701-9703");
             }
+            sVersion = appVersion(app);
             McpServer server = new McpServer(app, ss, port);
             sInstance = server;
             server.startThreads();
@@ -451,6 +476,41 @@ final class McpServer {
 
     // ------------------------------------------------------------------ http
 
+    /** The headers of one request that the protocol layer acts on. */
+    private static final class Req {
+        String http = "";
+        String path = "";
+        String host = "";
+        String origin = "";
+        String contentType = "";
+        /** MCP-Protocol-Version: empty on a legacy client. */
+        String version = "";
+        String mcpMethod = "";
+        String mcpName = "";
+        String key = "";
+        int length;
+        boolean modern;
+    }
+
+    /** HTTP status plus body: the 2026-07-28 path needs more than 200/error. */
+    private static final class Reply {
+        final int status;
+        final String body;
+
+        Reply(int status, String body) {
+            this.status = status;
+            this.body = body;
+        }
+
+        static Reply ok(String body) {
+            return new Reply(200, body);
+        }
+
+        static Reply fail(int status, String body) {
+            return new Reply(status, body);
+        }
+    }
+
     private void handle(Socket s) {
         protect(s);
         try {
@@ -468,63 +528,93 @@ final class McpServer {
                 respond(out, 400, "text/plain; charset=utf-8", "bad request");
                 return;
             }
-            String method = parts[0];
+            Req req = new Req();
+            req.http = parts[0];
             String target = parts[1];
+            int q = target.indexOf('?');
+            req.path = q >= 0 ? target.substring(0, q) : target;
 
-            int contentLength = 0;
-            String keyHeader = "";
             String header;
             while ((header = readLine(in)) != null && !header.isEmpty()) {
                 int colon = header.indexOf(':');
                 if (colon <= 0) {
                     continue;
                 }
-                String name = header.substring(0, colon).trim();
+                String name = header.substring(0, colon).trim().toLowerCase(Locale.US);
                 String value = header.substring(colon + 1).trim();
-                if (name.equalsIgnoreCase("content-length")) {
-                    try {
-                        contentLength = Integer.parseInt(value);
-                    } catch (NumberFormatException ignored) {
-                    }
-                } else if (name.equalsIgnoreCase("x-mcp-key")) {
-                    keyHeader = value;
+                switch (name) {
+                    case "content-length":
+                        try {
+                            req.length = Integer.parseInt(value);
+                        } catch (NumberFormatException ignored) {
+                        }
+                        break;
+                    case "content-type":
+                        req.contentType = value;
+                        break;
+                    case "host":
+                        req.host = value;
+                        break;
+                    case "origin":
+                        req.origin = value;
+                        break;
+                    case "x-mcp-key":
+                        req.key = value;
+                        break;
+                    case "mcp-protocol-version":
+                        req.version = value;
+                        break;
+                    case "mcp-method":
+                        req.mcpMethod = value;
+                        break;
+                    case "mcp-name":
+                        req.mcpName = value;
+                        break;
+                    default:
+                        break;
                 }
             }
-            if (contentLength < 0 || contentLength > MAX_BODY) {
+            if (req.length < 0 || req.length > MAX_BODY) {
                 respond(out, 413, "text/plain; charset=utf-8", "too large");
                 return;
             }
-            String body = contentLength > 0 ? readBody(in, contentLength) : "";
+            String body = req.length > 0 ? readBody(in, req.length) : "";
 
             if (!isAllowedClient(s)) {
                 LogSink.w(TAG, "rejected " + s.getInetAddress());
                 respond(out, 403, "text/plain; charset=utf-8", "forbidden");
                 return;
             }
-
-            String path = target;
-            int q = path.indexOf('?');
-            if (q >= 0) {
-                path = path.substring(0, q);
+            if (!originAllowed(req, s)) {
+                respond(out, 403, "text/plain; charset=utf-8", "forbidden origin");
+                return;
             }
-            if (!path.equals("/mcp") && !path.equals("/mcp/")) {
+
+            // /mcp/status: the smoke test that used to be a GET on /mcp.
+            if ("/mcp/status".equals(req.path)) {
+                if (!"GET".equals(req.http)) {
+                    respond(out, 405, "text/plain; charset=utf-8", "GET only", "Allow: GET");
+                    return;
+                }
+                respond(out, 200, "application/json; charset=utf-8", infoJson());
+                return;
+            }
+            if (!"/mcp".equals(req.path) && !"/mcp/".equals(req.path)) {
                 respond(out, 404, "application/json; charset=utf-8",
                         "{\"error\":\"not found, use /mcp\"}");
                 return;
             }
-            if ("GET".equals(method)) {
-                respond(out, 200, "application/json; charset=utf-8", infoJson());
+            // The standalone GET stream is gone in 2026-07-28: the endpoint is
+            // request/response only, and saying so beats a 200 with a JSON blob.
+            if (!"POST".equals(req.http)) {
+                respond(out, 405, "text/plain; charset=utf-8", "POST only", "Allow: POST");
                 return;
             }
-            if (!"POST".equals(method)) {
-                respond(out, 405, "text/plain; charset=utf-8", "POST only");
-                return;
-            }
-            String reply = rpc(body, keyHeader, s);
-            if (reply == null) {
+            Reply r = rpc(req, body, s);
+            if (r == null) {
                 respond(out, 202, "text/plain; charset=utf-8", "");
             } else {
-                respond(out, 200, "application/json; charset=utf-8", reply);
+                respond(out, r.status, "application/json; charset=utf-8", r.body);
             }
         } catch (Exception e) {
             LogSink.w(TAG, "request: " + e);
@@ -535,6 +625,60 @@ final class McpServer {
             }
         }
     }
+
+    private static String ipOf(Socket s) {
+        return s != null && s.getInetAddress() != null
+                ? s.getInetAddress().getHostAddress() : "";
+    }
+
+    /**
+     * DNS-rebinding guard: a browser sends Origin, an agent or curl does not.
+     * No Origin is the normal case; a present one has to name this very host.
+     */
+    private boolean originAllowed(Req req, Socket s) {
+        if (req.origin.isEmpty()) {
+            return true;
+        }
+        String o = req.origin;
+        if ("null".equalsIgnoreCase(o)) {
+            LogSink.w(TAG, "rejected origin null from " + ipOf(s));
+            return false;
+        }
+        String authority = o;
+        int scheme = o.indexOf("://");
+        if (scheme > 0) {
+            authority = o.substring(scheme + 3);
+        }
+        int slash = authority.indexOf('/');
+        if (slash >= 0) {
+            authority = authority.substring(0, slash);
+        }
+        String hostPart = authority;
+        int colon = hostPart.lastIndexOf(':');
+        if (colon > 0) {
+            hostPart = hostPart.substring(0, colon);
+        }
+        if (!hostPart.isEmpty()) {
+            if (hostPart.equalsIgnoreCase(hostOnly(req.host))) {
+                return true;
+            }
+            String local = ConfigServer.localIpv4();
+            if (local != null && hostPart.equals(local)) {
+                return true;
+            }
+        }
+        LogSink.w(TAG, "rejected origin " + o + " from " + ipOf(s));
+        return false;
+    }
+
+    private static String hostOnly(String hostHeader) {
+        if (hostHeader == null) {
+            return "";
+        }
+        int colon = hostHeader.lastIndexOf(':');
+        return colon > 0 ? hostHeader.substring(0, colon) : hostHeader;
+    }
+
 
     /** LAN-only, same rule as the phone page: RFC1918 plus loopback. */
     private static boolean isAllowedClient(Socket s) {
@@ -571,18 +715,57 @@ final class McpServer {
 
     // ------------------------------------------------------------------- rpc
 
-    private String rpc(String body, String keyHeader, Socket s) {
-        JSONObject req;
+    private Reply rpc(Req req, String body, Socket s) {
+        JSONObject root;
         try {
-            req = new JSONObject(body);
+            root = new JSONObject(body);
         } catch (JSONException e) {
-            return error(null, -32700, "parse error: " + e.getMessage());
+            return Reply.ok(error(null, -32700, "parse error: " + e.getMessage()));
         }
-        String method = req.optString("method", "");
-        Object id = req.has("id") ? req.opt("id") : null;
-        JSONObject params = req.optJSONObject("params");
+        String method = root.optString("method", "");
+        Object id = root.has("id") ? root.opt("id") : null;
+        JSONObject params = root.optJSONObject("params");
         if (params == null) {
             params = new JSONObject();
+        }
+        JSONObject meta = params.optJSONObject("_meta");
+        String bodyVersion = metaString(meta, "protocolVersion");
+
+        // ---- era (MCP-16). The header decides; the body has to agree with it.
+        // A legacy client sends neither, and then not a single check applies.
+        String hv = req.version;
+        if (hv.isEmpty() && !bodyVersion.isEmpty()) {
+            return Reply.fail(400, error(id, -32020, "MCP-Protocol-Version header is required "
+                    + "when params._meta.protocolVersion is present"));
+        }
+        if (!hv.isEmpty()) {
+            if (!isSupported(hv)) {
+                return Reply.fail(400, error(id, -32022, "Unsupported protocol version: " + hv,
+                        dataSupported(hv)));
+            }
+            // A body that is not JSON is refused before any of it is trusted: a
+            // browser can post text/plain without a CORS preflight.
+            if (!isJson(req.contentType)) {
+                return Reply.fail(415, "{\"error\":\"unsupported media type: send "
+                        + "Content-Type: application/json\"}");
+            }
+            if (!bodyVersion.isEmpty() && !bodyVersion.equals(hv)) {
+                return Reply.fail(400, error(id, -32020, "MCP-Protocol-Version (" + hv
+                        + ") does not match params._meta.protocolVersion (" + bodyVersion + ")"));
+            }
+        }
+        req.modern = V_MODERN.equals(hv);
+        if (req.modern && (bodyVersion.isEmpty()
+                || metaObject(meta, "clientCapabilities") == null)) {
+            return Reply.fail(400, error(id, -32602, "a " + V_MODERN + " request must carry "
+                    + "params._meta.{protocolVersion, clientCapabilities}"));
+        }
+        if (req.modern) {
+            Reply bad = headersAgree(req, id, method, params);
+            if (bad != null) {
+                return bad;
+            }
+            noteClient(meta);
         }
         // notifications get no body: 202 with an empty reply
         if (method.startsWith("notifications/")) {
@@ -592,38 +775,149 @@ final class McpServer {
             return null;
         }
         switch (method) {
+            case "":
+                return Reply.ok(error(id, -32600, "invalid request: no method"));
             case "initialize":
-                return initialize(id, params);
+                return Reply.ok(initialize(id, params));
+            case "server/discover":
+                return Reply.ok(discover(id));
             case "tools/list":
-                return toolsList(id);
+                return Reply.ok(toolsList(id));
             case "tools/call":
-                return toolsCall(id, params, keyHeader, s);
+                return Reply.ok(toolsCall(id, params, req, s));
             case "ping":
-                return result(id, new JSONObject());
+                return Reply.ok(result(id, new JSONObject()));
             default:
-                return error(id, -32601, "unknown method: " + method);
+                // 2026-07-28 turned "unknown method" into an HTTP 404; a legacy
+                // client still expects the JSON-RPC error inside a 200.
+                return req.modern
+                        ? Reply.fail(404, error(id, -32601, "unknown method: " + method))
+                        : Reply.ok(error(id, -32601, "unknown method: " + method));
         }
+    }
+
+    /** {@code _meta} fields are namespaced; the bare name is tolerated. */
+    private static String metaString(JSONObject meta, String field) {
+        if (meta == null) {
+            return "";
+        }
+        String v = meta.optString("io.modelcontextprotocol/" + field, "");
+        return v.isEmpty() ? meta.optString(field, "") : v;
+    }
+
+    private static JSONObject metaObject(JSONObject meta, String field) {
+        if (meta == null) {
+            return null;
+        }
+        JSONObject o = meta.optJSONObject("io.modelcontextprotocol/" + field);
+        return o == null ? meta.optJSONObject(field) : o;
+    }
+
+    private static boolean isSupported(String v) {
+        for (String s : SUPPORTED) {
+            if (s.equals(v)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static JSONObject dataSupported(String requested) {
+        JSONObject data = new JSONObject();
+        try {
+            JSONArray arr = new JSONArray();
+            for (String v : SUPPORTED) {
+                arr.put(v);
+            }
+            data.put("supported", arr);
+            if (requested != null) {
+                data.put("requested", requested);
+            }
+        } catch (JSONException ignored) {
+        }
+        return data;
+    }
+
+    private static boolean isJson(String contentType) {
+        if (contentType == null || contentType.isEmpty()) {
+            return false;
+        }
+        String c = contentType.toLowerCase(Locale.US);
+        return c.startsWith("application/json");
+    }
+
+    /** Headers carry non-ASCII values as {@code =?base64?…?=}. */
+    private static String decodeSentinel(String v) {
+        if (v.startsWith("=?base64?") && v.endsWith("?=")) {
+            try {
+                byte[] raw = android.util.Base64.decode(
+                        v.substring(9, v.length() - 2), android.util.Base64.DEFAULT);
+                return new String(raw, "UTF-8");
+            } catch (Throwable t) {
+                return v;
+            }
+        }
+        return v;
+    }
+
+    private Reply headersAgree(Req req, Object id, String method, JSONObject params) {
+        if (req.mcpMethod.isEmpty()) {
+            return Reply.fail(400, error(id, -32020, "Mcp-Method header is required"));
+        }
+        String m = decodeSentinel(req.mcpMethod);
+        if (!m.equals(method)) {
+            return Reply.fail(400, error(id, -32020, "Mcp-Method (" + m
+                    + ") does not match the method in the body (" + method + ")"));
+        }
+        if ("tools/call".equals(method)) {
+            String bodyName = params.optString("name", "");
+            if (req.mcpName.isEmpty()) {
+                return Reply.fail(400, error(id, -32020,
+                        "Mcp-Name header is required for tools/call"));
+            }
+            String n = decodeSentinel(req.mcpName);
+            if (!n.equals(bodyName)) {
+                return Reply.fail(400, error(id, -32020, "Mcp-Name (" + n
+                        + ") does not match params.name (" + bodyName + ")"));
+            }
+        }
+        return null;
+    }
+
+    /** Remembers which agent is talking: the session window shows it, nothing else. */
+    private void noteClient(JSONObject meta) {
+        JSONObject info = metaObject(meta, "clientInfo");
+        if (info == null) {
+            return;
+        }
+        String name = info.optString("name", "");
+        String version = info.optString("version", "");
+        String line = name + (version.isEmpty() ? "" : "/" + version);
+        if (line.isEmpty() || line.equals(clientSeen)) {
+            return;
+        }
+        clientSeen = line;
+        log("agent " + line);
+        LogSink.i(TAG, "agent " + line);
     }
 
     private String initialize(Object id, JSONObject params) {
         try {
             JSONObject r = new JSONObject();
             String want = params.optString("protocolVersion", "");
+            // 2026-07-28 removed the handshake: a client that says it is newer is
+            // not asking for an echo, it has to be told to send _meta instead.
+            if (!want.isEmpty() && !want.equals(V_LEGACY) && !want.equals("2024-11-05")) {
+                JSONObject data = dataSupported(want);
+                data.put("handshake", false);
+                return error(id, -32022, "Unsupported protocol version: " + want
+                        + " - " + V_MODERN + " clients do not call initialize, they send "
+                        + "params._meta with every request", data);
+            }
             r.put("protocolVersion", want.isEmpty() ? "2024-11-05" : want);
-            JSONObject caps = new JSONObject();
-            JSONObject tools = new JSONObject();
-            tools.put("listChanged", false);
-            caps.put("tools", tools);
-            r.put("capabilities", caps);
-            JSONObject info = new JSONObject();
-            info.put("name", "zigether");
-            info.put("version", "1.0");
-            r.put("serverInfo", info);
-            r.put("instructions", "zigEther VPN client control. Reads work only inside a "
-                    + "session: call zigether_pair every 5-8 seconds until it answers "
-                    + "\"issued\" - the user picks this host on the device first - then send "
-                    + "the key as X-MCP-Key on every tools/call. Call zigether_extend before "
-                    + "the session runs out; profiles are managed with zigether_profiles.");
+            r.put("capabilities", capabilities());
+            r.put("serverInfo", serverInfo());
+            r.put("instructions", INSTRUCTIONS);
             r.put("activated", windowActive());
             r.put("session", sessionJson());
             return result(id, r);
@@ -632,12 +926,67 @@ final class McpServer {
         }
     }
 
+    /** The 2026-07-28 "who are you": no window, no key, works on a cold server. */
+    private String discover(Object id) {
+        try {
+            JSONObject r = new JSONObject();
+            JSONArray versions = new JSONArray();
+            for (String v : SUPPORTED) {
+                versions.put(v);
+            }
+            r.put("supportedVersions", versions);
+            r.put("capabilities", capabilities());
+            r.put("instructions", INSTRUCTIONS);
+            JSONObject vendor = new JSONObject();
+            vendor.put("port", port);
+            vendor.put("url", url());
+            vendor.put("tools", TOOLS.length);
+            JSONObject meta = new JSONObject();
+            meta.put("io.modelcontextprotocol/serverInfo", serverInfo());
+            meta.put("io.github.dimasm61/zigether", vendor);
+            r.put("_meta", meta);
+            // zero: the window state inside tools/list goes stale at once and we
+            // have no listChanged to invalidate it
+            r.put("ttlMs", 0);
+            r.put("cacheScope", "private");
+            return result(id, r);
+        } catch (JSONException e) {
+            return error(id, -32603, "server/discover: " + e.getMessage());
+        }
+    }
+
+    private static JSONObject serverInfo() throws JSONException {
+        JSONObject info = new JSONObject();
+        info.put("name", "zigether");
+        info.put("version", sVersion);
+        return info;
+    }
+
+    /** BuildConfig is off in this project, so the version comes from the package. */
+    private static String appVersion(Context c) {
+        try {
+            String v = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;
+            return v == null ? "" : v;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    private static JSONObject capabilities() throws JSONException {
+        JSONObject caps = new JSONObject();
+        JSONObject tools = new JSONObject();
+        tools.put("listChanged", false);
+        caps.put("tools", tools);
+        return caps;
+    }
+
     private JSONObject sessionJson() throws JSONException {
         JSONObject s = new JSONObject();
         boolean active = windowActive();
+        // no key here on purpose: this answer goes to any host in the LAN that
+        // can reach the port, the only key source is zigether_pair to its owner
         s.put("activated", active);
         s.put("left_sec", windowLeft());
-        s.put("key", active ? sessionKey : JSONObject.NULL);
         s.put("url", active ? url() : JSONObject.NULL);
         s.put("agent_connected", lastCallAt > 0);
         return s;
@@ -647,7 +996,10 @@ final class McpServer {
         try {
             JSONObject r = new JSONObject();
             r.put("server", "zigether");
+            r.put("version", sVersion);
             r.put("endpoint", "/mcp");
+            r.put("status", "/mcp/status");
+            r.put("protocols", new JSONArray().put(V_MODERN).put(V_LEGACY).put("2024-11-05"));
             r.put("activated", windowActive());
             r.put("left_sec", windowLeft());
             r.put("tools", TOOLS.length);
@@ -660,35 +1012,60 @@ final class McpServer {
     private String toolsList(Object id) {
         try {
             JSONArray arr = new JSONArray();
+            boolean active = windowActive();
             for (Tool t : TOOLS) {
                 JSONObject o = new JSONObject();
                 o.put("name", t.name);
                 o.put("description", t.description);
-                o.put("inputSchema", t.schema);
+                o.put("inputSchema", schemaWithKey(t));
                 JSONObject ann = new JSONObject();
                 ann.put("category", t.category);
-                ann.put("activated", windowActive());
+                ann.put("activated", active);
                 o.put("annotations", ann);
                 arr.put(o);
             }
             JSONObject r = new JSONObject();
             r.put("tools", arr);
-            r.put("activated", windowActive());
+            r.put("activated", active);
             r.put("session", sessionJson());
+            r.put("ttlMs", 0);
+            r.put("cacheScope", "private");
             return result(id, r);
         } catch (JSONException e) {
             return error(id, -32603, "tools/list: " + e.getMessage());
         }
     }
 
-    private String toolsCall(Object id, JSONObject params, String keyHeader, Socket s) {
+    /**
+     * Every tool but the pairing tier takes the session key as an argument, so a
+     * client needs nothing but the URL in its config.
+     */
+    private static JSONObject schemaWithKey(Tool t) throws JSONException {
+        JSONObject schema = new JSONObject(t.schema.toString());
+        if (!"pairing".equals(t.category)) {
+            JSONObject props = schema.optJSONObject("properties");
+            if (props == null) {
+                props = new JSONObject();
+                schema.put("properties", props);
+            }
+            if (!props.has("key")) {
+                JSONObject key = new JSONObject();
+                key.put("type", "string");
+                key.put("description", "Session key returned by zigether_pair in this session "
+                        + "(the X-MCP-Key header is accepted as well)");
+                props.put("key", key);
+            }
+        }
+        return schema;
+    }
+
+    private String toolsCall(Object id, JSONObject params, Req req, Socket s) {
         String name = params.optString("name", "");
         JSONObject args = params.optJSONObject("arguments");
         if (args == null) {
             args = new JSONObject();
         }
-        String fromIp = s != null && s.getInetAddress() != null
-                ? s.getInetAddress().getHostAddress() : "";
+        String fromIp = ipOf(s);
         boolean loopback = s != null && s.getInetAddress() != null
                 && s.getInetAddress().isLoopbackAddress();
         // tier "pair": the key request itself, outside both gates. It registers
@@ -699,28 +1076,44 @@ final class McpServer {
         if ("zigether_extend".equals(name)) {
             return extendReply(id, fromIp, loopback, args);
         }
+        // the key: argument first (a client that only knows the URL), header as
+        // the second way in (curl, older agents). Both and different is an error.
+        String keyArg = args.optString("key", "");
+        String key = keyArg.isEmpty() ? req.key : keyArg;
+        if (!keyArg.isEmpty() && !req.key.isEmpty() && !keyArg.equals(req.key)) {
+            log("refused " + name + " (key argument != header)");
+            LogSink.i(TAG, "call " + name + " refused: key argument differs from header");
+            return refuse(id, req.modern, "bad_key", "The key argument and X-MCP-Key header "
+                    + "disagree: send one of them, with the value zigether_pair returned.");
+        }
         // gate 1: execution only inside the window
         if (!windowActive()) {
             log("refused " + name + " (no session)");
             LogSink.i(TAG, "call " + name + " refused: not activated");
-            return error(id, -32001, "No MCP session. Ask the user to open Settings > MCP "
-                    + "in the zigEther app, pick this host and press 'start session'; then "
-                    + "call zigether_pair for the key.");
+            return refuse(id, req.modern, "no_session", "No MCP session. Ask the user to open "
+                    + "Settings > MCP in the zigEther app, pick this host and press "
+                    + "'Start configuration session'; then call zigether_pair for the key.");
         }
         // gate 2: the key handed out in this window, from the address it was issued to
         String want = sessionKey;
-        if (want != null && !want.isEmpty() && !want.equals(keyHeader)) {
+        if (want != null && !want.isEmpty() && !want.equals(key)) {
             log("refused " + name + " (bad key)");
             LogSink.i(TAG, "call " + name + " refused: missing session key");
-            return error(id, -32002, "missing or wrong session key: send X-MCP-Key with "
-                    + "the value returned by zigether_pair in this session.");
+            return refuse(id, req.modern, "bad_key", "Missing or wrong session key: pass the "
+                    + "value returned by zigether_pair as the \"key\" argument (or as the "
+                    + "X-MCP-Key header) in this session.");
         }
         if (!loopback && pairedIp != null && !pairedIp.isEmpty() && !pairedIp.equals(fromIp)) {
             log("refused " + name + " (key issued to " + pairedIp + ")");
             LogSink.i(TAG, "call " + name + " refused: key issued to " + pairedIp);
-            return error(id, -32002, "key issued to " + pairedIp
-                    + ": this session belongs to another host. Finish it on the device "
-                    + "or wait for a new session.");
+            JSONObject extra = new JSONObject();
+            try {
+                extra.put("holder", pairedIp);
+            } catch (JSONException ignored) {
+            }
+            return refuse(id, req.modern, "key_issued_to", "The key was issued to "
+                    + pairedIp + ": this session belongs to another host. Finish it on the "
+                    + "device or wait for a new session.", extra);
         }
         Tool tool = null;
         for (Tool t : TOOLS) {
@@ -736,8 +1129,7 @@ final class McpServer {
             JSONObject data = tool.run(app, args);
             lastCallAt = System.currentTimeMillis();
             lastCallTool = name;
-            lastCallFrom = s != null && s.getInetAddress() != null
-                    ? s.getInetAddress().getHostAddress() : "";
+            lastCallFrom = fromIp;
             log(name + " ok");
             LogSink.i(TAG, "call " + name + " ok from " + lastCallFrom);
             JSONObject r = new JSONObject();
@@ -753,12 +1145,88 @@ final class McpServer {
                 JSONObject r = new JSONObject();
                 r.put("content", new JSONArray().put(new JSONObject()
                         .put("type", "text").put("text", msg)));
+                JSONObject sc = new JSONObject();
+                sc.put("error", "tool_failed");
+                sc.put("message", msg);
+                r.put("structuredContent", sc);
                 r.put("isError", true);
                 return result(id, r);
             } catch (JSONException ignored) {
                 return error(id, -32603, msg);
             }
         }
+    }
+
+    /**
+     * A business refusal: a normal result with {@code ok:false}, so the model sees
+     * it and the client does not count it as a server failure (an {@code isError}
+     * answer trips the circuit breaker of at least one real client, after which
+     * even {@code zigether_pair} is refused for a minute). The legacy path keeps
+     * -32001/-32002 bit for bit.
+     */
+    private String refuse(Object id, boolean modern, String code, String hint) {
+        return refuse(id, modern, code, hint, null);
+    }
+
+    private String refuse(Object id, boolean modern, String code, String hint, JSONObject extra) {
+        if (!modern) {
+            return error(id, "no_session".equals(code) ? -32001 : -32002, hint);
+        }
+        try {
+            JSONObject sc = new JSONObject();
+            sc.put("ok", false);
+            sc.put("error", code);
+            sc.put("hint", hint);
+            if (extra != null) {
+                java.util.Iterator<String> it = extra.keys();
+                while (it.hasNext()) {
+                    String k = it.next();
+                    sc.put(k, extra.opt(k));
+                }
+            }
+            JSONObject r = new JSONObject();
+            r.put("content", new JSONArray().put(new JSONObject()
+                    .put("type", "text").put("text", hint)));
+            r.put("structuredContent", sc);
+            // NOT isError: "no session yet" is an expected state, and a client that counts
+            // isError results as failures opens its circuit breaker and refuses even
+            // zigether_pair for the next minute.
+            r.put("isError", false);
+            return result(id, r);
+        } catch (JSONException e) {
+            return error(id, -32603, "refuse: " + e.getMessage());
+        }
+    }
+
+    /**
+     * A tools/call result has to carry both shapes: {@code structuredContent} for
+     * the machine and {@code content} for the model. The pairing answers are flat
+     * JSON, so they are copied into both here.
+     */
+    private String toolReply(Object id, JSONObject r) {
+        try {
+            if (!r.has("structuredContent")) {
+                JSONObject sc = new JSONObject();
+                java.util.Iterator<String> it = r.keys();
+                while (it.hasNext()) {
+                    String k = it.next();
+                    if (!"content".equals(k) && !"isError".equals(k)) {
+                        sc.put(k, r.opt(k));
+                    }
+                }
+                r.put("structuredContent", sc);
+            }
+            if (!r.has("content")) {
+                r.put("content", new JSONArray().put(new JSONObject()
+                        .put("type", "text").put("text", r.optJSONObject("structuredContent") == null
+                                ? r.toString(2) : r.optJSONObject("structuredContent").toString(2))));
+            }
+            if (!r.has("isError")) {
+                r.put("isError", false);
+            }
+        } catch (JSONException ignored) {
+        }
+        return result(id, r);
     }
 
     /** Answer to "give me the pairing key": waiting / issued / taken. */
@@ -776,7 +1244,7 @@ final class McpServer {
                 r.put("hint", "The user has to open Settings > MCP in the zigEther app, "
                         + "pick this host from the access requests and press start. "
                         + "Poll again in 5-8 seconds.");
-                return result(id, r);
+                return toolReply(id, r);
             }
             if (loopback || pairedIp.equals(fromIp)) {
                 r.put("state", "issued");
@@ -784,15 +1252,16 @@ final class McpServer {
                 r.put("expires_sec", windowLeft());
                 r.put("minutes", sessionMinutes);
                 r.put("url", url());
-                r.put("hint", "Send X-MCP-Key with every tools/call. Ask for more time with "
+                r.put("hint", "Pass this key as the \"key\" argument of every other tool "
+                        + "(the X-MCP-Key header works too). Ask for more time with "
                         + "zigether_extend before it runs out.");
-                return result(id, r);
+                return toolReply(id, r);
             }
             r.put("state", "taken");
             r.put("holder", pairedIp);
             r.put("hint", "The key is issued to another host. Ask the user to finish that "
                     + "session or to start a new one for this address.");
-            return result(id, r);
+            return toolReply(id, r);
         } catch (JSONException e) {
             return error(id, -32603, "pair: " + e.getMessage());
         }
@@ -805,13 +1274,13 @@ final class McpServer {
             if (windowLeft() <= 0) {
                 r.put("state", "expired");
                 r.put("hint", "The session is over. Ask the user to start a new one.");
-                return result(id, r);
+                return toolReply(id, r);
             }
             if (!loopback && pairedIp != null && !pairedIp.isEmpty()
                     && !pairedIp.equals(fromIp)) {
                 r.put("state", "denied");
                 r.put("hint", "This session belongs to " + pairedIp + ".");
-                return result(id, r);
+                return toolReply(id, r);
             }
             extendAskedAt = System.currentTimeMillis();
             log("extend requested");
@@ -821,10 +1290,11 @@ final class McpServer {
             r.put("shown", shown);
             r.put("tell_user", !shown);
             r.put("hint", shown
-                    ? "The device shows the request and highlights 'extend by 5 minutes'."
+                    ? "The device shows the request and highlights the extend buttons "
+                            + "(5, 15 or 30 minutes)."
                     : "The session window is closed on the device: tell the user in chat "
                             + "that they have to open Settings > MCP and extend.");
-            return result(id, r);
+            return toolReply(id, r);
         } catch (JSONException e) {
             return error(id, -32603, "extend: " + e.getMessage());
         }
@@ -835,6 +1305,18 @@ final class McpServer {
             JSONObject o = new JSONObject();
             o.put("jsonrpc", "2.0");
             o.put("id", id == null ? JSONObject.NULL : id);
+            // both eras: the old clients ignore the field, the code stops caring
+            if (!r.has("resultType")) {
+                r.put("resultType", "complete");
+            }
+            JSONObject meta = r.optJSONObject("_meta");
+            if (meta == null) {
+                meta = new JSONObject();
+                r.put("_meta", meta);
+            }
+            if (!meta.has("io.modelcontextprotocol/serverInfo")) {
+                meta.put("io.modelcontextprotocol/serverInfo", serverInfo());
+            }
             o.put("result", r);
             return o.toString();
         } catch (JSONException e) {
@@ -844,10 +1326,17 @@ final class McpServer {
     }
 
     private static String error(Object id, int code, String message) {
+        return error(id, code, message, null);
+    }
+
+    private static String error(Object id, int code, String message, JSONObject data) {
         try {
             JSONObject e = new JSONObject();
             e.put("code", code);
             e.put("message", message);
+            if (data != null) {
+                e.put("data", data);
+            }
             JSONObject o = new JSONObject();
             o.put("jsonrpc", "2.0");
             o.put("id", id == null ? JSONObject.NULL : id);
@@ -906,7 +1395,7 @@ final class McpServer {
                     }),
             new Tool("zigether_extend", "pairing",
                     "Ask the user for more time in the current session (they see a request "
-                            + "on the device and can extend by 5, 10 or 15 minutes). Answer "
+                            + "on the device and can extend by 5, 15 or 30 minutes). Answer "
                             + "carries shown/tell_user: when shown is false the window is "
                             + "closed and you have to tell the user in chat.",
                     "{\"type\":\"object\",\"properties\":{}}",
@@ -1616,11 +2105,16 @@ final class McpServer {
         }
         JSONArray rtts = new JSONArray();
         int ok = 0;
+        int lastCode = 0;
         for (int i = 0; i < count; i++) {
             int rtt = SeNative.ping(host, 2000);
-            rtts.put(rtt);
+            // a negative value is the engine's error code, not a round trip: keeping it in
+            // rtts made "0 received" look like a 4 ms reply
             if (rtt >= 0) {
+                rtts.put(rtt);
                 ok++;
+            } else {
+                lastCode = rtt;
             }
         }
         boolean icmpAllowed = Diag.icmpAllowed();
@@ -1630,6 +2124,9 @@ final class McpServer {
         r.put("sent", count);
         r.put("loss_percent", (count - ok) * 100 / count);
         r.put("icmp_allowed", icmpAllowed);
+        if (lastCode != 0 && ok == 0) {
+            r.put("ping_code", lastCode);
+        }
         if (!icmpAllowed) {
             // The probe stays available: on a ROM that denies ping sockets to apps it simply
             // cannot answer for the path, and saying so beats reporting a fake 100% loss.
@@ -1904,13 +2401,21 @@ final class McpServer {
 
     private static void respond(OutputStream out, int code, String type, String body)
             throws IOException {
+        respond(out, code, type, body, null);
+    }
+
+    private static void respond(OutputStream out, int code, String type, String body,
+                               String extraHeader) throws IOException {
         byte[] bytes = body.getBytes("UTF-8");
         StringBuilder head = new StringBuilder(160);
         head.append("HTTP/1.1 ").append(code).append(' ').append(reason(code)).append("\r\n")
                 .append("Content-Type: ").append(type).append("\r\n")
                 .append("Content-Length: ").append(bytes.length).append("\r\n")
-                .append("Cache-Control: no-store\r\n")
-                .append("Connection: close\r\n\r\n");
+                .append("Cache-Control: no-store\r\n");
+        if (extraHeader != null) {
+            head.append(extraHeader).append("\r\n");
+        }
+        head.append("Connection: close\r\n\r\n");
         out.write(head.toString().getBytes("UTF-8"));
         out.write(bytes);
         out.flush();
@@ -1932,6 +2437,8 @@ final class McpServer {
                 return "Method Not Allowed";
             case 413:
                 return "Payload Too Large";
+            case 415:
+                return "Unsupported Media Type";
             default:
                 return "Error";
         }

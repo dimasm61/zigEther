@@ -52,7 +52,7 @@ public class McpActivity extends Activity {
     private ImageView ivQr;
     private LinearLayout boxRequests, boxSession;
     private RadioGroup rgRequests, rgDuration;
-    private Button btnStart, btnExtend5, btnExtend10, btnExtend15, btnFinish, btnClose, btnCopy;
+    private Button btnStart, btnExtend5, btnExtend15, btnExtend30, btnFinish, btnClose, btnCopy;
     /** IP currently selected in the access-request list. */
     private String pickedIp = "";
     private List<String> shownReqs = new ArrayList<String>();
@@ -234,9 +234,9 @@ public class McpActivity extends Activity {
         root.addView(durTitle, wrap());
         rgDuration = new RadioGroup(this);
         rgDuration.setOrientation(RadioGroup.HORIZONTAL);
-        addDuration(rgDuration, 5);
-        addDuration(rgDuration, 10);
-        addDuration(rgDuration, 15);
+        addDuration(rgDuration, McpServer.MINUTES_5);
+        addDuration(rgDuration, McpServer.MINUTES_15);
+        addDuration(rgDuration, McpServer.MINUTES_30);
         rgDuration.check(rgDuration.getChildAt(0).getId());
         root.addView(rgDuration, wrap());
 
@@ -293,16 +293,16 @@ public class McpActivity extends Activity {
 
         LinearLayout ext = new LinearLayout(this);
         ext.setOrientation(LinearLayout.HORIZONTAL);
-        btnExtend5 = extendButton(5);
-        btnExtend10 = extendButton(10);
-        btnExtend15 = extendButton(15);
+        btnExtend5 = extendButton(McpServer.MINUTES_5);
+        btnExtend15 = extendButton(McpServer.MINUTES_15);
+        btnExtend30 = extendButton(McpServer.MINUTES_30);
         ext.addView(btnExtend5, new LinearLayout.LayoutParams(0, dp(40), 1f));
         LinearLayout.LayoutParams e10 = new LinearLayout.LayoutParams(0, dp(40), 1f);
         e10.leftMargin = dp(4);
-        ext.addView(btnExtend10, e10);
+        ext.addView(btnExtend15, e10);
         LinearLayout.LayoutParams e15 = new LinearLayout.LayoutParams(0, dp(40), 1f);
         e15.leftMargin = dp(4);
-        ext.addView(btnExtend15, e15);
+        ext.addView(btnExtend30, e15);
         LinearLayout.LayoutParams extLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         extLp.topMargin = dp(6);
