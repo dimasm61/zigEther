@@ -412,6 +412,39 @@ Notes:
 - Plain HTTP, LAN only — do not expose the port to the internet. The only
   protection is the RFC1918 check plus the 5-30-minute window and its key.
 
+### A device that comes and goes
+
+The endpoint only exists while the app is alive: the master switch keeps the
+listener up (and it comes back after a reboot), but a killed app, a flat battery
+or a phone that is simply off means *connection refused*. A client that probes
+its servers at startup therefore sees failures for a device that is fine an hour
+later — and some clients respond by dropping the server and its tools from the
+registry, or by tripping a circuit breaker that also blocks `zigether_pair`.
+
+Configure the server as **on-demand** instead of probing it eagerly. In Hermes
+(`config.yaml`):
+
+```yaml
+mcp_servers:
+  zigether-a40:
+    url: http://192.168.5.109:9701/mcp
+    lazy: true        # tools come from the schema cache; the endpoint is
+                      # connected on the first call, so an offline device never
+                      # fails discovery and never parks the server
+    timeout: 30       # seconds per tool call (default 300)
+    enabled: true
+```
+
+`lazy` needs one successful connect first (it fills the schema cache), so add the
+server while the phone is up. After that the 16 tools stay in the registry even
+with the device switched off, and a call to a sleeping device fails once, with a
+plain transport error, instead of a cascade of "server unreachable" strikes.
+
+For other clients the equivalent is "connect on demand, do not cache the failed
+probe". Where the client has no such mode, leave the app's master switch on: the
+listener then exists for as long as the process does, and only a real app kill
+breaks it.
+
 ---
 
 ## Operational notes
