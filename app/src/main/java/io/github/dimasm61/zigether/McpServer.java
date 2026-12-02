@@ -1108,6 +1108,7 @@ final class McpServer {
                 throw new Exception("limit of " + Profiles.MAX + " profiles reached");
             }
             Profile created = Profiles.create(app);
+            ConfigServer.bumpRevision();
             r.put("created", created.id);
             r.put("name", created.name);
         } else if ("delete".equals(action)) {
@@ -1119,6 +1120,7 @@ final class McpServer {
                 throw new Exception("the last profile is reset, not deleted");
             }
             Profiles.delete(app, id);
+            ConfigServer.bumpRevision();
             r.put("deleted", id);
         }
         JSONArray list = new JSONArray();
@@ -1172,6 +1174,11 @@ final class McpServer {
             return busy;
         }
         Profile p = ProfileForm.save(app, id, f);
+        // the form on screen must show what the agent just wrote
+        ConfigServer.bumpRevision();
+        if (f.containsKey("language")) {
+            ConfigServer.bumpLangVersion();
+        }
         JSONObject r = new JSONObject();
         r.put("ok", true);
         String wantName = f.get("name");
