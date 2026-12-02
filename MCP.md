@@ -8,54 +8,98 @@ sidecar service.
 The endpoint is **off by default**: no port exists until a human turns it on.
 Read [Access model](#access-model) before writing a client.
 
-- Protocol: JSON-RPC 2.0 over plain HTTP (no SSE, no `Mcp-Session-Id`)
-- Endpoint: `http://<device-ip>:<port>/mcp`
+- Transport: JSON-RPC 2.0 over plain HTTP, `POST` only, one request per connection
+- Endpoint: `http://<device-ip>:<port>/mcp` · status: `GET /mcp/status`
 - Ports: `9701`, then `9702`, `9703` if the first one is busy
 - Clients: only loopback and RFC1918 (`10/8`, `172.16/12`, `192.168/16`)
-- Auth: session key in the `X-MCP-Key` header, valid only inside the user's
-  activation window
+- Protocol revisions: `2026-07-28` (modern), `2025-11-25`, `2024-11-05` (legacy)
+- Auth: 12-char session key, valid only inside the window the human opens;
+  passed as the **`key` argument** (the `X-MCP-Key` header is accepted too)
+
+---
+
+## Quick start
+
+1. The human turns the server on: **Settings → MCP for agent → "Allow use of the
+   MCP server"**. Nothing listens before that.
+2. Point your client at `http://<device-ip>:9701/mcp`. No headers, no config
+   beyond the URL: the key arrives at runtime, not from a file.
+3. Call `zigether_pair` — every 5-8 s. It answers `waiting` until the human picks
+   this host on the device and presses *Start configuration session*; then
+   `issued` with `key`, `expires_sec`, `minutes`; or `taken` when another host
+   owns the session.
+4. Pass that key as the `key` argument on **every** other tool, e.g.
+   `{"name":"zigether_state","arguments":{"key":"abcd2345efgh"}}`.
+5. When the window closes the answer flips to `isError: true` with
+   `error: "no_session"` — ask the human for a new session, do not retry blindly.
+
+---
+
+## Protocol versions
+
+The era is decided per request by the `MCP-Protocol-Version` header; a modern
+request must repeat it in `params._meta`. A client that sends neither is served
+the legacy path, byte for byte as before.
+
+| header | `params._meta.protocolVersion` | result |
+|---|---|---|
+| absent | absent | **legacy**: `initialize` handshake, `-32001`/`-32002` gates, `Mcp-Method` not required |
+| absent | present | `400` + `-32020` — the header is mandatory when the body states a version |
+| `2026-07-28` | same | **modern**: `server/discover`, `_meta` required, `isError` gates, `404` for unknown methods |
+| `2026-07-28` | absent | `400` + `-32602` — `_meta.{protocolVersion, clientCapabilities}` is required |
+| any | different | `400` + `-32020` |
+| newer than `2026-07-28`, or not a date | — | `400` + `-32022` with `data.supported` |
+
+Modern requests must also carry `Mcp-Method` (equal to `method`) and, for
+`tools/call`, `Mcp-Name` (equal to `params.name`). A mismatch or a missing header
+is `400` + `-32020`. Non-ASCII values travel as `=?base64?…?=`.
+
+`initialize` with `protocolVersion` `2026-07-28` is answered with `-32022`: the
+modern client does not shake hands, it sends `_meta` (and gets `instructions`
+from `server/discover`, which is the only other place they are handed out).
+
+Every result — both eras — carries `resultType: "complete"` and
+`_meta["io.modelcontextprotocol/serverInfo"] = {name:"zigether", version:<app version>}`.
+`tools/list` and `server/discover` carry `ttlMs: 0`, `cacheScope: "private"`:
+there is no list invalidation, and the window state inside goes stale at once.
 
 ---
 
 ## Access model
 
 Four levels, all enforced server-side. The UI that opens them lives on the
-device: **Settings -> MCP for agent** (there is no MCP button in the header any
+device: **Settings → MCP for agent** (there is no MCP button in the header any
 more).
 
-| master switch | session | `tools/list` | `tools/call` | `zigether_pair` |
-|---|---|---|---|---|
-| off | — | no listener at all | — | — |
-| on | none | yes, `activated: false` | `-32001` | `{"state":"waiting"}` |
-| on | pairing done | yes, `activated: true` | yes, key + caller IP | `{"state":"issued", key}` |
-| on | issued to another host | yes | `-32002` `key issued to <ip>` | `{"state":"taken", holder}` |
+| master switch | session | `tools/list` | `tools/call` (modern) | `tools/call` (legacy) | `zigether_pair` |
+|---|---|---|---|---|---|
+| off | — | no listener at all | — | — | — |
+| on | none | yes, `activated: false` | `isError`, `error:"no_session"` | `-32001` | `{"state":"waiting"}` |
+| on | pairing done | yes, `activated: true` | yes | yes | `{"state":"issued", key}` |
+| on | issued to another host | yes | `isError`, `error:"key_issued_to"`, `holder` | `-32002 key issued to <ip>` | `{"state":"taken", holder}` |
 
-- **Master switch** — *Settings -> MCP for agent -> "Allow use of the MCP
-  server"* (`mcpAtStart`). It is an app setting, not part of a profile. Turning
-  it off closes the port immediately.
+- **Master switch** — an app setting (`mcpAtStart`), not part of a profile.
+  Turning it off closes the port immediately.
 - **Pairing** — the human opens the same screen, sees the hosts that called
-  `zigether_pair` in the last 20 seconds, picks one, chooses **5, 10 or 15
+  `zigether_pair` in the last 20 seconds, picks one, chooses **5, 15 or 30
   minutes** and presses *Start configuration session*. The key is issued to that
   address only.
-- **Key** — 12 chars, returned by `zigether_pair` (`state: issued`), required by
-  `tools/call` as `X-MCP-Key`. A call carrying the right key from a *different*
-  address is refused with `-32002 ... key issued to <ip>`; loopback is exempt so
-  a local test (`adb shell ... nc 127.0.0.1 9701`) still works.
+- **Key** — 12 chars from `zigether_pair` (`state: issued`). It is **not** in
+  `initialize`, `tools/list` or `server/discover` any more: those answers reach
+  any LAN host, so the key never travels there.
 - **Session window** — while a session runs, the status line of the app shows
   `MCP 3:12 •`; the MCP screen becomes the session window (agent address, action
-  log, extend 5/10/15, finish session, close window). Closing the window keeps
-  the session; *Finish session* ends it.
-- **Web page** — while a session is live the QR page is read-only: it shows a
-  banner and refuses `save`, `connect`, `disconnect`, `newprofile`,
-  `delprofile`, `profile` with `{"ok":false,"err":"..."}`.
+  log — including the agent's own `clientInfo` name — extend 5/15/30, finish
+  session, close window). Closing the window keeps the session; *Finish session*
+  ends it.
+- **Web page** — while a session is live the QR page is read-only.
 
 ### How the agent learns the key
 
 1. `tools/list` works without a session and tells the agent to pair.
-2. Call `zigether_pair` every 5-8 seconds. It answers `waiting` until the human
-   starts a session, then `issued` with the key, or `taken` when the session
-   belongs to another host.
-3. Send `X-MCP-Key` on every `tools/call`.
+2. Call `zigether_pair` every 5-8 seconds until `issued`.
+3. Pass `key` in the arguments of every other tool. If both the argument and the
+   `X-MCP-Key` header are present they must match, otherwise `bad_key`.
 4. Call `zigether_extend` before the session runs out. The answer carries
    `shown` (was the session window on screen) and `tell_user`: when `shown` is
    false the window is closed and the agent has to ask the human in chat.
@@ -63,105 +107,141 @@ more).
 The app log keeps the same trail:
 
 ```
-McpServer: window open for 5 min, key <key>, paired to <ip>, url http://<ip>:<port>/mcp
-McpServer: window extended by 5 min
+McpServer: window open for 15 min, key <key>, paired to <ip>, url http://<ip>:<port>/mcp
+McpServer: agent hermes/0.9.2
+McpServer: window extended by 30 min
 McpServer: window closed (timeout)
 ```
 
 ---
 
-## Smoke test
+## Transport rules
 
-`GET /mcp` answers a one-line status JSON, no auth:
+| request | answer |
+|---|---|
+| `POST /mcp` with `Content-Type: application/json` | served |
+| `POST /mcp` with any other content type (modern era) | `415` — a `text/plain` body is sent by browsers without a CORS preflight |
+| `GET` / `DELETE /mcp` | `405` + `Allow: POST` (the 2026-07-28 transport has no standalone stream) |
+| `GET /mcp/status` | `200`, one-line status JSON, no auth, no window |
+| unknown method, modern era | HTTP `404` + `-32601` |
+| unknown method, legacy era | HTTP `200` + `-32601` |
+| `notifications/*` | `202`, empty body |
+| body over 64 KB | `413` |
+| `Origin` present and not this device (`null`, another host) | `403` + log line `rejected origin <value> from <ip>`; no `Origin` (agents, curl, SDKs) is the normal case and is served |
+| client address not RFC1918 | `403` |
+| other path | `404` |
+
+`/mcp/status` is the smoke test:
 
 ```bash
-curl -s http://192.168.1.50:9701/mcp
-# {"server":"zigether","endpoint":"/mcp","activated":false,"left_sec":0,"tools":12}
+curl -s http://192.168.1.50:9701/mcp/status
+# {"server":"zigether","version":"0.1","endpoint":"/mcp","status":"/mcp/status",
+#  "protocols":["2026-07-28","2025-11-25","2024-11-05"],
+#  "activated":false,"left_sec":0,"tools":16}
 ```
 
-Full handshake (any JSON-RPC client works; `curl` shown for clarity):
+Legacy handshake and call (any JSON-RPC client works; `curl` shown for clarity):
 
 ```bash
 BASE=http://192.168.1.50:9701/mcp
 
-# 1. handshake - returns session.key when a window is open
 curl -s -X POST "$BASE" -H 'Content-Type: application/json' -d '{
   "jsonrpc":"2.0","id":1,"method":"initialize",
   "params":{"protocolVersion":"2024-11-05","capabilities":{},
             "clientInfo":{"name":"my-agent","version":"1"}}}'
 
-# 2. some clients send this right after initialize; the server answers 202
-curl -s -X POST "$BASE" -H 'Content-Type: application/json' -d '{
-  "jsonrpc":"2.0","method":"notifications/initialized"}'
-
-# 3. what is available
 curl -s -X POST "$BASE" -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
 
-# 4. call a tool (key from step 1)
 curl -s -X POST "$BASE" -H 'Content-Type: application/json' \
-  -H 'X-MCP-Key: <session.key>' \
   -d '{"jsonrpc":"2.0","id":3,"method":"tools/call",
-       "params":{"name":"zigether_state","arguments":{}}}'
+       "params":{"name":"zigether_state","arguments":{"key":"<from pair>"}}}'
 ```
 
-`initialize` response shape:
+A modern request, same call:
 
-```json
-{"jsonrpc":"2.0","id":1,"result":{
-  "protocolVersion":"2024-11-05",
-  "capabilities":{"tools":{"listChanged":false}},
-  "serverInfo":{"name":"zigether","version":"1.0"},
-  "instructions":"...",
-  "activated":true,
-  "session":{"activated":true,"left_sec":287,"key":"abcd2345efgh",
-             "url":"http://192.168.1.50:9701/mcp","agent_connected":false}}}
+```bash
+curl -s -X POST "$BASE" -H 'Content-Type: application/json' \
+  -H 'MCP-Protocol-Version: 2026-07-28' \
+  -H 'Mcp-Method: tools/call' -H 'Mcp-Name: zigether_state' \
+  -d '{"jsonrpc":"2.0","id":3,"method":"tools/call",
+       "params":{"name":"zigether_state","arguments":{"key":"<from pair>"},
+                 "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28",
+                          "io.modelcontextprotocol/clientCapabilities":{},
+                          "io.modelcontextprotocol/clientInfo":{"name":"my-agent","version":"1"}}}}'
 ```
 
-`tools/call` response shape:
+Response shapes:
 
 ```json
 {"jsonrpc":"2.0","id":3,"result":{
   "content":[{"type":"text","text":"{ ...pretty JSON of the same data... }"}],
   "structuredContent":{"state":"CONNECTED","ip":"10.10.8.43","net":"10.10.8.0/24"},
-  "isError":false}}
+  "isError":false,
+  "resultType":"complete",
+  "_meta":{"io.modelcontextprotocol/serverInfo":{"name":"zigether","version":"0.1"}}}}
+```
+
+```json
+{"jsonrpc":"2.0","id":4,"result":{
+  "content":[{"type":"text","text":"No MCP session. Ask the user to open Settings > MCP ..."}],
+  "structuredContent":{"error":"no_session","hint":"No MCP session. Ask the user ..."},
+  "isError":true,"resultType":"complete",
+  "_meta":{"io.modelcontextprotocol/serverInfo":{"name":"zigether","version":"0.1"}}}}
 ```
 
 Use `structuredContent` when your client understands it, the `text` copy
-otherwise. A tool that fails internally still answers `200` with
-`isError: true` and the message in `content[0].text`.
+otherwise. A tool that fails internally answers `200` with `isError: true` and
+`structuredContent: {error:"tool_failed", message:"..."}`.
 
 ---
 
 ## Errors
 
-| code | meaning | what to do |
-|---|---|---|
-| `-32001` | no MCP session | ask the human to open *Settings -> MCP*, pick this host and press *Start configuration session*; then call `zigether_pair` |
-| `-32002` | `X-MCP-Key` missing/stale, or the key belongs to another IP | call `zigether_pair` again; if the answer is `taken`, another host owns the session |
-| `-32601` | unknown method | only `initialize`, `tools/list`, `tools/call`, `ping` (+ `notifications/*`) exist |
-| `-32602` | unknown tool name | see `tools/list` |
-| `-32603` | server-side encode/initialise failure | retry once, then read `zigether_logs` |
-| `-32700` | body is not JSON | fix the request |
-| HTTP `403` | client address is not RFC1918 | connect from the LAN, not through a public proxy |
-| HTTP `404` | wrong path | the only endpoint is `/mcp` |
-| HTTP `413` | body over 64 KB | trim the argument |
-| connection refused | listener down | master switch off, app not running, or window expired with the switch off |
+Business refusals are **results** in the modern era (`isError: true`) so the model
+sees them; protocol errors are JSON-RPC errors, and a client MAY hide those from
+the model.
+
+| modern `structuredContent.error` | legacy code | meaning | what to do |
+|---|---|---|---|
+| `no_session` | `-32001` | nobody opened a window | ask the human to open *Settings → MCP*, pick this host and press *Start configuration session*; then call `zigether_pair` |
+| `bad_key` | `-32002` | key missing, stale, or argument ≠ header | call `zigether_pair` again |
+| `key_issued_to` (+`holder`) | `-32002` | the window belongs to another host | finish that session or start a new one for this address |
+| `tool_failed` | `200` + `isError` | the tool itself refused or threw; `message` says why | read `message`, then `zigether_logs` |
+
+| code / status | meaning |
+|---|---|
+| `-32020` + `400` | `Mcp-Method` / `Mcp-Name` missing or disagreeing with the body, or `MCP-Protocol-Version` ≠ `_meta.protocolVersion` |
+| `-32022` + `400` | unsupported protocol version (`data.supported` lists what we speak) |
+| `-32601` + `404`/`200` | unknown method (`initialize`, `server/discover`, `tools/list`, `tools/call`, `ping`, `notifications/*`) |
+| `-32602` | malformed `params`, or an unknown tool name |
+| `-32603` | server-side encode/initialise failure — retry once, then `zigether_logs` |
+| `-32700` | body is not JSON |
+| HTTP `403` | not RFC1918, or a foreign `Origin` |
+| HTTP `404` | wrong path (only `/mcp`, `/mcp/status`) |
+| HTTP `405` | `GET`/`DELETE` on `/mcp` — `POST` only |
+| HTTP `413` | body over 64 KB |
+| HTTP `415` | no `Content-Type: application/json` (modern era) |
+| connection refused | listener down: master switch off, app not running, or window expired with the switch off |
+
+`ping` is answered in both eras for compatibility but is not advertised in
+`capabilities`: 2026-07-28 removed it from the protocol.
 
 ---
 
 ## Tools
 
-Sixteen tools in four categories (`pairing`, `read-only`, `mutation`, `diagnostics`).
-Every one works with the tunnel **down** unless stated - diagnosis usually happens
-before connecting.
+Sixteen tools in four categories (`pairing`, `read-only`, `mutation`,
+`diagnostics`). Every tool except `zigether_pair` and `zigether_extend` takes the
+`key` argument. All work with the tunnel **down** unless stated — diagnosis
+usually happens before connecting.
 
 ### Pairing
 
 | tool | what it does |
 |---|---|
-| `zigether_pair` | ask for the key: `waiting` / `issued` (+ key, expires_sec) / `taken` (+ holder). Outside both gates, LAN only. Poll every 5-8 s. |
-| `zigether_extend` | ask the human for more time; the answer says whether the request is on screen (`shown`) or the agent must say it in chat (`tell_user`) |
+| `zigether_pair` | ask for the key: `waiting` / `issued` (+ `key`, `expires_sec`, `minutes`) / `taken` (+ `holder`). Outside both gates; no `key` argument. Poll every 5-8 s. |
+| `zigether_extend` | ask the human for more time; the answer says whether the request is on screen (`shown`) or the agent must say it in chat (`tell_user`). No `key` argument. |
 
 ### Profiles
 
@@ -176,8 +256,6 @@ before connecting.
 | tool | returns |
 |---|---|
 | `zigether_state` | `state`, `s`, `connected`, `detail`, `label`, `ip`, `prefix`, `net`, `ip_mode`, `gateway`, `dns`, `split_tunnel`, `split_net`, `routes_requested[]`, `rx`, `tx`, `rx_speed`, `tx_speed`, `mcp{activated,left_sec,agent_connected,last_tool,last_from}` |
-| `zigether_get_profile` | all stored fields **except** the password, plus `password_set: true|false` |
-| `zigether_set_profile` | writes the fields present in `arguments` and returns the profile now in effect |
 | `zigether_connect` | `{ok:true}` or `{ok:false,error:"need_permission",hint:"..."}` |
 | `zigether_disconnect` | `{ok:true}` |
 | `zigether_logs` | `{lines, text}` — in-memory tail (up to 400 lines) of the app log, plus `agent_connected`, `last_call_at` |
@@ -187,7 +265,7 @@ value copied from either is valid in the other. Booleans are real booleans,
 `ipMode` is `"dhcp"` / `"static"`, UDP acceleration is inverted (`noUdp`):
 
 ```json
-{"server":"vpn.example.com","port":443,"hub":"VPN","user":"tv",
+{"key":"abcd2345efgh","server":"vpn.example.com","port":443,"hub":"VPN","user":"tv",
  "password":"","ipMode":"static","staticIp":"10.10.8.40",
  "staticMask":"255.255.255.0","staticGw":"","maxConn":1,
  "halfDuplex":false,"compress":false,"noUdp":true,"reconnect":true,
@@ -208,6 +286,7 @@ password is never returned by any tool.
 | `zigether_ping` | `host`, `count` (1–10, default 3) | `host`, `resolved`, `tunnel_up`, `rtts[]`, `received`, `sent`, `loss_percent`, `hint?` | ICMP through the routing the device currently has — works before connect; `host:"gateway"` pings the VPN gateway |
 | `zigether_tcp_probe` | `host`, `port`, `timeout_ms` (default 3000) | `ok`, `ms`, `remote` or `error` | ICMP is often filtered; a TCP handshake answers "is the service reachable" (SMB 445/139, SSH, RDP) |
 | `zigether_server_check` | `host?`, `port?` (defaults: profile) | `addresses[]`, `ok`, `ms`, `resolve_error?` | "is the VPN server alive at all" before blaming the tunnel |
+| `zigether_http` | `url`, `method` (GET/HEAD/POST), `timeout_ms`, `max_bytes` (≤8192) | `ok`, `url`, `status?`, `ms`, `bytes?`, `content_type?`, `body?`, `error?` | application-layer reachability through the current route; **not** a bandwidth meter (it stops at 8 KB) |
 | `zigether_arp` | — | `entries[{ip,mac,device,flags}]` or `error` + `note` | who is actually on the directly attached segments |
 
 ---
@@ -250,6 +329,20 @@ With `ip_mode: "static"` compare against the profile (`zigether_get_profile`).
 `zigether_tcp_probe`, not `ping`: a handshake is what the client actually needs.
 `zigether_server_check` for the VPN server itself.
 
+### Throughput
+
+There is no bandwidth tool over MCP, on purpose: a single 8 KB `zigether_http`
+fetch measures a TCP burst, not a channel. Live rates are in `zigether_state`
+(`rx_speed`, `tx_speed`, bytes per second) — read them while a transfer runs, or
+after it finishes for the app's own moving average.
+
+The honest number comes from the app's **Diagnostics** screen: *Allow transfer
+test* opens a listener inside the tunnel, the second client enters the peer's VPN
+address and presses *TEST* — each direction transfers a payload with a CRC check
+and reports Mbps. That test needs two devices and a human; drive it over adb
+(`am start ... --ez diag true`) or describe it to the user, and read the result
+from `zigether_logs` / the screen.
+
 ---
 
 ## Honesty contract
@@ -274,7 +367,7 @@ diagnostics knowledge lives.
 
 ## Metrics
 
-*Settings -> Metrics* opens a Prometheus exposition on **port 9710** (MCP uses
+*Settings → Metrics* opens a Prometheus exposition on **port 9710** (MCP uses
 9701-9703, the QR session 9801-9899). `GET /metrics`, LAN only, no auth, off by
 default. `zigether_state` reports `metrics: {enabled, port, url, names}` so an
 agent can point a scraper at it:
@@ -307,12 +400,12 @@ nothing else:
 
 Notes:
 
-- The URL is **stable** across sessions; the session key is not, so it is taken
-  from `initialize` at runtime rather than stored in the config.
+- The URL is **stable** across sessions; the key is not, so it travels in the
+  `key` argument, taken from `zigether_pair` at runtime.
 - No SSE: a client that insists on `Accept: text/event-stream` with an
   event-framed response body will not work against this endpoint.
 - Plain HTTP, LAN only — do not expose the port to the internet. The only
-  protection is the RFC1918 check plus the 5/10-minute window and its key.
+  protection is the RFC1918 check plus the 5-30-minute window and its key.
 
 ---
 
@@ -324,9 +417,10 @@ Notes:
   restarted (boot receiver) — the window still has to be opened by hand.
 - Each request runs on its own thread, so a slow `ping`/`tcp_probe` does not
   block others.
-- Tool calls are logged as `McpServer: call <tool> ok from <ip>`; the window and
-  listener transitions are logged too.
-- The `MCP` button is the only way to open a window from the UI. During
+- Tool calls are logged as `McpServer: call <tool> ok from <ip>` (never with
+  arguments); modern clients leave `McpServer: agent <name>/<version>` on their
+  first request.
+- The MCP screen is the only way to open a window from the UI. During
   development it can be tapped over adb like any other control.
 - A device reachable only through `adb forward` will drop the forward when the
   VPN connects (adb's sockets follow the default network) — re-create it after
