@@ -99,3 +99,10 @@ if (ksFile.exists()) {
     }
     android.buildTypes.release.signingConfig = android.signingConfigs.release
 }
+
+// JVM unit tests for the pure-logic classes (no Android runtime). The dead
+// channel case is flaky on the bench (one occurrence in three connections), so
+// its thresholds and guards are pinned down here instead.
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}

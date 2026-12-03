@@ -42,7 +42,8 @@ final class Profiles {
             "ipv6", "ipv6Dhcp", "ipv6Addr", "ipv6Prefix", "ipv6Gw", "ipv6Dns1", "ipv6Dns2",
             "ipv6RouteMode", "include6", "exclude6",
             "appMode", "appsAllow", "appsBlock", "autoAllow", "autoBlock",
-            "innerMac", "randomMacPerConnect"};
+            "innerMac", "randomMacPerConnect",
+            "deadWindowSec", "deadCooldownSec", "deadMaxHeals"};
 
     private Profiles() {
     }
@@ -166,6 +167,12 @@ final class Profiles {
         p.autoBlock = orEmpty(s.getString(id + ".autoBlock", ""));
         p.innerMac = orEmpty(s.getString(id + ".innerMac", ""));
         p.randomMacPerConnect = s.getBoolean(id + ".randomMacPerConnect", false);
+        p.deadWindowSec = Math.max(10, Math.min(600,
+                s.getInt(id + ".deadWindowSec", Profile.DEAD_WINDOW_SEC_DEFAULT)));
+        p.deadCooldownSec = Math.max(10, Math.min(1800,
+                s.getInt(id + ".deadCooldownSec", Profile.DEAD_COOLDOWN_SEC_DEFAULT)));
+        p.deadMaxHeals = Math.max(1, Math.min(10,
+                s.getInt(id + ".deadMaxHeals", Profile.DEAD_MAX_HEALS_DEFAULT)));
         if (!fresh) {
             // keep the legacy pair truthful for old readers
             p.splitTunnel = p.routingMode == Profile.ROUTE_ONLY;
@@ -254,6 +261,9 @@ final class Profiles {
         e.putString(p.id + ".autoBlock", p.autoBlock);
         e.putString(p.id + ".innerMac", p.innerMac);
         e.putBoolean(p.id + ".randomMacPerConnect", p.randomMacPerConnect);
+        e.putInt(p.id + ".deadWindowSec", p.deadWindowSec);
+        e.putInt(p.id + ".deadCooldownSec", p.deadCooldownSec);
+        e.putInt(p.id + ".deadMaxHeals", p.deadMaxHeals);
         // the legacy pair follows the routing mode, so a page/tool from before
         // the Extended screen still reads what the profile really does
         e.putBoolean(p.id + ".splitTunnel", p.routingMode == Profile.ROUTE_ONLY);
@@ -303,6 +313,12 @@ final class Profiles {
         p.name = "profile-" + n;
         p.autoconnect = false;
         copyExtended(load(c, activeId(c)), p);
+        // The dead-channel numbers are a tuning knob, not part of "the same
+        // network" set: a new profile starts from the defaults, while Duplicate
+        // (PROF-16) keeps the source's values on purpose.
+        p.deadWindowSec = Profile.DEAD_WINDOW_SEC_DEFAULT;
+        p.deadCooldownSec = Profile.DEAD_COOLDOWN_SEC_DEFAULT;
+        p.deadMaxHeals = Profile.DEAD_MAX_HEALS_DEFAULT;
         save(c, p);
         setActive(c, id);
         LogSink.i("Profiles", "created " + id + " (" + p.name + ")");
@@ -331,6 +347,9 @@ final class Profiles {
         dst.autoBlock = src.autoBlock;
         dst.innerMac = src.innerMac;
         dst.randomMacPerConnect = src.randomMacPerConnect;
+        dst.deadWindowSec = src.deadWindowSec;
+        dst.deadCooldownSec = src.deadCooldownSec;
+        dst.deadMaxHeals = src.deadMaxHeals;
     }
 
     /**

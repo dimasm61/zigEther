@@ -81,6 +81,18 @@ public final class Profile {
     /** true = fresh random MAC per connect (the old engine behaviour, TO-15). */
     public boolean randomMacPerConnect = false;
 
+    /** Dead channel watchdog, per profile: a tunnel that stays CONNECTED and
+     *  receives not a single byte for {@code deadWindowSec} is dead (the hub
+     *  keeps a session it no longer feeds). Recovery is a reconnect, at most
+     *  once per {@code deadCooldownSec} and at most {@code deadMaxHeals} times
+     *  per dead streak; after that the app says so instead of looping. */
+    public static final int DEAD_WINDOW_SEC_DEFAULT = 45;
+    public static final int DEAD_COOLDOWN_SEC_DEFAULT = 120;
+    public static final int DEAD_MAX_HEALS_DEFAULT = 2;
+    public int deadWindowSec = DEAD_WINDOW_SEC_DEFAULT;
+    public int deadCooldownSec = DEAD_COOLDOWN_SEC_DEFAULT;
+    public int deadMaxHeals = DEAD_MAX_HEALS_DEFAULT;
+
     /** One TCP connection is what the desktop client uses and what the
      *  zig stack handles best: with 4 parallel connections a 10 MB transfer
      *  stalls after ~6 MB (measured on the three test devices). */
@@ -179,7 +191,8 @@ public final class Profile {
                 + " inc4=[" + include4 + "] exc4=[" + exclude4 + "]"
                 + " appMode=" + appModeName(appMode)
                 + " ipv6=" + ipv6 + " mac=" + (randomMacPerConnect ? "random" : "stable")
-                + (innerMac.isEmpty() ? "" : "(" + innerMac + ")");
+                + (innerMac.isEmpty() ? "" : "(" + innerMac + ")")
+                + " deadChannel=" + deadWindowSec + "s/" + deadCooldownSec + "s/" + deadMaxHeals;
     }
 
     /** "all" / "only" / "except" — for logs and the MCP state. */

@@ -313,4 +313,9 @@
     <string name="ext_pick_counter">%1$d개 표시 · %2$d개 선택됨</string>
     <string name="ext_pick_popular">인기 앱 선택</string>
     <string name="ext_pick_reset_auto">자동 선택 초기화</string>
+    <string name="ext_sec_dead">죽은 채널</string>
+    <string name="ext_dead_window">무수신, 초</string>
+    <string name="ext_dead_cooldown">간격, 초</string>
+    <string name="ext_dead_heals">시도 횟수</string>
+    <string name="ext_dead_hint">연결 상태에서 「무수신」초 동안 아무것도 받지 못하면 → 재연결. 「간격」초 이상 띄우고, 연속 최대 「시도 횟수」회.</string>
 </resources>

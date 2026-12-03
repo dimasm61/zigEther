@@ -35,6 +35,8 @@ final class MetricsServer {
     /** What /metrics exports; the MCP tool description names the same list. */
     static final String[] METRIC_NAMES = {
             "zigether_up", "zigether_tunnel_state", "zigether_reconnects_total",
+            "zigether_dead_channel_heals_total",
+            "zigether_dead_channel_giveups_total",
             "zigether_errors_total", "zigether_rx_bytes_total", "zigether_tx_bytes_total",
             "zigether_process_resident_bytes", "zigether_process_cpu_seconds_total"};
 
@@ -226,6 +228,12 @@ final class MetricsServer {
         counter(sb, "zigether_reconnects_total",
                 "Automatic reconnects since the process started",
                 profile, SeVpnService.sReconnectsTotal);
+        counter(sb, "zigether_dead_channel_heals_total",
+                "Tunnels recovered from \"CONNECTED but no inbound traffic\"",
+                profile, SeVpnService.sDeadChannelHealsTotal);
+        counter(sb, "zigether_dead_channel_giveups_total",
+                "Dead channels the app stopped recovering (reconnects did not help)",
+                profile, SeVpnService.sDeadChannelGiveupsTotal);
         counter(sb, "zigether_errors_total",
                 "Failed connection attempts since the process started",
                 profile, SeVpnService.sErrorsTotal);

@@ -313,4 +313,9 @@
     <string name="ext_pick_counter">แสดง %1$d รายการ · เลือกไว้ %2$d รายการ</string>
     <string name="ext_pick_popular">เลือกแอปยอดนิยม</string>
     <string name="ext_pick_reset_auto">รีเซ็ตการเลือกอัตโนมัติ</string>
+    <string name="ext_sec_dead">ช่องสัญญาณตาย</string>
+    <string name="ext_dead_window">เงียบ, วินาที</string>
+    <string name="ext_dead_cooldown">ระยะห่าง, วินาที</string>
+    <string name="ext_dead_heals">จำนวนครั้ง</string>
+    <string name="ext_dead_hint">เชื่อมต่ออยู่แต่ไม่มีข้อมูลเข้ามา «เงียบ» วินาที → เชื่อมต่อใหม่ ห่างกันไม่น้อยกว่า «ระยะห่าง» วินาที และไม่เกิน «จำนวนครั้ง» ครั้งต่อรอบ</string>
 </resources>

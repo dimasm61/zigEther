@@ -16,6 +16,7 @@ import android.net.VpnService;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
 
 /**
  * VPN engine host: owns the libsoftether client and the Android tun interface.
@@ -56,6 +57,15 @@ public class SeVpnService extends VpnService {
     /** No native progress for this long while CONNECTING -> abandon and retry. */
     private static final int CONNECT_STALL_MS = 45000;
     private static final int WATCHDOG_TICK_MS = 5000;
+    /** A tunnel that stays CONNECTED without a single inbound byte for this
+     *  long is dead (a healthy session always trickles keepalives). */
+    private static final long DEAD_CHANNEL_WINDOW_MS = 45000;
+    /** Gap between two automatic recoveries, and the healthy time that gives
+     *  the recovery budget back. */
+    private static final long DEAD_CHANNEL_COOLDOWN_MS = 120000;
+    /** Stop recovering (and tell the user) after this many dead streaks. */
+    private static final int DEAD_CHANNEL_MAX_HEALS = 2;
+
     /** Last time the native side reported progress; ticks the connect watchdog. */
     private static volatile long sLastProgress = System.currentTimeMillis();
 
@@ -68,6 +78,12 @@ public class SeVpnService extends VpnService {
 
     /** Monotonic counters behind /metrics: they survive disconnect and reconnect. */
     public static volatile long sReconnectsTotal = 0;
+    /** Automatic recoveries of a dead channel (tunnel up, nothing inbound). */
+    public static volatile long sDeadChannelHealsTotal = 0;
+    /** How often the recoveries did not stick and the app had to give up. */
+    public static volatile long sDeadChannelGiveupsTotal = 0;
+    /** Wall clock of the newest dead-channel event (0 = never). */
+    public static volatile long sDeadChannelLastAt = 0;
     public static volatile long sErrorsTotal = 0;
     public static volatile long sRxTotal = 0;
     public static volatile long sTxTotal = 0;
@@ -108,6 +124,9 @@ public class SeVpnService extends VpnService {
     private volatile Thread loopThread = null;
     private volatile boolean stopRequested = false;
     private volatile int lastNativeState = -1;
+    /** Detects "CONNECTED but nothing comes back" and asks for a recovery. */
+    private final DeadChannelWatchdog deadChannel = new DeadChannelWatchdog(
+            DEAD_CHANNEL_WINDOW_MS, DEAD_CHANNEL_COOLDOWN_MS, DEAD_CHANNEL_MAX_HEALS);
     private volatile long lastPktsSent = -1;
     private volatile long lastPktsRecv = -1;
     private long speedTxBase = -1;
@@ -262,6 +281,10 @@ public class SeVpnService extends VpnService {
         refreshLocale();
         String action = intent != null ? intent.getAction() : null;
         LogSink.i(TAG, "onStartCommand action=" + action + " startId=" + startId);
+        if (ACTION_CONNECT.equals(action) || ACTION_DISCONNECT.equals(action)) {
+            // A user action starts a new streak: give the recovery budget back.
+            deadChannel.reset();
+        }
         if (ACTION_DISCONNECT.equals(action)) {
             disconnectAsync();
             return START_NOT_STICKY;
@@ -385,6 +408,10 @@ public class SeVpnService extends VpnService {
                 ? pending : Profiles.load(this, sProfileId);
         LogSink.i(TAG, "connect: " + p.describe()
                 + (p == pending ? " (unsaved form values)" : ""));
+        // The dead-channel thresholds live in the profile (Extended parameters):
+        // dial this session's watchdog in before the first sample can arrive.
+        deadChannel.configure(p.deadWindowSec * 1000L, p.deadCooldownSec * 1000L,
+                p.deadMaxHeals);
         if (p.server.trim().isEmpty()) {
             fail(str(R.string.err_no_server));
             return;
@@ -744,14 +771,14 @@ public class SeVpnService extends VpnService {
      * One policy for every unexpected drop: config errors do not come here.
      * The user's "Disconnect" cancels the pending attempt.
      */
-    private void reconnect(String reason) {
+    private boolean reconnect(String reason) {
         sReconnectsTotal++;
         Profile p = Profiles.load(this, sProfileId == null || sProfileId.isEmpty()
                 ? Profiles.activeId(this) : sProfileId);
         if (stopRequested || !autoRestart || !p.reconnect) {
             LogSink.i(TAG, "no reconnect (" + reason + "): stop=" + stopRequested
                     + " auto=" + autoRestart + " pref=" + p.reconnect);
-            return;
+            return false;
         }
         int idx = Math.min(reconnectAttempt, BACKOFF_SEC.length - 1);
         int delay = BACKOFF_SEC[idx];
@@ -761,11 +788,46 @@ public class SeVpnService extends VpnService {
         updateNotification();
         handler.removeCallbacks(reconnectTask);
         handler.postDelayed(reconnectTask, delay * 1000L);
+        return true;
     }
 
     private void cancelReconnect() {
         handler.removeCallbacks(reconnectTask);
         reconnectAttempt = 0;
+    }
+
+    /**
+     * Recover a dead channel the way a manual Disconnect + Connect does: the hub
+     * keeps a session it no longer feeds, and only a new one starts getting
+     * traffic again. The inner MAC stays as it is - the neighbours' ARP entries
+     * are the very thing the stable MAC exists for (T8/TO-16).
+     */
+    private void healDeadChannel() {
+        sDeadChannelHealsTotal++;
+        sDeadChannelLastAt = System.currentTimeMillis();
+        LogSink.e(TAG, "dead channel: no inbound byte for " + (deadChannel.windowMs() / 1000)
+                + " s while CONNECTED, reconnect " + deadChannel.heals()
+                + "/" + deadChannel.maxHeals());
+        long h = handle;
+        if (h != 0) {
+            requestStopIfOwned();
+            shutdown(h, false);
+        }
+        reconnectAttempt = 0;   // the user is waiting: first attempt without backoff
+        if (!reconnect("dead channel")) {
+            // Reconnect is switched off for this profile or the user asked to
+            // stop: never leave a shut-down client behind a "CONNECTED" label.
+            failDeadChannel();
+        }
+    }
+
+    /** The recoveries did not stick: say it plainly instead of looping forever. */
+    private void failDeadChannel() {
+        sDeadChannelGiveupsTotal++;
+        sDeadChannelLastAt = System.currentTimeMillis();
+        LogSink.e(TAG, "dead channel: giving up (budget of " + deadChannel.maxHeals()
+                + " reconnect(s) is spent, or reconnects are switched off)");
+        fail(str(R.string.st_dead_channel));
     }
 
 
@@ -973,6 +1035,12 @@ public class SeVpnService extends VpnService {
         if (state == STATE_ERROR) {
             sErrorsTotal++;
         }
+        if (sState == STATE_CONNECTED && state != STATE_CONNECTED) {
+            SeVpnService live = sInstance;
+            if (live != null) {
+                live.deadChannel.sessionLost();
+            }
+        }
         sState = state;
         sDetail = detail;
         LogSink.i(TAG, "state=" + stateName(state) + " :: " + detail);
@@ -1026,6 +1094,15 @@ public class SeVpnService extends VpnService {
                 if (ns != lastNativeState) {
                     lastNativeState = ns;
                     LogSink.i(TAG, "native state -> " + nativeStateName(ns));
+                }
+                // Dead channel: CONNECTED, yet not one inbound byte for a whole
+                // window. Ask the watchdog; it holds the budget and the cooldown.
+                int act = deadChannel.observe(SystemClock.elapsedRealtime(),
+                        sState == STATE_CONNECTED, sRx);
+                if (act == DeadChannelWatchdog.HEAL) {
+                    healDeadChannel();
+                } else if (act == DeadChannelWatchdog.GIVE_UP) {
+                    failDeadChannel();
                 }
             } catch (Throwable t) {
                 LogSink.e(TAG, "ticker", t);

@@ -54,6 +54,8 @@ public class ExtendedParamsActivity extends Activity {
     private EditText etIpv6Addr, etIpv6Prefix, etIpv6Gw, etIpv6Dns1, etIpv6Dns2,
             etInc6, etExc6;
     private TextView tvIpv6Note;
+    /** Dead channel recovery: window, cooldown, attempts per dead streak. */
+    private EditText etDeadWindow, etDeadCooldown, etDeadHeals;
 
     @Override
     protected void attachBaseContext(Context base) {
@@ -87,6 +89,9 @@ public class ExtendedParamsActivity extends Activity {
 
         root.addView(sectionTitle(getString(R.string.ext_sec_identity)));
         buildIdentity(root);
+
+        root.addView(sectionTitle(getString(R.string.ext_sec_dead)));
+        buildDeadChannel(root);
 
         tvErr = new TextView(this);
         tvErr.setTextSize(11);
@@ -376,6 +381,52 @@ public class ExtendedParamsActivity extends Activity {
         root.addView(btnNewMac);
     }
 
+    /**
+     * Dead channel recovery (LIFE-12/13): a tunnel that stays connected and
+     * receives nothing for {@code window} seconds is reconnected, no more often
+     * than every {@code cooldown}, at most {@code attempts} times per streak.
+     * Three numbers, one row - the same moment a person tunes a profile.
+     */
+    private void buildDeadChannel(LinearLayout root) {
+        etDeadWindow = numberField();
+        etDeadCooldown = numberField();
+        etDeadHeals = numberField();
+        root.addView(row(
+                cell(column(cap(getString(R.string.ext_dead_window)), etDeadWindow), 1),
+                cell(column(cap(getString(R.string.ext_dead_cooldown)), etDeadCooldown), 1),
+                cell(column(cap(getString(R.string.ext_dead_heals)), etDeadHeals), 1)));
+        TextView hint = caption();
+        hint.setText(R.string.ext_dead_hint);
+        root.addView(hint);
+    }
+
+    /** A short numeric field; on the TV it opens the NumPad like the other numbers. */
+    private EditText numberField() {
+        EditText et = listField();
+        et.setInputType(InputType.TYPE_CLASS_NUMBER);
+        et.setFilters(new android.text.InputFilter[]{
+                new android.text.InputFilter.LengthFilter(4)});
+        if (tv) {
+            FieldMode.bind(et, getString(R.string.ext_sec_dead), FieldMode.NUM, 4);
+        }
+        return et;
+    }
+
+    private TextView cap(String s) {
+        TextView t = caption();
+        t.setText(s);
+        return t;
+    }
+
+    private static int num(EditText et, int fallback, int lo, int hi) {
+        try {
+            int v = Integer.parseInt(et.getText().toString().trim());
+            return Math.max(lo, Math.min(hi, v));
+        } catch (Exception e) {
+            return fallback;
+        }
+    }
+
     // ---------------------------------------------------------- load / store
 
     private void load() {
@@ -395,6 +446,9 @@ public class ExtendedParamsActivity extends Activity {
         etExc6.setText(p.exclude6);
         cbMacRandom.setChecked(p.randomMacPerConnect);
         renderMac();
+        etDeadWindow.setText(String.valueOf(p.deadWindowSec));
+        etDeadCooldown.setText(String.valueOf(p.deadCooldownSec));
+        etDeadHeals.setText(String.valueOf(p.deadMaxHeals));
     }
 
     /** Reads the widgets into {@link #p} without touching storage. */
@@ -421,6 +475,9 @@ public class ExtendedParamsActivity extends Activity {
         p.include6 = etInc6.getText().toString().trim();
         p.exclude6 = etExc6.getText().toString().trim();
         p.randomMacPerConnect = cbMacRandom.isChecked();
+        p.deadWindowSec = num(etDeadWindow, p.deadWindowSec, 10, 600);
+        p.deadCooldownSec = num(etDeadCooldown, p.deadCooldownSec, 10, 1800);
+        p.deadMaxHeals = num(etDeadHeals, p.deadMaxHeals, 1, 10);
     }
 
     private void renderMac() {

@@ -260,7 +260,7 @@ usually happens before connecting.
 
 | tool | returns |
 |---|---|
-| `zigether_state` | `state`, `s`, `connected`, `detail`, `label`, `ip`, `prefix`, `net`, `ip_mode`, `gateway`, `dns`, `split_tunnel`, `split_net`, `routes_requested[]`, `rx`, `tx`, `rx_speed`, `tx_speed`, `mcp{activated,left_sec,agent_connected,last_tool,last_from}` |
+| `zigether_state` | `state`, `s`, `connected`, `detail`, `label`, `ip`, `prefix`, `net`, `ip_mode`, `gateway`, `dns`, `split_tunnel`, `split_net`, `routes_requested[]`, `rx`, `tx`, `dead_channel{heals,giveups,last_at,window_s,cooldown_s,max_heals}`, `rx_speed`, `tx_speed`, `mcp{activated,left_sec,agent_connected,last_tool,last_from}` |
 | `zigether_connect` | `{ok:true}` or `{ok:false,error:"need_permission",hint:"..."}` |
 | `zigether_disconnect` | `{ok:true}` |
 | `zigether_logs` | `{lines, text}` — in-memory tail (up to 400 lines) of the app log, plus `agent_connected`, `last_call_at` |
@@ -381,6 +381,7 @@ agent can point a scraper at it:
 zigether_up 1
 zigether_tunnel_state{profile="Home",state="connected"} 1
 zigether_reconnects_total{profile="Home"} 3
+zigether_dead_channel_heals_total{profile="Home"} 0
 zigether_errors_total{profile="Home"} 1
 zigether_rx_bytes_total{profile="Home"} 12345678
 zigether_tx_bytes_total{profile="Home"} 987654

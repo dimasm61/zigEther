@@ -313,4 +313,9 @@
     <string name="ext_pick_counter">Đang hiện %1$d · đã chọn %2$d</string>
     <string name="ext_pick_popular">Chọn mục phổ biến</string>
     <string name="ext_pick_reset_auto">Đặt lại các lựa chọn tự động</string>
+    <string name="ext_sec_dead">Kênh chết</string>
+    <string name="ext_dead_window">Im lặng, giây</string>
+    <string name="ext_dead_cooldown">Khoảng nghỉ, giây</string>
+    <string name="ext_dead_heals">Số lần</string>
+    <string name="ext_dead_hint">Đã kết nối nhưng không nhận được gì trong «Im lặng» giây → kết nối lại. Cách nhau ít nhất «Khoảng nghỉ» giây, tối đa «Số lần» lần mỗi đợt.</string>
 </resources>

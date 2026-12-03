@@ -313,4 +313,9 @@
     <string name="ext_pick_counter">%1$d ditampilkan · %2$d terpilih</string>
     <string name="ext_pick_popular">Pilih yang populer</string>
     <string name="ext_pick_reset_auto">Atur ulang pilihan otomatis</string>
+    <string name="ext_sec_dead">Kanal mati</string>
+    <string name="ext_dead_window">Senyap, dtk</string>
+    <string name="ext_dead_cooldown">Jeda, dtk</string>
+    <string name="ext_dead_heals">Percobaan</string>
+    <string name="ext_dead_hint">Tersambung tetapi tidak ada data masuk selama «Senyap» dtk → sambung ulang. Paling sering tiap «Jeda» dtk, maksimal «Percobaan» kali per rangkaian.</string>
 </resources>
