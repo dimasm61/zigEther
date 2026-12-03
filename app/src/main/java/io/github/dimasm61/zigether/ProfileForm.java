@@ -160,6 +160,9 @@ final class ProfileForm {
         m.put("appCountBlock", NetLists.splitPackages(p.appsBlock).size());
         m.put("randomMacPerConnect", p.randomMacPerConnect);
         m.put("innerMac", p.innerMac);
+        m.put("deadWindowSec", p.deadWindowSec);
+        m.put("deadCooldownSec", p.deadCooldownSec);
+        m.put("deadMaxHeals", p.deadMaxHeals);
         return m;
     }
 
@@ -234,6 +237,11 @@ final class ProfileForm {
         } else {
             p.randomMacPerConnect = old.randomMacPerConnect;
         }
+        // Dead channel watchdog (LIFE-12/13): window / cooldown in seconds,
+        // attempts per dead streak. Clamped so a typo cannot disable the check.
+        p.deadWindowSec = clamp(parseInt(f.get("deadWindowSec"), old.deadWindowSec), 10, 600);
+        p.deadCooldownSec = clamp(parseInt(f.get("deadCooldownSec"), old.deadCooldownSec), 10, 1800);
+        p.deadMaxHeals = clamp(parseInt(f.get("deadMaxHeals"), old.deadMaxHeals), 1, 10);
     }
 
     /** Writes a PEM into files/certs/<profile>; returns the path or null. */

@@ -313,4 +313,9 @@
     <string name="ext_pick_counter">%1$d दिखाए गए · %2$d चयनित</string>
     <string name="ext_pick_popular">लोकप्रिय चुनें</string>
     <string name="ext_pick_reset_auto">ऑटो-चयन रीसेट करें</string>
+    <string name="ext_sec_dead">डेड चैनल</string>
+    <string name="ext_dead_window">मौन, सेकंड</string>
+    <string name="ext_dead_cooldown">अंतराल, सेकंड</string>
+    <string name="ext_dead_heals">प्रयास</string>
+    <string name="ext_dead_hint">कनेक्टेड है पर «मौन» सेकंड कुछ नहीं आता → पुनः कनेक्ट। «अंतराल» सेकंड से कम नहीं और हर दौर में अधिकतम «प्रयास» बार।</string>
 </resources>

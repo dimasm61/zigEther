@@ -313,4 +313,9 @@
     <string name="ext_pick_counter">%1$d ipinapakita · %2$d napili</string>
     <string name="ext_pick_popular">Pumili ng mga sikat</string>
     <string name="ext_pick_reset_auto">I-reset ang mga auto-pili</string>
+    <string name="ext_sec_dead">Patay na channel</string>
+    <string name="ext_dead_window">Tahimik, s</string>
+    <string name="ext_dead_cooldown">Pagitan, s</string>
+    <string name="ext_dead_heals">Pagtatangka</string>
+    <string name="ext_dead_hint">Nakakonekta pero walang pumapasok sa loob ng «Tahimik» s → kumonekta muli. Hindi mas madalas kaysa «Pagitan» s, hanggang «Pagtatangka» beses bawat sunod-sunod.</string>
 </resources>

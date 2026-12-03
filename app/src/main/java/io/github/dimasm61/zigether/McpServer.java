@@ -1545,6 +1545,17 @@ final class McpServer {
         r.put("routes_requested", new JSONArray(SeVpnService.sRoutes));
         r.put("rx", SeVpnService.sRx);
         r.put("tx", SeVpnService.sTx);
+        // Dead channel (LIFE-12/13): tunnel up, nothing comes back. Counters plus
+        // the thresholds this profile really runs with, so an agent can tell a
+        // recovered session from one that gave up.
+        JSONObject dead = new JSONObject();
+        dead.put("heals", SeVpnService.sDeadChannelHealsTotal);
+        dead.put("giveups", SeVpnService.sDeadChannelGiveupsTotal);
+        dead.put("last_at", SeVpnService.sDeadChannelLastAt);
+        dead.put("window_s", prof.deadWindowSec);
+        dead.put("cooldown_s", prof.deadCooldownSec);
+        dead.put("max_heals", prof.deadMaxHeals);
+        r.put("dead_channel", dead);
         r.put("rx_speed", SeVpnService.sRxSpeed);
         r.put("tx_speed", SeVpnService.sTxSpeed);
         r.put("label", ConfigServer.statusLabel(app, st));

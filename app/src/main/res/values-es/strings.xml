@@ -313,4 +313,9 @@
     <string name="ext_pick_counter">%1$d mostradas · %2$d seleccionadas</string>
     <string name="ext_pick_popular">Elegir populares</string>
     <string name="ext_pick_reset_auto">Restablecer selecciones automáticas</string>
+    <string name="ext_sec_dead">Canal muerto</string>
+    <string name="ext_dead_window">Silencio, s</string>
+    <string name="ext_dead_cooldown">Pausa, s</string>
+    <string name="ext_dead_heals">Intentos</string>
+    <string name="ext_dead_hint">Conectado pero no llega nada durante «Silencio» s → reconectar. Como mucho cada «Pausa» s y «Intentos» veces por racha.</string>
 </resources>

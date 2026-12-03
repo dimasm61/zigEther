@@ -356,4 +356,9 @@
     <string name="ext_pick_counter">Показано: %1$d · выбрано: %2$d</string>
     <string name="ext_pick_popular">Выбрать популярные</string>
     <string name="ext_pick_reset_auto">Сбросить авто-выбор</string>
+    <string name="ext_sec_dead">Мёртвый канал</string>
+    <string name="ext_dead_window">Тихо, с</string>
+    <string name="ext_dead_cooldown">Пауза, с</string>
+    <string name="ext_dead_heals">Попытки</string>
+    <string name="ext_dead_hint">Подключено, но ничего не приходит «Тихо» с → переподключение. Не чаще раза в «Пауза» с, максимум «Попытки» раз на серию.</string>
 </resources>

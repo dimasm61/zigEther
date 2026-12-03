@@ -164,6 +164,7 @@
     <string name="st_reconnecting">Reconnecting in %1$d s</string>
     <string name="st_disconnecting">Disconnecting</string>
     <string name="st_interrupted">Connection lost (rc=%d)</string>
+    <string name="st_dead_channel">Tunnel is up but nothing comes back - reconnects did not help, reconnect manually</string>
     <string name="err_no_server">Server address is not set</string>
     <string name="err_dns_failed">Cannot resolve the server address: %s</string>
     <string name="err_auth_hint">%1$s - hub "%2$s", user "%3$s", auth: %4$s - check the hub name, the user and its auth type</string>
@@ -425,4 +426,9 @@
     <string name="mcp_copied">Address copied</string>
     <string name="mcp_qr_hint">Scan to hand the address to the agent</string>
     <string name="mcp_qr_scan">or let the agent find ports 9701-9703 itself</string>
+    <string name="ext_sec_dead">Dead channel</string>
+    <string name="ext_dead_window">Silent, s</string>
+    <string name="ext_dead_cooldown">Pause, s</string>
+    <string name="ext_dead_heals">Attempts</string>
+    <string name="ext_dead_hint">Connected but nothing comes back for «Silent» s → reconnect. Not more often than every «Pause» s, at most «Attempts» times per dead streak.</string>
 </resources>

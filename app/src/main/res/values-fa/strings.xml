@@ -313,4 +313,9 @@
     <string name="ext_pick_counter">%1$d نمایش‌داده‌شده · %2$d انتخاب‌شده</string>
     <string name="ext_pick_popular">انتخاب پرکاربردها</string>
     <string name="ext_pick_reset_auto">بازنشانی انتخاب‌های خودکار</string>
+    <string name="ext_sec_dead">کانال مرده</string>
+    <string name="ext_dead_window">سکوت، ثانیه</string>
+    <string name="ext_dead_cooldown">فاصله، ثانیه</string>
+    <string name="ext_dead_heals">تلاش‌ها</string>
+    <string name="ext_dead_hint">متصل است اما «سکوت» ثانیه چیزی نمی‌رسد → اتصال دوباره. با فاصله «فاصله» ثانیه و حداکثر «تلاش‌ها» بار در هر دوره.</string>
 </resources>

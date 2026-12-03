@@ -329,4 +329,9 @@
     <string name="ext_pick_counter">显示 %1$d 个 · 已选 %2$d 个</string>
     <string name="ext_pick_popular">选择常用应用</string>
     <string name="ext_pick_reset_auto">重置自动选择</string>
+    <string name="ext_sec_dead">死通道</string>
+    <string name="ext_dead_window">静默，秒</string>
+    <string name="ext_dead_cooldown">间隔，秒</string>
+    <string name="ext_dead_heals">尝试次数</string>
+    <string name="ext_dead_hint">已连接但「静默」秒内收不到任何数据 → 重连。间隔不小于「间隔」秒，每次最多「尝试次数」次。</string>
 </resources>
