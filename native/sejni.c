@@ -431,7 +431,10 @@ Java_io_github_dimasm61_zigether_SeNative_destroy(JNIEnv *env, jclass cls, jlong
     if (c == NULL) {
         return;
     }
-    softether_set_event_callback(c, NULL, NULL);
+    /* Do NOT clear the event callback here: softether_destroy joins the
+     * engine's data-loop thread before freeing the callback context, and the
+     * thread's final events still travel through it. Clearing early was a
+     * use-after-free window (SIGSEGV in the library thread on disconnect). */
     softether_destroy(c);
 }
 
