@@ -275,6 +275,7 @@
     <string name="ext_apps_chosen">선택: %1$d</string>
     <string name="ext_pick_apps">앱 선택…</string>
     <string name="ext_apps_hint">앱 자체는 항상 터널 내부에 유지되므로 ping/HTTP/MCP는 계속 동작합니다. 다음 연결 시 적용됩니다.</string>
+    <string name="ext_apps_packages">패키지(쉼표 또는 공백으로 구분)</string>
     <string name="ext_apps_unsupported">앱별 분리에는 Android 5.0+이 필요합니다. 이 기기는 모든 트래픽을 터널로 보냅니다.</string>
     <string name="ext_err_empty_allow">“선택한 앱만”에는 zigEther 자체 외에 앱이 최소 하나 필요합니다.</string>
     <string name="ext_ipv6_toggle">IPv6</string>
@@ -313,7 +314,7 @@
     <string name="ext_pick_counter">%1$d개 표시 · %2$d개 선택됨</string>
     <string name="ext_pick_popular">인기 앱 선택</string>
     <string name="ext_pick_reset_auto">자동 선택 초기화</string>
-    <string name="ext_sec_dead">죽은 채널</string>
+    <string name="ext_sec_dead">데드 채널 감시자</string>
     <string name="ext_dead_window">무수신, 초</string>
     <string name="ext_dead_cooldown">간격, 초</string>
     <string name="ext_dead_heals">시도 횟수</string>

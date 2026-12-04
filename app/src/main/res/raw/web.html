@@ -9,9 +9,11 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#101418;color:#ECEFF1;font:15px/1.35 -apple-system,Roboto,'Segoe UI',sans-serif}
 a{color:#4DD0E1}
-/* ---- fixed top area: header + actions ---- */
+/* ---- fixed top area: five rows ----
+   1 title · 2 language · 3 profile controls (+Copy, settings at the right)
+   4 actions (Connect/Save/Delete/Finish) · 5 status (state, traffic, speed) */
 .top{position:fixed;left:0;right:0;top:0;z-index:20;background:#0C1013;border-bottom:1px solid #1D242B}
-.top .row{display:flex;align-items:center;padding:6px 8px}
+.top .row{display:flex;align-items:center;padding:5px 8px;flex-wrap:wrap}
 .top .row+.row{padding-top:0}
 .t{flex:1;min-width:0;padding:0 6px;font-weight:bold;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pill{font-size:11px;padding:3px 7px;border-radius:10px;background:#232B33;color:#90A4AE;white-space:nowrap}
@@ -19,23 +21,48 @@ a{color:#4DD0E1}
 .pill.warn{background:#3a2f10;color:#FFD166}
 .pill.err{background:#3a1414;color:#FF7B72}
 button,select{font:inherit;color:#E0F7FA;background:#1D242B;border:1px solid #2C3944;border-radius:8px;padding:7px 9px;margin:0 0 0 5px}
-button:first-child{margin-left:0}
+button:first-child,select:first-child{margin-left:0}
 button.pri{background:#12303A;border-color:#4DD0E1;color:#B2EBF2;font-weight:bold}
 button:disabled{opacity:.45}
 button.ico{padding:7px 10px}
 select{padding:6px}
-/* Narrow phone screens: "zigEther" was cut to "SoftEt..." next to the
-   state pill and the language picker. Let the title wrap and move the picker
-   to its own line instead of truncating the app name. */
+.push{margin-left:auto}
+.r-lang select{flex:1 1 auto;margin:0}
+.r-prof select{flex:1 1 auto;min-width:0}
+#profcopy{padding:7px 14px;font-weight:bold;color:#B2EBF2}
+.r-status{padding-bottom:7px}
+.stat{flex:1;min-width:0;padding:0 8px;font-size:11px;color:#78909C;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat b{color:#B2EBF2;font-weight:normal}
+/* Narrow phone screens (portrait): nothing is truncated - title, profile
+   picker and language picker each get as much room as they need. */
 @media (max-width:430px){
-  .top .row:first-child{flex-wrap:wrap}
   .t{white-space:normal;overflow:visible;text-overflow:clip}
-  #lang{flex:1 1 100%;margin:5px 0 0}
+  #lang{flex:1 1 100%}
+  #prof{flex:1 1 auto}
 }
+/* ---- form-factor matrix: portrait phone (default) / landscape phone (TV
+   geometry) / tablet. Wide modes are the portrait width +30% at most and
+   never wider than the viewport. ---- */
+main{padding:150px 12px 20px;max-width:min(640px,100vw - 24px)}
+/* wide modes: content width = the screen's HEIGHT +30% (that is the portrait
+   width of the device in landscape), never wider than the viewport */
+body[data-mode=tablet] main,body[data-mode=phone-landscape] main{max-width:min(130vh,100vw - 24px)}
+/* wide modes: fields go two-column like the TV form grid - but only in the
+   cards that are plain label+field pairs; structured cards (diagnostics rows,
+   benchmark, settings rows, the three-number watchdog row) stay vertical */
+.fg{margin:8px 0 0}
+.fg:first-child{margin-top:0}
+body[data-mode=tablet] .card.g2,body[data-mode=phone-landscape] .card.g2{display:flex;flex-wrap:wrap;align-items:flex-start;column-gap:12px}
+body[data-mode=tablet] .card.g2 .fg,body[data-mode=phone-landscape] .card.g2 .fg{flex:1 1 300px;min-width:250px}
+body[data-mode=tablet] .card.g2 .wide,body[data-mode=phone-landscape] .card.g2 .wide{flex:1 1 100%}
+body[data-mode=tablet] .card.g2 label,body[data-mode=phone-landscape] .card.g2 label{margin-top:0}
+/* uniform control height: grid rows line up (label on one line, field below) */
+body[data-mode=tablet] .card.g2 input,body[data-mode=phone-landscape] .card.g2 input,
+body[data-mode=tablet] .card.g2 select,body[data-mode=phone-landscape] .card.g2 select{height:40px}
 /* ---- content ---- */
 .det{background:#0C1013;color:#78909C;font-size:11px;padding:0 10px 6px;margin:0}
-main{padding:112px 12px 20px}
 h2{margin:14px 0 6px;font-size:13px;color:#90A4AE;text-transform:none;letter-spacing:.02em}
+h3{margin:12px 0 4px;font-size:12px;color:#78909C;font-weight:bold}
 .card{background:#161B20;border:1px solid #232B33;border-radius:10px;padding:10px}
 label,.lbl{display:block;font-size:11px;color:#78909C;margin:8px 0 3px}
 label:first-child,.lbl:first-child{margin-top:0}
@@ -43,21 +70,36 @@ input[type=text],input[type=password],input[type=number],select.full,textarea{wi
 input:focus,select:focus,textarea:focus{outline:none;border-color:#4DD0E1}
 input[type=file]{color:#CFD8DC;font-size:13px}
 input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px;accent-color:#4DD0E1}
+input[type=radio]{width:16px;height:16px;vertical-align:-2px;margin-right:6px;accent-color:#4DD0E1}
 .chk{display:block;padding:7px 0;font-size:14px;color:#CFD8DC}
+.rad{display:block;padding:7px 0;font-size:14px;color:#CFD8DC;margin:0}
+.three{display:flex;gap:6px}
+.three>*{flex:1;min-width:0}
 .two{display:flex;gap:6px}
 .two>*{flex:1;min-width:0}
+/* server takes 2/3 of the width, port 1/3 */
+.srv{display:flex;gap:6px}
+.srv>:first-child{flex:2;min-width:0}
+.srv>:last-child{flex:1;min-width:0}
 .hint{font-size:11px;color:#607D8B;margin-top:4px}
+.warn{color:#FFD166}
 .pass{position:relative}
 .pass input{padding-left:38px}
 .pass .eye{position:absolute;left:4px;top:50%;margin:-16px 0 0;width:30px;height:32px;padding:0;line-height:30px;text-align:center}
 .hidden{display:none}
-.res{margin-top:10px;background:#101418;border:1px solid #1D242B;border-radius:8px;padding:8px;min-height:60px;font:12px/1.5 monospace;color:#90A4AE;white-space:pre-wrap}
+.res{margin-top:10px;background:#101418;border:1px solid #1D242B;border-radius:8px;padding:8px;min-height:38px;font:12px/1.5 monospace;color:#90A4AE;white-space:pre-wrap}
+.sum{font-size:12px;color:#607D8B;margin:6px 2px 0}
+.dres{min-height:76px}
 .ok{color:#7BE495}.bad{color:#FF7B72}.wait{color:#FFD166}
 /* ---- overlay for the ended session ---- */
 .ov{position:fixed;left:0;right:0;top:0;bottom:0;background:rgba(8,11,14,.94);z-index:40;display:none;padding:24px;text-align:center}
 .ov.on{display:block}
 .ov h1{font-size:19px;margin:40px 0 10px}
 .ov p{color:#90A4AE;font-size:14px}
+/* settings rows */
+.srow{display:flex;align-items:center;justify-content:space-between;padding:10px 2px;border-bottom:1px solid #1D242B;font-size:14px;color:#CFD8DC}
+.srow:last-child{border-bottom:0}
+.srow select{margin:0}
 </style>
 </head>
 <body>
@@ -66,21 +108,29 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
   <div class="row">
     <button class="ico" id="back" type="button">&#8592;</button>
     <div class="t">{{title}}</div>
-    <select id="prof" title="{{profile_label}}">
-      {{profiles_options}}
-    </select>
-    <button class="ico" id="profadd" type="button" title="{{profile_label}}">+</button>
-    <button class="ico" id="profdel" type="button" title="{{btn_profile_delete}}">&#128465;</button>
-    <span class="pill" id="pill">{{state}}</span>
+  </div>
+  <div class="row r-lang">
     <select id="lang" title="{{lbl_language}}">
       {{lang_options}}
     </select>
   </div>
+  <div class="row r-prof">
+    <select id="prof" title="{{profile_label}}">
+      {{profiles_options}}
+    </select>
+    <button class="ico" id="profadd" type="button" title="{{profile_label}}">+</button>
+    <button id="profcopy" type="button" title="{{profile_duplicate}}">Copy</button>
+    <button class="ico push" id="goset" type="button" title="{{btn_settings}}">&#9881;</button>
+  </div>
   <div class="row">
-    <button class="pri" id="save" type="button">{{btn_save}}</button>
-    <button id="conn" type="button">{{btn_connect}}</button>
+    <button class="pri" id="conn" type="button">{{btn_connect}}</button>
+    <button id="save" type="button">{{btn_save}}</button>
+    <button id="profdel" type="button">{{btn_profile_delete}}</button>
     <button id="finish" type="button">{{btn_finish}}</button>
-    <button id="totest" type="button">{{btn_test}}</button>
+  </div>
+  <div class="row r-status">
+    <span class="pill" id="pill">{{state}}</span>
+    <span class="stat" id="stat"></span>
     <span class="pill" id="clock">{{clock}}</span>
   </div>
   <div class="det" id="det"></div>
@@ -90,28 +140,32 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
 <div class="card" id="ro" style="display:none;border-color:#FFD166;color:#FFD166;margin-bottom:10px">{{ro_banner}}</div>
 <form id="f" onsubmit="return false">
   <input type="hidden" id="profile" name="profile" value="{{v_pid}}">
+  <input type="hidden" id="innerMac" name="innerMac" value="{{v_innermac}}">
 
   <!-- ================= page: profile ================= -->
   <section id="p-main">
     <h2>{{card_profile}}</h2>
-    <div class="card">
-      <label for="name">{{lbl_name}}</label>
-      <input type="text" id="name" name="name" value="{{v_name}}" tabindex="1" enterkeyhint="next">
+    <div class="card g2">
+      <div class="fg">
+        <label for="name">{{lbl_name}}</label>
+        <input type="text" id="name" name="name" value="{{v_name}}" tabindex="1" enterkeyhint="next">
+      </div>
+      <div class="fg">
+        <label for="authMode">{{lbl_auth}}</label>
+        <select class="full" id="authMode" name="authMode" tabindex="2" enterkeyhint="next">
+          <option value="0"{{sel_auth_anon}}>{{auth_anonymous}}</option>
+          <option value="1"{{sel_auth_pass}}>{{auth_standard}}</option>
+          <option value="3"{{sel_auth_cert}}>{{auth_cert}}</option>
+        </select>
+        <div class="hint" id="authhint">{{auth_hint_standard}}</div>
+      </div>
 
-      <label for="authMode">{{lbl_auth}}</label>
-      <select class="full" id="authMode" name="authMode" tabindex="2" enterkeyhint="next">
-        <option value="0"{{sel_auth_anon}}>{{auth_anonymous}}</option>
-        <option value="1"{{sel_auth_pass}}>{{auth_standard}}</option>
-        <option value="3"{{sel_auth_cert}}>{{auth_cert}}</option>
-      </select>
-      <div class="hint" id="authhint">{{auth_hint_standard}}</div>
-
-      <div id="rowLogin">
+      <div class="fg" id="rowLogin">
         <label for="user">{{lbl_login}}</label>
         <input type="text" id="user" name="user" value="{{v_user}}" tabindex="3" enterkeyhint="next">
       </div>
 
-      <div id="rowPass">
+      <div class="fg" id="rowPass">
         <label for="pass">{{lbl_password}}</label>
         <div class="pass">
           <button class="eye" id="eye" type="button" title="{{btn_show}}">&#128065;</button>
@@ -119,7 +173,7 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
         </div>
       </div>
 
-      <div id="rowCert" class="hidden">
+      <div id="rowCert" class="hidden wide">
         <label for="certFile">{{btn_cert_choose}}</label>
         <input type="file" id="certFile" accept=".pem,.crt,.cer,text/plain">
         <div class="hint" id="certName">{{cert_none}}</div>
@@ -130,32 +184,40 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
         <textarea id="keyPem" name="keyPem" rows="2" class="hidden"></textarea>
       </div>
 
-      <label for="hub">{{lbl_hub}}</label>
-      <input type="text" id="hub" name="hub" value="{{v_hub}}" tabindex="5" enterkeyhint="next">
+      <div class="fg">
+        <label for="hub">{{lbl_hub}}</label>
+        <input type="text" id="hub" name="hub" value="{{v_hub}}" tabindex="5" enterkeyhint="next">
+      </div>
 
-      <label for="server">{{lbl_server}}</label>
-      <div class="two">
-        <input type="text" id="server" name="server" value="{{v_server}}" tabindex="6" enterkeyhint="next">
-        <input type="number" id="port" name="port" value="{{v_port}}" tabindex="7" enterkeyhint="next">
+      <div class="fg wide">
+        <label for="server">{{lbl_server}}</label>
+        <div class="srv">
+          <input type="text" id="server" name="server" value="{{v_server}}" tabindex="6" enterkeyhint="next">
+          <input type="number" id="port" name="port" value="{{v_port}}" tabindex="7" enterkeyhint="next">
+        </div>
       </div>
     </div>
 
     <h2>{{card_address}}</h2>
-    <div class="card">
-      <label for="ipMode">{{lbl_mode}}</label>
-      <select class="full" id="ipMode" name="ipMode" tabindex="8" enterkeyhint="next">
-        <option value="dhcp"{{sel_dhcp}}>{{rb_dhcp}}</option>
-        <option value="static"{{sel_static}}>{{rb_static}}</option>
-      </select>
-      <div id="rowStatic">
-        <label for="staticIp">{{lbl_ip}}</label>
-        <input type="text" id="staticIp" name="staticIp" value="{{v_ip}}" tabindex="9" enterkeyhint="next">
+    <div class="card g2">
+      <div class="fg">
+        <label for="ipMode">{{lbl_mode}}</label>
+        <select class="full" id="ipMode" name="ipMode" tabindex="8" enterkeyhint="next">
+          <option value="dhcp"{{sel_dhcp}}>{{rb_dhcp}}</option>
+          <option value="static"{{sel_static}}>{{rb_static}}</option>
+        </select>
+      </div>
+      <div id="rowStatic" class="wide">
+        <div class="fg">
+          <label for="staticIp">{{lbl_ip}}</label>
+          <input type="text" id="staticIp" name="staticIp" value="{{v_ip}}" tabindex="9" enterkeyhint="next">
+        </div>
         <div class="two">
-          <div>
+          <div class="fg">
             <label for="staticMask">{{lbl_mask}}</label>
             <input type="text" id="staticMask" name="staticMask" value="{{v_mask}}" tabindex="10" enterkeyhint="next">
           </div>
-          <div>
+          <div class="fg">
             <label for="staticGw">{{lbl_gw}}</label>
             <input type="text" id="staticGw" name="staticGw" value="{{v_gw}}" tabindex="11" enterkeyhint="done">
           </div>
@@ -166,56 +228,188 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
     <div style="margin-top:14px">
       <button type="button" id="gotunnel" style="width:100%;margin:0">{{btn_tunnel}} &#8250;</button>
     </div>
+    <div style="margin-top:6px">
+      <button type="button" id="goext" style="width:100%;margin:0">{{btn_extended}} &#8250;</button>
+      <div class="sum" id="extsum"></div>
+    </div>
   </section>
 
   <!-- ================= page: tunnel parameters ================= -->
   <section id="p-tunnel" class="hidden">
     <h2>{{card_tunnel}}</h2>
-    <div class="card">
-      <div class="two">
-        <div>
-          <label for="maxConn">{{lbl_tcp}}</label>
-          <input type="number" id="maxConn" name="maxConn" value="{{v_maxconn}}" tabindex="12" enterkeyhint="next">
-        </div>
-        <div>
-          <label for="mtu">{{lbl_mtu}}</label>
-          <input type="number" id="mtu" name="mtu" value="{{v_mtu}}" tabindex="13" enterkeyhint="next">
-        </div>
+    <div class="card g2">
+      <div class="fg">
+        <label for="maxConn">{{lbl_tcp}}</label>
+        <input type="number" id="maxConn" name="maxConn" value="{{v_maxconn}}" tabindex="12" enterkeyhint="next">
       </div>
-      <label for="dns">{{lbl_dns}}</label>
-      <input type="text" id="dns" name="dns" value="{{v_dns}}" tabindex="14" enterkeyhint="next">
-      <label class="chk"><input type="checkbox" id="halfDuplex" name="halfDuplex"{{chk_half}}>{{cb_half}}</label>
-      <label class="chk"><input type="checkbox" id="compress" name="compress"{{chk_compress}}>{{cb_compress}}</label>
-      <label class="chk"><input type="checkbox" id="noUdp" name="noUdp"{{chk_noudp}}>{{cb_noudp}}</label>
-      <label class="chk"><input type="checkbox" id="reconnect" name="reconnect"{{chk_reconnect}}>{{cb_reconnect}}</label>
-      <label class="chk"><input type="checkbox" id="autoconnect" name="autoconnect"{{chk_autoconnect}}>{{cb_autoconnect}}</label>
-    </div>
-
-    <h2>{{card_routing}}</h2>
-    <div class="card">
-      <label class="chk"><input type="checkbox" id="splitTunnel" name="splitTunnel"{{chk_split}}>{{cb_split}}</label>
-      <label for="splitNet">{{lbl_splitnet}}</label>
-      <input type="text" id="splitNet" name="splitNet" value="{{v_splitnet}}" tabindex="15" enterkeyhint="done">
-    </div>
-
-    <div style="margin-top:14px">
-      <button type="button" id="gotest" style="width:100%;margin:0">{{btn_test}} &#8250;</button>
+      <div class="fg">
+        <label for="mtu">{{lbl_mtu}}</label>
+        <input type="number" id="mtu" name="mtu" value="{{v_mtu}}" tabindex="13" enterkeyhint="next">
+      </div>
+      <div class="fg wide">
+        <label for="dns">{{lbl_dns}}</label>
+        <input type="text" id="dns" name="dns" value="{{v_dns}}" tabindex="14" enterkeyhint="next">
+      </div>
+      <div class="fg wide">
+        <label class="chk"><input type="checkbox" id="halfDuplex" name="halfDuplex"{{chk_half}}>{{cb_half}}</label>
+        <label class="chk"><input type="checkbox" id="compress" name="compress"{{chk_compress}}>{{cb_compress}}</label>
+        <label class="chk"><input type="checkbox" id="noUdp" name="noUdp"{{chk_noudp}}>{{cb_noudp}}</label>
+        <label class="chk"><input type="checkbox" id="reconnect" name="reconnect"{{chk_reconnect}}>{{cb_reconnect}}</label>
+        <label class="chk"><input type="checkbox" id="autoconnect" name="autoconnect"{{chk_autoconnect}}>{{cb_autoconnect}}</label>
+      </div>
     </div>
   </section>
 
-  <!-- ================= page: ping and link test ================= -->
+  <!-- ================= page: extended parameters ================= -->
+  <section id="p-ext" class="hidden">
+    <h2>{{btn_extended}}</h2>
+
+    <h3>{{ext_sec_routing}}</h3>
+    <div class="card g2">
+      <div class="fg wide">
+        <label class="rad"><input type="radio" name="routingMode" value="all"{{sel_route_all}}>{{ext_route_all}}</label>
+        <label class="rad"><input type="radio" name="routingMode" value="only"{{sel_route_only}}>{{ext_route_only}}</label>
+        <label class="rad"><input type="radio" name="routingMode" value="except"{{sel_route_except}}>{{ext_route_except}}</label>
+      </div>
+      <div class="fg" id="cellInc4">
+        <label for="inc4">{{ext_inc4_label}}</label>
+        <input type="text" id="inc4" name="include4" value="{{v_inc4}}" placeholder="{{ext_inc4_hint}}">
+      </div>
+      <div class="fg" id="cellExc4">
+        <label for="exc4">{{ext_exc4_label}}</label>
+        <input type="text" id="exc4" name="exclude4" value="{{v_exc4}}" placeholder="{{ext_exc4_hint}}">
+      </div>
+      <div class="hint wide">{{ext_list_example}}</div>
+    </div>
+
+    <h3>{{ext_sec_apps}}</h3>
+    <div class="card g2">
+      <div class="fg wide">
+        <label class="rad"><input type="radio" name="appMode" value="off"{{sel_app_off}}>{{ext_apps_off}}</label>
+        <label class="rad"><input type="radio" name="appMode" value="allow"{{sel_app_allow}}>{{ext_apps_only}}</label>
+        <label class="rad"><input type="radio" name="appMode" value="block"{{sel_app_block}}>{{ext_apps_except}}</label>
+      </div>
+      <div class="fg wide">
+        <label for="appsAllow">{{lbl_apps_packages}} — {{ext_apps_only}}</label>
+        <input type="text" id="appsAllow" name="appsAllow" value="{{v_appsallow}}" autocomplete="off">
+      </div>
+      <div class="fg wide">
+        <label for="appsBlock">{{lbl_apps_packages}} — {{ext_apps_except}}</label>
+        <input type="text" id="appsBlock" name="appsBlock" value="{{v_appsblock}}" autocomplete="off">
+      </div>
+      <div class="hint wide" id="appscount"></div>
+      <div class="hint wide">{{ext_apps_hint}}</div>
+    </div>
+
+    <h3>{{ext_sec_ipv6}}</h3>
+    <div class="card">
+      <div class="fg wide">
+        <label class="chk"><input type="checkbox" id="ipv6" name="ipv6"{{chk_ipv6}}>{{ext_ipv6_toggle}}</label>
+        <div class="hint warn">{{ext_ipv6_engine_note}}</div>
+      </div>
+      <div id="blockIpv6" class="hidden wide">
+        <div class="fg">
+          <label>{{lbl_ip}}</label>
+          <input type="text" value="{{v_ipv6addr}}" disabled>
+        </div>
+        <div class="fg">
+          <label>{{ext_ipv6_prefix_hint}}</label>
+          <input type="number" value="{{v_ipv6prefix}}" disabled>
+        </div>
+        <div class="fg">
+          <label>{{lbl_gw}}</label>
+          <input type="text" value="{{v_ipv6gw}}" disabled>
+        </div>
+        <div class="fg">
+          <label>{{ext_ipv6_dns1_hint}}</label>
+          <input type="text" value="{{v_ipv6dns1}}" disabled>
+        </div>
+        <div class="fg">
+          <label>{{ext_ipv6_dns2_hint}}</label>
+          <input type="text" value="{{v_ipv6dns2}}" disabled>
+        </div>
+        <div class="fg">
+          <label>{{ext_inc6_hint}}</label>
+          <input type="text" value="{{v_inc6}}" disabled>
+        </div>
+        <div class="fg">
+          <label>{{ext_exc6_hint}}</label>
+          <input type="text" value="{{v_exc6}}" disabled>
+        </div>
+      </div>
+    </div>
+
+    <h3>{{ext_sec_identity}}</h3>
+    <div class="card">
+      <div class="fg wide">
+        <label class="chk"><input type="checkbox" id="macRandom" name="randomMacPerConnect"{{chk_macrand}}>{{ext_mac_random}}</label>
+        <div class="hint" id="maccur"></div>
+        <button type="button" id="newmac" style="margin-top:6px">{{ext_mac_new}}</button>
+      </div>
+    </div>
+
+    <h3>{{ext_sec_dead}}</h3>
+    <div class="card">
+      <div class="three wide">
+        <div class="fg">
+          <label for="deadWindowSec">{{ext_dead_window}}</label>
+          <input type="number" id="deadWindowSec" name="deadWindowSec" value="{{v_deadwin}}">
+        </div>
+        <div class="fg">
+          <label for="deadCooldownSec">{{ext_dead_cooldown}}</label>
+          <input type="number" id="deadCooldownSec" name="deadCooldownSec" value="{{v_deadcool}}">
+        </div>
+        <div class="fg">
+          <label for="deadMaxHeals">{{ext_dead_heals}}</label>
+          <input type="number" id="deadMaxHeals" name="deadMaxHeals" value="{{v_deadheals}}">
+        </div>
+      </div>
+      <div class="hint wide">{{ext_dead_hint}}</div>
+      <div class="hint wide">{{ext_applies}}</div>
+    </div>
+  </section>
+
+  <!-- ================= page: diagnostics (rows + benchmark, as native) ================= -->
   <section id="p-diag" class="hidden">
     <h2>{{diag_title}}</h2>
+    <div class="hint" style="margin-top:0">{{diag_hint}}</div>
+    <div class="card" id="diagrows"></div>
+
+    <h3>{{bench_title}}</h3>
     <div class="card">
-      <div class="hint" style="margin-top:0">{{web_diag_hint}}</div>
-      <label for="host">{{diag_host_title}}</label>
-      <input type="text" id="host" name="host" autocomplete="off" placeholder="10.10.8.36" tabindex="16" enterkeyhint="done">
-      <div class="two" style="margin-top:8px">
-        <button type="button" id="ping" style="margin:0">{{btn_ping}}</button>
-        <button type="button" id="test" style="margin:0">{{btn_test}}</button>
+      <div class="fg wide">
+        <label class="chk"><input type="checkbox" id="bench">{{bench_allow_fmt}}</label>
+        <div class="hint">{{diag_bench_hint}}</div>
       </div>
-      <div class="res" id="res">{{diag_no_results}}</div>
+      <div id="benchpanel" class="wide">
+        <div class="fg">
+          <label for="benchTarget">{{bench_target}}</label>
+          <input type="text" id="benchTarget" value="{{v_benchtarget}}" placeholder="{{bench_target_hint}}" autocomplete="off">
+        </div>
+        <div class="fg wide">
+          <div class="hint">{{bench_note}}</div>
+          <button type="button" id="benchstart" style="margin-top:6px">{{bench_start}}</button>
+          <div class="res" id="benchres">{{diag_no_results}}</div>
+        </div>
+      </div>
     </div>
+  </section>
+
+  <!-- ================= page: settings ================= -->
+  <section id="p-set" class="hidden">
+    <h2>{{settings_title}}</h2>
+    <div class="card">
+      <div class="srow">
+        <span>{{settings_language}}</span>
+        <select id="lang2">{{lang_options}}</select>
+      </div>
+      <div class="srow">
+        <span>{{settings_row_diagnostics}}</span>
+        <button type="button" id="godiag" style="margin:0">{{diag_title}} &#8250;</button>
+      </div>
+    </div>
+    <h3>{{settings_about}}</h3>
+    <div class="hint" style="margin-top:0">{{settings_about_text}}</div>
   </section>
 
 </form>
@@ -238,24 +432,74 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
     rec: '{{status_reconnecting_short}}',
     saved: '{{toast_saved}}', errSave: '{{web_err_save}}',
     needHost: '{{diag_need_host}}', running: '{{test_running}}',
-    done: '{{web_done_title}}', expired: '{{qr_expired}}'
+    done: '{{web_done_title}}', expired: '{{qr_expired}}',
+    sumRoutingAll: '{{sum_routing_all}}',
+    sumRoutingOnly: '{{sum_routing_only}}',
+    sumRoutingExcept: '{{sum_routing_except}}',
+    sumIpv6On: '{{sum_ipv6_on}}', sumIpv6Off: '{{sum_ipv6_off}}',
+    sumAppsOff: '{{sum_apps_off}}', sumAppsOnly: '{{sum_apps_only}}',
+    sumAppsExcept: '{{sum_apps_except}}',
+    sumMacStable: '{{sum_mac_stable}}', sumMacRandom: '{{sum_mac_random}}',
+    macCurrent: '{{ext_mac_current}}', macNone: '{{ext_mac_none}}',
+    hintService: '{{diag_hint_service}}', hintAddr: '{{diag_hint_addr}}',
+    portHint: '{{diag_port_hint}}',
+    benchNeedTarget: '{{bench_need_target}}', benchNeedTunnel: '{{bench_need_tunnel}}'
   };
 
   function $(id) { return document.getElementById(id); }
   function enc(s) { return encodeURIComponent(s); }
+  function fmt1(t, n) { return t.replace('%1$d', n).replace('%1$s', n); }
+
+  // ---------- units: the same shapes the native status line shows ----------
+  function fmtBits(b) {
+    if (b < 1000) { return b + ' bit/s'; }
+    if (b < 1000000) { return Math.round(b / 1000) + ' kbit/s'; }
+    return (b / 1000000).toFixed(1) + ' Mbit/s';
+  }
+  function fmtBytes(n) {
+    if (n < 1024) { return n + ' B'; }
+    if (n < 1048576) { return Math.round(n / 1024) + ' KiB'; }
+    if (n < 1073741824) { return (n / 1048576).toFixed(1) + ' MiB'; }
+    return (n / 1073741824).toFixed(1) + ' GiB';
+  }
+
+  // ---------- form factor matrix ----------
+  // portrait phone (default, the narrow look) / landscape phone (TV geometry)
+  // / tablet. A tablet is a device whose SHORT side is 600px or more.
+  function detectMode() {
+    var w = window.innerWidth, h = window.innerHeight;
+    if (Math.min(w, h) >= 600) { return 'tablet'; }
+    return (w > h) ? 'phone-landscape' : 'phone-portrait';
+  }
+  function applyMode() {
+    document.body.setAttribute('data-mode', detectMode());
+    fitHeader();
+  }
+  // the fixed header is five rows and wraps on narrow screens: measure it
+  // instead of guessing the padding, or section headings slide underneath it
+  function fitHeader() {
+    var top = document.querySelector('.top');
+    document.querySelector('main').style.paddingTop = (top.offsetHeight + 8) + 'px';
+  }
+  window.addEventListener('resize', function () { applyMode(); });
+  window.addEventListener('orientationchange', function () {
+    setTimeout(applyMode, 300);   // let the viewport settle first
+  });
 
   // ---------- page switching (hash routing: works in old browsers) ----------
-  var PAGES = { '': 'p-main', 'tunnel': 'p-tunnel', 'diag': 'p-diag' };
+  var PAGES = { '': 'p-main', 'tunnel': 'p-tunnel', 'ext': 'p-ext',
+                'diag': 'p-diag', 'set': 'p-set' };
   var history_ = [];
 
   function show(page) {
-    var names = ['p-main', 'p-tunnel', 'p-diag'];
+    var names = ['p-main', 'p-tunnel', 'p-ext', 'p-diag', 'p-set'];
     for (var i = 0; i < names.length; i++) {
       $(names[i]).className = (names[i] === page) ? '' : 'hidden';
     }
     $('back').style.visibility = (page === 'p-main') ? 'hidden' : 'visible';
     window.scrollTo(0, 0);
-    history_ = (page === 'p-main' && history_.length > 0) ? [page] : [page];
+    fitHeader();
+    history_ = [page];
   }
 
   function go(page) { history_.push(page); show(page); }
@@ -273,25 +517,166 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
 
   $('back').onclick = function () { back(); };
   $('gotunnel').onclick = function () { go('p-tunnel'); };
-  $('gotest').onclick = function () { go('p-diag'); };
-  $('totest').onclick = function () { go('p-diag'); };
+  $('goext').onclick = function () { go('p-ext'); };
+  $('godiag').onclick = function () { go('p-diag'); };
+  $('goset').onclick = function () { go('p-set'); };
 
   // ---------- auth mode ----------
   function applyAuth() {
     var v = $('authMode').value;
     var anon = (v === '0'), cert = (v === '3');
-    $('rowPass').className = (anon || cert) ? 'hidden' : '';
-    $('rowCert').className = cert ? '' : 'hidden';
+    $('rowPass').className = (anon || cert) ? 'hidden' : 'fg';
+    $('rowCert').className = cert ? 'wide' : 'hidden';
     $('authhint').innerHTML = anon ? '{{auth_hint_anonymous}}'
       : cert ? '{{auth_hint_cert}}' : '{{auth_hint_standard}}';
   }
   $('authMode').onchange = applyAuth;
 
   // ---------- static ip ----------
-  function applyMode() {
-    $('rowStatic').className = ($('ipMode').value === 'static') ? '' : 'hidden';
+  function applyMode2() {
+    $('rowStatic').className = ($('ipMode').value === 'static') ? 'wide' : 'hidden';
   }
-  $('ipMode').onchange = applyMode;
+  $('ipMode').onchange = applyMode2;
+
+  // ---------- extended parameters: routing ----------
+  function radioVal(name) {
+    var r = document.getElementsByName(name);
+    for (var i = 0; i < r.length; i++) { if (r[i].checked) { return r[i].value; } }
+    return '';
+  }
+  function pkgCount(s) {
+    var a = (s || '').split(/[,\s]+/);
+    var n = 0;
+    for (var i = 0; i < a.length; i++) { if (a[i]) { n++; } }
+    return n;
+  }
+  function applyRouting() {
+    var m = radioVal('routingMode');
+    $('inc4').disabled = (m !== 'only');
+    $('inc4').style.opacity = (m === 'only') ? '1' : '.4';
+    $('exc4').disabled = (m !== 'except');
+    $('exc4').style.opacity = (m === 'except') ? '1' : '.4';
+  }
+  function applyApps() {
+    var m = radioVal('appMode'), t;
+    if (m === 'allow') { t = fmt1(L.sumAppsOnly, pkgCount($('appsAllow').value)); }
+    else if (m === 'block') { t = fmt1(L.sumAppsExcept, pkgCount($('appsBlock').value)); }
+    else { t = ''; }
+    $('appscount').innerHTML = t;
+  }
+
+  // ---------- summary line under "Extended parameters" ----------
+  function renderSummary() {
+    var m = radioVal('routingMode'), t;
+    if (m === 'only') { t = fmt1(L.sumRoutingOnly, pkgCount($('inc4').value)); }
+    else if (m === 'except') { t = fmt1(L.sumRoutingExcept, pkgCount($('exc4').value)); }
+    else { t = L.sumRoutingAll; }
+    var parts = [t, $('ipv6').checked ? L.sumIpv6On : L.sumIpv6Off];
+    var am = radioVal('appMode');
+    if (am === 'allow') { parts.push(fmt1(L.sumAppsOnly, pkgCount($('appsAllow').value))); }
+    else if (am === 'block') { parts.push(fmt1(L.sumAppsExcept, pkgCount($('appsBlock').value))); }
+    else { parts.push(L.sumAppsOff); }
+    parts.push($('macRandom').checked ? L.sumMacRandom : L.sumMacStable);
+    $('extsum').innerHTML = parts.join(' &middot; ');
+  }
+  function renderMac() {
+    var mac = $('innerMac').value;
+    $('maccur').innerHTML = fmt1(L.macCurrent, mac ? mac : L.macNone);
+  }
+  $('newmac').onclick = function () {
+    post('newmac', '', function (txt) {
+      var o = null; try { o = JSON.parse(txt); } catch (e) { }
+      if (o && o.mac) { $('innerMac').value = o.mac; renderMac(); }
+    });
+  };
+  function extChanged() { applyRouting(); applyApps(); renderSummary(); renderMac(); }
+  (function bindExt() {
+    var r = document.getElementsByName('routingMode');
+    for (var i = 0; i < r.length; i++) { r[i].onchange = extChanged; }
+    r = document.getElementsByName('appMode');
+    for (var j = 0; j < r.length; j++) { r[j].onchange = extChanged; }
+    $('inc4').oninput = renderSummary;
+    $('exc4').oninput = renderSummary;
+    $('appsAllow').oninput = extChanged;
+    $('appsBlock').oninput = extChanged;
+    $('ipv6').onchange = function () {
+      $('blockIpv6').className = this.checked ? 'wide' : 'hidden';
+      renderSummary();
+    };
+    $('macRandom').onchange = renderSummary;
+  })();
+
+  // ---------- diagnostics: three rows, ping + curl each, like the native screen ----------
+  (function buildDiagRows() {
+    var box = $('diagrows');
+    for (var i = 0; i < 3; i++) {
+      var hint = document.createElement('label');
+      hint.innerHTML = (i === 0) ? L.hintService : L.hintAddr;
+      var line = document.createElement('div');
+      line.className = 'srv';
+      var h = document.createElement('input');
+      h.type = 'text'; h.id = 'dh' + i; h.autocomplete = 'off';
+      var p = document.createElement('input');
+      p.type = 'number'; p.id = 'dp' + i; p.placeholder = L.portHint;
+      line.appendChild(h); line.appendChild(p);
+      var res = document.createElement('div');
+      res.className = 'res dres'; res.id = 'dr' + i;
+      res.innerHTML = '{{diag_no_results}}';
+      var btns = document.createElement('div');
+      btns.className = 'two'; btns.style.marginTop = '8px';
+      var bp = document.createElement('button');
+      bp.type = 'button'; bp.style.margin = '0';
+      bp.innerHTML = '{{btn_ping}}';
+      var bc = document.createElement('button');
+      bc.type = 'button'; bc.style.margin = '0';
+      bc.innerHTML = '{{action_curl}}';
+      btns.appendChild(bp); btns.appendChild(bc);
+      box.appendChild(hint); box.appendChild(line);
+      box.appendChild(res); box.appendChild(btns);
+      (function (idx) {
+        bp.onclick = function () {
+          var host = $('dh' + idx).value;
+          if (!host) { alert(L.needHost); return; }
+          $('dr' + idx).innerHTML = '&hellip;';
+          post('ping', 'host=' + enc(host), function (t) {
+            var r = null; try { r = JSON.parse(t); } catch (e) { }
+            if (!r) { $('dr' + idx).innerHTML = t; return; }
+            $('dr' + idx).innerHTML = '<span class="' + (r.ok ? 'ok' : 'bad') + '">'
+              + host + ' \u00b7 ' + r.text + '</span>';
+          });
+        };
+        bc.onclick = function () {
+          var host = $('dh' + idx).value;
+          if (!host) { alert(L.needHost); return; }
+          $('dr' + idx).innerHTML = '&hellip;';
+          post('curl', 'host=' + enc(host) + '&port=' + enc($('dp' + idx).value),
+            function (t) {
+              var r = null; try { r = JSON.parse(t); } catch (e) { }
+              if (!r) { $('dr' + idx).innerHTML = t; return; }
+              $('dr' + idx).innerHTML = '<span class="' + (r.ok ? 'ok' : 'bad') + '">'
+                + r.text + '</span>';
+            });
+        };
+      })(i);
+    }
+  })();
+
+  // ---------- benchmark: opt-in listener + target, like the native screen ----------
+  $('bench').onchange = function () {
+    post('bench', 'on=' + (this.checked ? 'on' : 'off'), function () { });
+  };
+  $('benchstart').onclick = function () {
+    var t = $('benchTarget').value;
+    if (!t) { alert(L.benchNeedTarget); return; }
+    $('benchres').innerHTML = '<span class="wait">' + L.running + '</span>';
+    post('test', 'host=' + enc(t), function (txt) {
+      var r = null; try { r = JSON.parse(txt); } catch (e) { }
+      if (!r) { $('benchres').innerHTML = txt; return; }
+      if (!r.ok && !r.text) { $('benchres').innerHTML = L.benchNeedTunnel; return; }
+      $('benchres').innerHTML = '<span class="' + (r.ok ? 'ok' : 'bad') + '">'
+        + r.text + '</span>';
+    });
+  };
 
   // ---------- password eye ----------
   $('eye').onclick = function () {
@@ -319,7 +704,9 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
     for (var i = 0; i < els.length; i++) {
       var e = els[i];
       if (!e.name) { continue; }
-      if (e.type === 'checkbox') {
+      if (e.type === 'radio') {
+        if (e.checked) { out.push(enc(e.name) + '=' + enc(e.value)); }
+      } else if (e.type === 'checkbox') {
         out.push(enc(e.name) + '=' + (e.checked ? 'on' : 'off'));
       } else if (e.name === 'certPem' || e.name === 'keyPem') {
         if (e.value) { out.push(enc(e.name) + '=' + enc(e.value)); }
@@ -347,7 +734,12 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
 
   $('save').onclick = function () {
     var b = $('save'); b.disabled = true;
-    post('save', formBody(), function () { b.disabled = false; flash(L.saved); });
+    post('save', formBody(), function (t) {
+      b.disabled = false;
+      var o = null; try { o = JSON.parse(t); } catch (e) { }
+      if (o && o.ok === false && o.err) { alert(o.err); return; }
+      flash(o && o.warn ? o.warn : L.saved);
+    });
   };
 
   function flash(text) {
@@ -358,7 +750,7 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
 
   // ---------- connect / disconnect ----------
   $('conn').onclick = function () {
-    var label = $('conn').innerHTML, isOff = $('conn').getAttribute('data-on') !== '1';
+    var isOff = $('conn').getAttribute('data-on') !== '1';
     busy(true);
     var done = function (txt) {
       var o = null;
@@ -381,35 +773,14 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
     post('finish', '', function () { $('ov').className = 'ov on'; busy(false); });
   };
 
-  // ---------- ping / test ----------
-  $('ping').onclick = function () {
-    var h = $('host').value; if (!h) { alert(L.needHost); return; }
-    $('res').innerHTML = '…';
-    post('ping', 'host=' + enc(h), function (t) {
-      var r = null; try { r = JSON.parse(t); } catch (e) { }
-      if (!r) { $('res').innerHTML = t; return; }
-      $('res').innerHTML = '<span class="' + (r.ok ? 'ok' : 'bad') + '">'
-        + h + ' · ' + r.text + '</span>';
-    });
-  };
+  // ---------- language (header picker and the Settings row stay in sync) ----------
+  function setLang(code) {
+    post('lang', 'code=' + enc(code), function () { location.reload(); });
+  }
+  $('lang').onchange = function () { setLang(this.value); };
+  $('lang2').onchange = function () { setLang(this.value); };
 
-  $('test').onclick = function () {
-    var h = $('host').value; if (!h) { alert(L.needHost); return; }
-    $('res').innerHTML = '<span class="wait">' + L.running + '</span>';
-    post('test', 'host=' + enc(h), function (t) {
-      var r = null; try { r = JSON.parse(t); } catch (e) { }
-      if (!r) { $('res').innerHTML = t; return; }
-      $('res').innerHTML = '<span class="' + (r.ok ? 'ok' : 'bad') + '">'
-        + h + ' · ' + r.text + '</span>';
-    });
-  };
-
-  // ---------- language ----------
-  $('lang').onchange = function () {
-    post('lang', 'code=' + enc(this.value), function () { location.reload(); });
-  };
-
-  // ---------- state polling ----------
+  // ---------- state polling: pill, detail, traffic and speed ----------
   function setPill(s, detail) {
     var p = $('pill');
     var cls = s === 2 ? 'pill ok' : s === 3 ? 'pill err'
@@ -425,6 +796,18 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
     $('conn').innerHTML = on ? '{{btn_disconnect}}' : '{{btn_connect}}';
   }
 
+  function setStat(o) {
+    var parts = [];
+    if (o.ip) { parts.push('<b>' + o.ip + '</b>'); }
+    if (o.s === 2) {
+      if (o.rxs >= 1000 || o.txs >= 1000) {
+        parts.push('\u2193 ' + fmtBits(o.rxs) + ' \u2191 ' + fmtBits(o.txs));
+      }
+      parts.push('session: \u2193 ' + fmtBytes(o.rx) + ' \u2191 ' + fmtBytes(o.tx));
+    }
+    $('stat').innerHTML = parts.join(' \u00b7 ');
+  }
+
   function poll() {
     var x = new XMLHttpRequest();
     x.open('GET', ROOT + '/state', true);
@@ -433,6 +816,7 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
       if (x.status !== 200) { finishOverlay(); return; }
       var o = null; try { o = JSON.parse(x.responseText); } catch (e) { return; }
       setPill(o.s, o.detail);
+      setStat(o);
       if (o.readonly && !RO) { location.reload(); }
       if (o.left !== undefined) { tick(o.left); }
       busy(o.s === 1);
@@ -470,6 +854,14 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
       location.reload();
     });
   };
+  $('profcopy').onclick = function () {
+    if (!PROFILES) { return; }
+    post('dupprofile', 'profile=' + enc(PROFILES.value), function (t) {
+      var o = null; try { o = JSON.parse(t); } catch (e) { }
+      if (o && o.ok === false) { alert(o.err); return; }
+      location.reload();   // the copy becomes active, like the native Duplicate
+    });
+  };
   $('profdel').onclick = function () {
     if (!PROFILES || !confirm('{{btn_profile_delete}} ' + PROFILES.value + '?')) { return; }
     post('delprofile', 'profile=' + enc(PROFILES.value), function (t) {
@@ -484,7 +876,7 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
     $('ro').style.display = 'block';
     var els2 = document.getElementById('f').elements;
     for (var k = 0; k < els2.length; k++) { els2[k].disabled = true; }
-    var top = ['save', 'conn', 'profadd', 'profdel'];
+    var top = ['save', 'conn', 'profadd', 'profcopy', 'profdel'];
     for (var m = 0; m < top.length; m++) { $(top[m]).disabled = true; }
     if (PROFILES) { PROFILES.disabled = true; }
     $('pill').className = 'pill warn';
@@ -492,9 +884,15 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px
 
   // ---------- init ----------
   applyAuth();
-  applyMode();
+  applyMode2();
+  $('lang2').value = $('lang').value;
+  $('lang2').className = '';
+  extChanged();
+  if ($('ipv6').checked) { $('blockIpv6').className = 'wide'; }
   setPill(STATE, '');
   tick();
+  applyMode();
+  fitHeader();
   window.onhashchange = route;
   route();
   setInterval(poll, 2000);

@@ -312,6 +312,7 @@
     <string name="ext_apps_chosen">Выбрано: %1$d</string>
     <string name="ext_pick_apps">Выбрать приложения…</string>
     <string name="ext_apps_hint">Само приложение всегда остаётся в тоннеле, чтобы работали ping/HTTP/MCP. Применяется со следующего подключения.</string>
+    <string name="ext_apps_packages">Пакеты (через запятую или пробел)</string>
     <string name="ext_apps_unsupported">Разделение по приложениям требует Android 5.0+; это устройство пускает весь трафик в тоннель.</string>
     <string name="ext_err_empty_allow">«Только выбранные» требует хотя бы одно приложение кроме самого zigEther.</string>
     <string name="ext_ipv6_toggle">IPv6</string>
@@ -356,7 +357,7 @@
     <string name="ext_pick_counter">Показано: %1$d · выбрано: %2$d</string>
     <string name="ext_pick_popular">Выбрать популярные</string>
     <string name="ext_pick_reset_auto">Сбросить авто-выбор</string>
-    <string name="ext_sec_dead">Мёртвый канал</string>
+    <string name="ext_sec_dead">Сторож «мёртвого канала»</string>
     <string name="ext_dead_window">Тихо, с</string>
     <string name="ext_dead_cooldown">Пауза, с</string>
     <string name="ext_dead_heals">Попытки</string>

@@ -919,7 +919,9 @@ public class MainActivity extends Activity implements FormGrid.Host {
         if (intent == null) {
             return;
         }
-        if (tv && intent.getBooleanExtra("qr", false)) {
+        // Automation hook (QR-12): works on every form factor; the visible
+        // QR button itself stays TV-only (UI-12).
+        if (intent.getBooleanExtra("qr", false)) {
             intent.removeExtra("qr");
             startActivity(new Intent(this, QrActivity.class));
         }

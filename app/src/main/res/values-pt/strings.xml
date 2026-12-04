@@ -275,6 +275,7 @@
     <string name="ext_apps_chosen">Selecionados: %1$d</string>
     <string name="ext_pick_apps">Escolher apps…</string>
     <string name="ext_apps_hint">O próprio app sempre permanece dentro do túnel, então ping/HTTP/MCP continuam funcionando. Vale na próxima conexão.</string>
+    <string name="ext_apps_packages">Pacotes (separados por vírgula ou espaço)</string>
     <string name="ext_apps_unsupported">A divisão por app exige Android 5.0+; este dispositivo roteia tudo pelo túnel.</string>
     <string name="ext_err_empty_allow">“Somente os apps escolhidos” exige pelo menos um app além do próprio zigEther.</string>
     <string name="ext_ipv6_toggle">IPv6</string>
@@ -313,7 +314,7 @@
     <string name="ext_pick_counter">%1$d exibidos · %2$d selecionados</string>
     <string name="ext_pick_popular">Escolher populares</string>
     <string name="ext_pick_reset_auto">Redefinir escolhas automáticas</string>
-    <string name="ext_sec_dead">Canal morto</string>
+    <string name="ext_sec_dead">Vigia do canal morto</string>
     <string name="ext_dead_window">Silêncio, s</string>
     <string name="ext_dead_cooldown">Pausa, s</string>
     <string name="ext_dead_heals">Tentativas</string>

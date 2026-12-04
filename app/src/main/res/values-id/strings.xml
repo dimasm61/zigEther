@@ -275,6 +275,7 @@
     <string name="ext_apps_chosen">Terpilih: %1$d</string>
     <string name="ext_pick_apps">Pilih aplikasi…</string>
     <string name="ext_apps_hint">Aplikasi itu sendiri selalu tetap di dalam tunnel, sehingga ping/HTTP/MCP tetap berfungsi. Berlaku pada koneksi berikutnya.</string>
+    <string name="ext_apps_packages">Paket (dipisah koma atau spasi)</string>
     <string name="ext_apps_unsupported">Pemisahan per aplikasi membutuhkan Android 5.0+; perangkat ini melewatkan semuanya melalui tunnel.</string>
     <string name="ext_err_empty_allow">“Hanya aplikasi terpilih” membutuhkan setidaknya satu aplikasi selain zigEther sendiri.</string>
     <string name="ext_ipv6_toggle">IPv6</string>
@@ -313,7 +314,7 @@
     <string name="ext_pick_counter">%1$d ditampilkan · %2$d terpilih</string>
     <string name="ext_pick_popular">Pilih yang populer</string>
     <string name="ext_pick_reset_auto">Atur ulang pilihan otomatis</string>
-    <string name="ext_sec_dead">Kanal mati</string>
+    <string name="ext_sec_dead">Penjaga kanal mati</string>
     <string name="ext_dead_window">Senyap, dtk</string>
     <string name="ext_dead_cooldown">Jeda, dtk</string>
     <string name="ext_dead_heals">Percobaan</string>

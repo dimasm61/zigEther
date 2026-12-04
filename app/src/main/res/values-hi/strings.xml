@@ -275,6 +275,7 @@
     <string name="ext_apps_chosen">चयनित: %1$d</string>
     <string name="ext_pick_apps">ऐप्स चुनें…</string>
     <string name="ext_apps_hint">ऐप स्वयं हमेशा टनल के अंदर रहता है, इसलिए ping/HTTP/MCP काम करते रहते हैं। अगले कनेक्ट पर लागू होगा।</string>
+    <string name="ext_apps_packages">पैकेज (कॉमा या स्पेस से अलग)</string>
     <string name="ext_apps_unsupported">प्रति-ऐप स्प्लिट के लिए Android 5.0+ चाहिए; यह डिवाइस सब कुछ टनल से राउट करता है।</string>
     <string name="ext_err_empty_allow">“केवल चुने गए ऐप्स” के लिए zigEther के अलावा कम से कम एक ऐप ज़रूरी है।</string>
     <string name="ext_ipv6_toggle">IPv6</string>
@@ -313,7 +314,7 @@
     <string name="ext_pick_counter">%1$d दिखाए गए · %2$d चयनित</string>
     <string name="ext_pick_popular">लोकप्रिय चुनें</string>
     <string name="ext_pick_reset_auto">ऑटो-चयन रीसेट करें</string>
-    <string name="ext_sec_dead">डेड चैनल</string>
+    <string name="ext_sec_dead">डेड चैनल वॉचडॉग</string>
     <string name="ext_dead_window">मौन, सेकंड</string>
     <string name="ext_dead_cooldown">अंतराल, सेकंड</string>
     <string name="ext_dead_heals">प्रयास</string>
