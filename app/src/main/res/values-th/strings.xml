@@ -275,6 +275,7 @@
     <string name="ext_apps_chosen">เลือกไว้: %1$d</string>
     <string name="ext_pick_apps">เลือกแอป…</string>
     <string name="ext_apps_hint">แอปเองจะอยู่ในอุโมงค์เสมอ ping/HTTP/MCP จึงยังใช้งานได้ มีผลตั้งแต่การเชื่อมต่อครั้งถัดไป</string>
+    <string name="ext_apps_packages">แพ็กเกจ (คั่นด้วยจุลภาคหรือเว้นวรรค)</string>
     <string name="ext_apps_unsupported">การแยกตามแอปต้องใช้ Android 5.0+ อุปกรณ์นี้จะส่งทุกอย่างผ่านอุโมงค์</string>
     <string name="ext_err_empty_allow">“เฉพาะแอปที่เลือก” ต้องมีแอปอย่างน้อยหนึ่งตัวนอกจาก zigEther เอง</string>
     <string name="ext_ipv6_toggle">IPv6</string>
@@ -313,7 +314,7 @@
     <string name="ext_pick_counter">แสดง %1$d รายการ · เลือกไว้ %2$d รายการ</string>
     <string name="ext_pick_popular">เลือกแอปยอดนิยม</string>
     <string name="ext_pick_reset_auto">รีเซ็ตการเลือกอัตโนมัติ</string>
-    <string name="ext_sec_dead">ช่องสัญญาณตาย</string>
+    <string name="ext_sec_dead">วอทช์ด็อกช่องทางขาด</string>
     <string name="ext_dead_window">เงียบ, วินาที</string>
     <string name="ext_dead_cooldown">ระยะห่าง, วินาที</string>
     <string name="ext_dead_heals">จำนวนครั้ง</string>

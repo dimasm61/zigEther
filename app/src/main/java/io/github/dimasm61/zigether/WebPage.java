@@ -94,6 +94,8 @@ final class WebPage {
         label(c, v, "btn_ping", R.string.action_ping);
         label(c, v, "btn_tunnel", R.string.btn_tunnel);
         label(c, v, "btn_show", R.string.btn_show);
+        label(c, v, "btn_extended", R.string.btn_extended);
+        label(c, v, "btn_settings", R.string.settings_title);
         label(c, v, "web_diag_hint", R.string.web_diag_hint);
         label(c, v, "diag_title", R.string.diag_title);
         label(c, v, "diag_host_title", R.string.diag_host_title);
@@ -110,6 +112,82 @@ final class WebPage {
         label(c, v, "status_disconnected_short", R.string.status_disconnected_short);
         label(c, v, "status_error_short", R.string.status_error_short);
         label(c, v, "status_reconnecting_short", R.string.status_reconnecting_short);
+
+        // ---- extended parameters screen (one to one with the native one) ----
+        label(c, v, "ext_sec_routing", R.string.ext_sec_routing);
+        label(c, v, "ext_route_all", R.string.ext_route_all);
+        label(c, v, "ext_route_only", R.string.ext_route_only);
+        label(c, v, "ext_route_except", R.string.ext_route_except);
+        label(c, v, "ext_inc4_label", R.string.ext_inc4_label);
+        label(c, v, "ext_inc4_hint", R.string.ext_inc4_hint);
+        label(c, v, "ext_exc4_label", R.string.ext_exc4_label);
+        label(c, v, "ext_exc4_hint", R.string.ext_exc4_hint);
+        label(c, v, "ext_list_example", R.string.ext_list_example);
+        label(c, v, "ext_sec_apps", R.string.ext_sec_apps);
+        label(c, v, "ext_apps_off", R.string.ext_apps_off);
+        label(c, v, "ext_apps_only", R.string.ext_apps_only);
+        label(c, v, "ext_apps_except", R.string.ext_apps_except);
+        label(c, v, "lbl_apps_packages", R.string.ext_apps_packages);
+        label(c, v, "ext_apps_hint", R.string.ext_apps_hint);
+        label(c, v, "ext_sec_ipv6", R.string.ext_sec_ipv6);
+        label(c, v, "ext_ipv6_toggle", R.string.ext_ipv6_toggle);
+        label(c, v, "ext_ipv6_engine_note", R.string.ext_ipv6_engine_note);
+        label(c, v, "ext_ipv6_prefix_hint", R.string.ext_ipv6_prefix_hint);
+        label(c, v, "ext_ipv6_dns1_hint", R.string.ext_ipv6_dns1_hint);
+        label(c, v, "ext_ipv6_dns2_hint", R.string.ext_ipv6_dns2_hint);
+        label(c, v, "ext_inc6_hint", R.string.ext_inc6_hint);
+        label(c, v, "ext_exc6_hint", R.string.ext_exc6_hint);
+        label(c, v, "ext_sec_identity", R.string.ext_sec_identity);
+        label(c, v, "ext_mac_random", R.string.ext_mac_random);
+        label(c, v, "ext_mac_current", R.string.ext_mac_current);
+        label(c, v, "ext_mac_none", R.string.ext_mac_none);
+        label(c, v, "ext_mac_new", R.string.ext_mac_new);
+        label(c, v, "ext_sec_dead", R.string.ext_sec_dead);
+        label(c, v, "ext_dead_window", R.string.ext_dead_window);
+        label(c, v, "ext_dead_cooldown", R.string.ext_dead_cooldown);
+        label(c, v, "ext_dead_heals", R.string.ext_dead_heals);
+        label(c, v, "ext_dead_hint", R.string.ext_dead_hint);
+        label(c, v, "ext_applies", R.string.ext_applies);
+
+        // ---- summary line under the Extended button (same strings as native) ----
+        label(c, v, "sum_routing_all", R.string.sum_routing_all);
+        label(c, v, "sum_routing_only", R.string.sum_routing_only);
+        label(c, v, "sum_routing_except", R.string.sum_routing_except);
+        label(c, v, "sum_ipv6_on", R.string.sum_ipv6_on);
+        label(c, v, "sum_ipv6_off", R.string.sum_ipv6_off);
+        label(c, v, "sum_apps_off", R.string.sum_apps_off);
+        label(c, v, "sum_apps_only", R.string.sum_apps_only);
+        label(c, v, "sum_apps_except", R.string.sum_apps_except);
+        label(c, v, "sum_mac_stable", R.string.sum_mac_stable);
+        label(c, v, "sum_mac_random", R.string.sum_mac_random);
+
+        // ---- settings screen (Language / Diagnostics / About; MCP and
+        //      Metrics are native-only: a phone outside the VPN cannot reach them) ----
+        label(c, v, "settings_title", R.string.settings_title);
+        label(c, v, "settings_language", R.string.settings_language);
+        label(c, v, "settings_row_diagnostics", R.string.settings_row_diagnostics);
+        label(c, v, "settings_about", R.string.settings_about);
+        label(c, v, "settings_about_text", R.string.settings_about_text);
+        label(c, v, "profile_duplicate", R.string.profile_duplicate);
+
+        // ---- diagnostics screen: the same rows the native screen carries
+        //      (service / address), curl probe and the opt-in benchmark ----
+        label(c, v, "diag_hint", R.string.diag_hint);
+        label(c, v, "diag_hint_service", R.string.diag_hint_service);
+        label(c, v, "diag_hint_addr", R.string.diag_hint_addr);
+        label(c, v, "diag_port_hint", R.string.diag_port_hint);
+        label(c, v, "action_curl", R.string.action_curl);
+        label(c, v, "bench_title", R.string.bench_title);
+        label(c, v, "diag_bench_hint", R.string.diag_bench_hint);
+        label(c, v, "bench_target", R.string.bench_target);
+        label(c, v, "bench_target_hint", R.string.bench_target_hint);
+        label(c, v, "bench_start", R.string.bench_start);
+        label(c, v, "bench_note", R.string.bench_note);
+        label(c, v, "bench_need_target", R.string.bench_need_target);
+        label(c, v, "bench_need_tunnel", R.string.bench_need_tunnel);
+        v.put("bench_allow_fmt", esc(c.getString(R.string.bench_allow, SpeedTest.PORT)));
+        v.put("chk_bench", chk(AppPrefs.benchServer(c)));
+        v.put("v_benchtarget", esc(AppPrefs.benchTarget(c)));
 
         // ---- values (the password is never sent: the page cannot see it)
         v.put("v_name", esc(p.name));
@@ -136,6 +214,37 @@ final class WebPage {
         v.put("chk_reconnect", chk(p.reconnect));
         v.put("chk_autoconnect", chk(p.autoconnect));
         v.put("chk_split", chk(p.splitTunnel));
+
+        // ---- extended parameters values ----
+        v.put("sel_route_all", sel(p.routingMode == Profile.ROUTE_ALL));
+        v.put("sel_route_only", sel(p.routingMode == Profile.ROUTE_ONLY));
+        v.put("sel_route_except", sel(p.routingMode == Profile.ROUTE_EXCEPT));
+        v.put("v_inc4", esc(p.include4));
+        v.put("v_exc4", esc(p.exclude4));
+        v.put("sel_app_off", sel(p.appMode == Profile.APP_OFF));
+        v.put("sel_app_allow", sel(p.appMode == Profile.APP_ALLOW));
+        v.put("sel_app_block", sel(p.appMode == Profile.APP_BLOCK));
+        v.put("v_appsallow", esc(p.appsAllow));
+        v.put("v_appsblock", esc(p.appsBlock));
+        v.put("chk_ipv6", chk(p.ipv6));
+        v.put("v_ipv6addr", esc(p.ipv6Addr));
+        v.put("v_ipv6prefix", String.valueOf(p.ipv6Prefix));
+        v.put("v_ipv6gw", esc(p.ipv6Gw));
+        v.put("v_ipv6dns1", esc(p.ipv6Dns1));
+        v.put("v_ipv6dns2", esc(p.ipv6Dns2));
+        v.put("v_inc6", esc(p.include6));
+        v.put("v_exc6", esc(p.exclude6));
+        v.put("chk_macrand", chk(p.randomMacPerConnect));
+        v.put("v_innermac", esc(p.innerMac));
+        v.put("v_deadwin", String.valueOf(p.deadWindowSec));
+        v.put("v_deadcool", String.valueOf(p.deadCooldownSec));
+        v.put("v_deadheals", String.valueOf(p.deadMaxHeals));
+        v.put("v_routingmode", Profile.routingModeName(p.routingMode));
+        v.put("v_appmode", Profile.appModeName(p.appMode));
+        v.put("v_apps_allow_count", String.valueOf(
+                NetLists.splitPackages(p.appsAllow).size()));
+        v.put("v_apps_block_count", String.valueOf(
+                NetLists.splitPackages(p.appsBlock).size()));
 
         return substitute(tpl, v);
     }

@@ -237,6 +237,15 @@ final class ProfileForm {
         } else {
             p.randomMacPerConnect = old.randomMacPerConnect;
         }
+        // The page's "New MAC" button: the server generates, the page stores it
+        // in the form and sends it with the next save; an unusable value keeps
+        // the old one (the same tolerant parser the native form uses).
+        if (f.containsKey("innerMac")) {
+            byte[] mac = Profile.macToBytes(f.get("innerMac"));
+            p.innerMac = mac != null ? Profile.macToString(mac) : old.innerMac;
+        } else {
+            p.innerMac = old.innerMac;
+        }
         // Dead channel watchdog (LIFE-12/13): window / cooldown in seconds,
         // attempts per dead streak. Clamped so a typo cannot disable the check.
         p.deadWindowSec = clamp(parseInt(f.get("deadWindowSec"), old.deadWindowSec), 10, 600);

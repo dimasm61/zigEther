@@ -275,6 +275,7 @@
     <string name="ext_apps_chosen">Đã chọn: %1$d</string>
     <string name="ext_pick_apps">Chọn ứng dụng…</string>
     <string name="ext_apps_hint">Bản thân ứng dụng luôn nằm trong tunnel nên ping/HTTP/MCP vẫn hoạt động. Áp dụng từ lần kết nối tiếp theo.</string>
+    <string name="ext_apps_packages">Gói (phân cách bằng dấu phẩy hoặc khoảng trắng)</string>
     <string name="ext_apps_unsupported">Chia nhỏ theo ứng dụng cần Android 5.0+; thiết bị này định tuyến mọi thứ qua tunnel.</string>
     <string name="ext_err_empty_allow">“Chỉ các ứng dụng đã chọn” cần ít nhất một ứng dụng ngoài chính zigEther.</string>
     <string name="ext_ipv6_toggle">IPv6</string>
@@ -313,7 +314,7 @@
     <string name="ext_pick_counter">Đang hiện %1$d · đã chọn %2$d</string>
     <string name="ext_pick_popular">Chọn mục phổ biến</string>
     <string name="ext_pick_reset_auto">Đặt lại các lựa chọn tự động</string>
-    <string name="ext_sec_dead">Kênh chết</string>
+    <string name="ext_sec_dead">Giám sát kênh chết</string>
     <string name="ext_dead_window">Im lặng, giây</string>
     <string name="ext_dead_cooldown">Khoảng nghỉ, giây</string>
     <string name="ext_dead_heals">Số lần</string>

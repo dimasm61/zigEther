@@ -291,6 +291,7 @@
     <string name="ext_apps_chosen">已选：%1$d</string>
     <string name="ext_pick_apps">选择应用…</string>
     <string name="ext_apps_hint">应用本身始终留在隧道内，因此 ping/HTTP/MCP 仍可正常工作。下次连接时生效。</string>
+    <string name="ext_apps_packages">软件包（逗号或空格分隔）</string>
     <string name="ext_apps_unsupported">按应用分流需要 Android 5.0+；本设备的所有流量都会走隧道。</string>
     <string name="ext_err_empty_allow">“仅选定的应用”至少需要一个 zigEther 以外的应用。</string>
     <string name="ext_ipv6_toggle">IPv6</string>
@@ -329,7 +330,7 @@
     <string name="ext_pick_counter">显示 %1$d 个 · 已选 %2$d 个</string>
     <string name="ext_pick_popular">选择常用应用</string>
     <string name="ext_pick_reset_auto">重置自动选择</string>
-    <string name="ext_sec_dead">死通道</string>
+    <string name="ext_sec_dead">死通道看门狗</string>
     <string name="ext_dead_window">静默，秒</string>
     <string name="ext_dead_cooldown">间隔，秒</string>
     <string name="ext_dead_heals">尝试次数</string>

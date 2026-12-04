@@ -275,6 +275,7 @@
     <string name="ext_apps_chosen">انتخاب‌شده: %1$d</string>
     <string name="ext_pick_apps">انتخاب برنامه‌ها…</string>
     <string name="ext_apps_hint">خود برنامه همیشه داخل تونل می‌ماند، بنابراین ping/HTTP/MCP همچنان کار می‌کنند. در اتصال بعدی اعمال می‌شود.</string>
+    <string name="ext_apps_packages">بسته‌ها (با کاما یا فاصله جدا شوند)</string>
     <string name="ext_apps_unsupported">تقسیم برای هر برنامه به Android 5.0+ نیاز دارد؛ این دستگاه همه‌چیز را از داخل تونل عبور می‌دهد.</string>
     <string name="ext_err_empty_allow">«فقط برنامه‌های انتخابی» به حداقل یک برنامه علاوه بر خود zigEther نیاز دارد.</string>
     <string name="ext_ipv6_toggle">IPv6</string>
@@ -313,7 +314,7 @@
     <string name="ext_pick_counter">%1$d نمایش‌داده‌شده · %2$d انتخاب‌شده</string>
     <string name="ext_pick_popular">انتخاب پرکاربردها</string>
     <string name="ext_pick_reset_auto">بازنشانی انتخاب‌های خودکار</string>
-    <string name="ext_sec_dead">کانال مرده</string>
+    <string name="ext_sec_dead">مراقب کانال مرده</string>
     <string name="ext_dead_window">سکوت، ثانیه</string>
     <string name="ext_dead_cooldown">فاصله، ثانیه</string>
     <string name="ext_dead_heals">تلاش‌ها</string>

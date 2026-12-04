@@ -329,6 +329,7 @@
     <string name="ext_apps_chosen">Selected: %1$d</string>
     <string name="ext_pick_apps">Choose apps…</string>
     <string name="ext_apps_hint">The app itself always stays inside the tunnel, so ping/HTTP/MCP keep working. Applies on next connect.</string>
+    <string name="ext_apps_packages">Packages (comma or space separated)</string>
     <string name="ext_apps_unsupported">Per-app split needs Android 5.0+; this device routes everything through the tunnel.</string>
     <string name="ext_err_empty_allow">“Only chosen apps” needs at least one app besides zigEther itself.</string>
     <string name="ext_ipv6_toggle">IPv6</string>
@@ -426,7 +427,7 @@
     <string name="mcp_copied">Address copied</string>
     <string name="mcp_qr_hint">Scan to hand the address to the agent</string>
     <string name="mcp_qr_scan">or let the agent find ports 9701-9703 itself</string>
-    <string name="ext_sec_dead">Dead channel</string>
+    <string name="ext_sec_dead">Dead channel watchdog</string>
     <string name="ext_dead_window">Silent, s</string>
     <string name="ext_dead_cooldown">Pause, s</string>
     <string name="ext_dead_heals">Attempts</string>

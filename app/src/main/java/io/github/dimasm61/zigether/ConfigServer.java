@@ -577,6 +577,7 @@ final class ConfigServer {
                         "{\"ok\":false,\"text\":\"\"}");
                 return;
             }
+            AppPrefs.setBenchTarget(app, host);   // the native screen remembers the target too
             SpeedTest.Result r = Diag.tunnelUp()
                     ? SpeedTest.run(host) : SpeedTest.noTunnel();
             Context c = LocaleHelper.wrapCurrent(app);
@@ -586,6 +587,69 @@ final class ConfigServer {
             respond(out, 200, "application/json; charset=utf-8",
                     "{\"ok\":" + Diag.testOk(r) + ",\"mbps\":" + bits
                             + ",\"text\":\"" + jsonEscape(Diag.testText(c, r)) + "\"}");
+        } else if (action.equals("newmac")) {
+            if (refuseIfReadOnly(app, params, out)) {
+                return;
+            }
+            // The page asks the device to generate the adapter MAC (the native
+            // Extended screen does it locally); it is only stored on the next save.
+            respond(out, 200, "application/json; charset=utf-8",
+                    "{\"mac\":\"" + Profile.generateMac() + "\"}");
+        } else if (action.equals("dupprofile")) {
+            if (refuseIfReadOnly(app, params, out)) {
+                return;
+            }
+            // PROF-15..18: full copy of the selected profile (same as the
+            // native Duplicate button); the copy becomes active, so the page
+            // reloads into it.
+            String id = trimToEmpty(params.get("profile"));
+            if (!Profiles.ids(app).contains(id)) {
+                id = Profiles.activeId(app);
+            }
+            Profile copy = Profiles.duplicate(app, id);
+            sRevision.incrementAndGet();
+            LogSink.i(TAG, "page duplicated " + id + " -> " + copy.id);
+            respond(out, 200, "application/json; charset=utf-8",
+                    "{\"ok\":true,\"id\":\"" + copy.id + "\"}");
+        } else if (action.equals("curl")) {
+            // The device-side HTTP probe (the native Diagnostics row): the
+            // scheme-less host tries https, then http; the port belongs to
+            // curl only - ping never sees it.
+            String host = trimToEmpty(params.get("host"));
+            String port = trimToEmpty(params.get("port"));
+            if (host.isEmpty()) {
+                respond(out, 200, "application/json; charset=utf-8",
+                        "{\"ok\":false,\"text\":\"\"}");
+                return;
+            }
+            HttpProbe.Result r = HttpProbe.curl(host, port.isEmpty() ? "" : port, 3000);
+            // the same text the native Diagnostics row shows (status · ms · B,
+            // url, first body line; or the failure line)
+            String txt;
+            if (r.ok) {
+                txt = r.status + " \u00b7 " + r.ms + " ms \u00b7 " + r.bytes + " B\n"
+                        + r.url + "\n" + firstLine(r.body);
+            } else {
+                txt = r.line(LocaleHelper.wrapCurrent(app))
+                        + (r.url == null ? "" : "\n" + r.url);
+            }
+            respond(out, 200, "application/json; charset=utf-8",
+                    "{\"ok\":" + r.ok + ",\"text\":\"" + jsonEscape(txt) + "\"}");
+        } else if (action.equals("bench")) {
+            if (refuseIfReadOnly(app, params, out)) {
+                return;
+            }
+            // Opt-in benchmark listener (port fixed, SpeedTest.PORT) - the same
+            // toggle the native Diagnostics screen carries.
+            boolean on = "on".equals(params.get("on")) || "true".equals(params.get("on"));
+            AppPrefs.setBenchServer(app, on);
+            if (on) {
+                SpeedTest.ensureServer(app);
+            } else {
+                SpeedTest.stopServer();
+            }
+            LogSink.i(TAG, "page bench listener -> " + on);
+            respond(out, 200, "application/json; charset=utf-8", "{\"ok\":true,\"on\":" + on + "}");
         } else if (action.equals("lang")) {
             String code = trimToEmpty(params.get("code"));
             if (LocaleHelper.isValid(code)) {
@@ -685,6 +749,16 @@ final class ConfigServer {
 
     private static String trimToEmpty(String v) {
         return v == null ? "" : v.trim();
+    }
+
+    /** First line of a curl body, capped like the native Diagnostics row. */
+    private static String firstLine(String body) {
+        if (body == null || body.isEmpty()) {
+            return "";
+        }
+        int nl = body.indexOf('\n');
+        String line = nl > 0 ? body.substring(0, nl) : body;
+        return line.length() > 120 ? line.substring(0, 120) + "\u2026" : line;
     }
 
     static String jsonEscape(String s) {
