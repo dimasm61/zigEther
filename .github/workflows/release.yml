@@ -280,14 +280,19 @@ jobs:
           set -euo pipefail
           BT="$(ls -d "$ANDROID_HOME/build-tools/"*/ | sort -V | tail -1)"
           AS="${BT}apksigner"
-          # apksigner prints the digest in lowercase with colons; normalise
-          # both sides the same way before comparing.
+          # apksigner's wording depends on its version: build-tools 35 prints
+          # "Signer #1 certificate SHA-256 digest:", newer ones print
+          # "V2 Signer: certificate SHA-256 digest:". Match on the invariant
+          # suffix instead of the prefix, and normalise case and colons on
+          # both sides (apksigner prints lowercase, the constant is uppercase).
           want="$(printf '%s' "${EXPECTED_SIGNER_SHA256}" | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
           for apk in dist/*.apk; do
-            line="$("${AS}" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -1)"
+            certs="$("${AS}" verify --print-certs "$apk")"
+            line="$(printf '%s\n' "$certs" | sed -n 's/.*certificate SHA-256 digest: *//p' | sed -n 1p)"
             got="$(printf '%s' "$line" | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
-            if [ "$got" != "$want" ]; then
-              echo "$apk: signer is $got, expected $want" >&2
+            if [ -z "$got" ] || [ "$got" != "$want" ]; then
+              echo "$apk: signer is '${got}', expected ${want}" >&2
+              printf '%s\n' "$certs" >&2
               exit 1
             fi
             echo "$apk: signer ok"
