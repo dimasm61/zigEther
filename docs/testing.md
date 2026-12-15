@@ -41,10 +41,9 @@ back on the bus). No acceptance runs recorded yet — first runs pending.
 
 ## 2026-11-28 — profiles, settings screen, compact form, MCP pairing, metrics
 
-Checked on the four x86_64 emulators started by the owner on 192.168.5.80
-(`emulator-5554` small phone 480x854, `-5556` phone 1080x2372, `-5558` tablet
-1280x800, `-5560` Android TV 1920x1080). No physical devices were used in this
-iteration.
+Checked on four x86_64 emulators (`emulator-5554` small phone 480x854, `-5556`
+phone 1080x2372, `-5558` tablet 1280x800, `-5560` Android TV 1920x1080). No
+physical devices were used in this iteration.
 
 | Test | small phone | phone | tablet | TV |
 |---|---|---|---|---|
@@ -79,30 +78,31 @@ Android emulator running on a Windows machine. It is the real x86_64 Android ima
 APK, the native library and the tunnel are exercised for real; only the link speed is
 emulated, and the app's own layout is the phone one.
 
-**It is not a permanently available device.** The owner starts and stops the emulator by
-hand, so before anything is attempted against it — a screenshot, an install, an MCP call —
-say out loud that the emulator has to be running and wait until `adb -H 192.168.5.80 -P 5037
-devices` lists `emulator-5554`. Do not assume it is up and do not start it from another
-machine.
+**It is not a permanently available device.** It is started and stopped by hand, so before
+anything is attempted against it — a screenshot, an install, an MCP call — confirm that it
+is running and wait until `adb -H <adb-host> -P <adb-port> devices` lists `emulator-5554`.
+Do not assume it is up and do not start it from another machine.
 
 Setup (Windows, `cmd`): `sdkmanager.bat "emulator" "system-images;android-33;google_apis;x86_64"`,
 then `avdmanager.bat create avd -n zigx86 -k "system-images;android-33;google_apis;x86_64" -d pixel_5`,
 then `emulator.exe -avd zigx86`. Hardware acceleration (WHPX or the AEHD driver) is required —
 `emulator.exe -accel-check` says whether it is on.
 
-Its adb server answers on the LAN, so the emulator can be driven from another machine:
+Its adb server can be reached over the network, so the emulator can be driven from another
+machine (host and port of that adb server are deployment-specific and are not part of this
+document):
 
 ```bash
-adb -H 192.168.5.80 -P 5037 devices
-adb -H 192.168.5.80 -P 5037 -s emulator-5554 exec-out screencap -p > emux86.png
-adb -H 192.168.5.80 -P 5037 -s emulator-5554 shell 'dumpsys package io.github.dimasm61.zigether | grep primaryCpuAbi'
-adb -H 192.168.5.80 -P 5037 forward tcp:9701 tcp:9701    # then: curl 127.0.0.1:9701/mcp
+adb -H <adb-host> -P <adb-port> devices
+adb -H <adb-host> -P <adb-port> -s emulator-5554 exec-out screencap -p > emux86.png
+adb -H <adb-host> -P <adb-port> -s emulator-5554 shell 'dumpsys package io.github.dimasm61.zigether | grep primaryCpuAbi'
+adb -H <adb-host> -P <adb-port> forward tcp:9701 tcp:9701   # then: curl 127.0.0.1:9701/mcp
 ```
 
 Two things cost time here:
 
 - `adb forward` listens on the **adb-server host**, not on the device and not on the caller —
-  the MCP endpoint is reachable only from the Windows machine that runs the server.
+  the MCP endpoint is reachable only from the machine that runs that adb server.
 - the emulator image has `nc` but **no `curl`/`wget`**, so a caller that only has adb sends
   the request itself: base64 the whole thing (headers with CRLF + body) into a file on the
   device and pipe it to `nc 127.0.0.1 9701`. The MCP window has to be open first: tap `MCP`,

@@ -29,35 +29,40 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The one screen of the client: profile selector, connection actions, status
- * line and the connection form.
+ * Overview: which profile is selected, what the live tunnel is doing, what
+ * policy it applies, and the two actions (connect / edit).
+ *
+ * <p>This screen carries no editable field on purpose. The form lives in
+ * {@link ProfileEditorActivity}, which opens one profile by id and saving
+ * there does not connect. Keeping the two apart is what makes "unsaved",
+ * "selected" and "actually connected" three different things on screen.
  *
  * <p>Three fixed zones (header with the profile selector, the action row, the
- * status card) never scroll; everything below them is the form grid
- * ({@link FormGrid}). A connected profile is read-only - the lock has to hold
- * for the app and for the agent alike, or the tunnel keeps running with
- * settings nobody can reproduce.
+ * status card) never scroll; below them are the policy summary lines and, on a
+ * tablet in landscape, the session event pane.
  */
-public class MainActivity extends Activity implements FormGrid.Host {
+public class MainActivity extends Activity {
 
     private static final int REQ_VPN = 1;
-    private static final int REQ_CERT = 2;
-    private static final int REQ_KEY = 3;
     private static final int REQ_NOTIFY = 4;
-    private static final int REQ_EXTENDED = 5;
+    /** The editor returns here after Save (or when the user backs out). */
+    private static final int REQ_EDITOR = 6;
     private static final String TAG = "MainActivity";
 
     /** true on Android TV: landscape, D-pad, our own on-screen pads. */
     private boolean tv;
     private boolean narrow;
 
-    private FormGrid form;
     private Spinner spProfile;
     /** Label + spinner, moved between the header and the portrait row. */
     private LinearLayout profileBox;
     private ProfileAdapter profileAdapter;
     private Button btnPower, btnSave, btnDelete;
+    /** The profile card: one value per fact, the label is the row's left column. */
+    private TextView tvIp, tvGw, tvRoutes, tvApps, tvServer, tvHub;
     private TextView tvStatus, tvDetail, tvTraffic, tvSession, tvMcp, tvLockHint, tvEvents;
+    /** PAR-15: the app filter did not apply as stored - said out loud, not only in the log. */
+    private TextView tvFilterWarn;
     private View panelEvents, containerForm;
     private ViewGroup slotInline, slotBelow;
 
@@ -87,6 +92,7 @@ public class MainActivity extends Activity implements FormGrid.Host {
     protected void onCreate(Bundle savedInstanceState) {
         setTheme(ThemePref.themeId(this));
         super.onCreate(savedInstanceState);
+        if (savedInstanceState != null) consentCommand = savedInstanceState.getParcelable("consentCommand");
         LogSink.init(this);
         AppPrefs.ensureInit(this);
         // Debug builds only: a bench run can prove the crash trail end to end
@@ -101,6 +107,11 @@ public class MainActivity extends Activity implements FormGrid.Host {
         narrow = !tv && !tablet && isPortrait();
         setContentView(tv ? R.layout.activity_main_tv
                 : tablet ? R.layout.activity_main_tablet : R.layout.activity_main_phone);
+        // UI-23/UI-24: on API 35+ the window is edge-to-edge by force, so the
+        // header, the bottom rows and the keyboard insets are handled here
+        Insets.apply(this, findViewById(R.id.main_page), findViewById(R.id.main_header),
+                (ScrollView) findViewById(R.id.main_scroll));
+        Insets.followFocusWhenShrunk(this);
         if (!tv) {
             // the soft keyboard must shrink the scroll view, not cover the field
             getWindow().setSoftInputMode(
@@ -120,6 +131,7 @@ public class MainActivity extends Activity implements FormGrid.Host {
         tvSession = (TextView) findViewById(R.id.tv_session);
         tvMcp = (TextView) findViewById(R.id.tv_mcp);
         tvLockHint = (TextView) findViewById(R.id.tv_lock_hint);
+        tvFilterWarn = (TextView) findViewById(R.id.tv_filter_warn);
         tvEvents = (TextView) findViewById(R.id.tv_events);
         panelEvents = findViewById(R.id.panel_events);
         containerForm = findViewById(R.id.form_container);
@@ -131,24 +143,25 @@ public class MainActivity extends Activity implements FormGrid.Host {
 
         seenLang = LocaleHelper.current(this);
         buildProfileSpinner();
-        buildForm();
+        buildHome();
         applyPaneLayout();
 
         // one button, two meanings: the label says what pressing it will do
         btnPower.setOnClickListener(v -> {
-            if (tunnelUp()) {
+            // B2: the action follows the label, not the raw tunnel state.
+            // "Disconnect" belongs to the profile the tunnel runs for; for any
+            // other profile on screen the button starts a connect, and
+            // requestConnect() asks before replacing the live tunnel (PROF-12).
+            if (showingLiveProfile()) {
                 startService(new Intent(this, SeVpnService.class)
-                        .setAction(SeVpnService.ACTION_DISCONNECT));
+                        .setAction(SeVpnService.ACTION_DISCONNECT).putExtra("owner", shownId));
                 handler.postDelayed(this::renderStatus, 300);
             } else {
                 requestConnect();
             }
         });
-        btnSave.setOnClickListener(v -> {
-            if (saveForm()) {
-                toast(getString(R.string.toast_saved));
-            }
-        });
+        // the second action of the overview: change the profile, in its own screen
+        btnSave.setOnClickListener(v -> openEditor());
         btnDelete.setOnClickListener(v -> confirmDelete());
 
         // The MCP listener is opt-in: no port is opened unless the user asked
@@ -182,8 +195,9 @@ public class MainActivity extends Activity implements FormGrid.Host {
         if (needsNotificationPermission()) {
             requestNotificationPermission();
         }
-        maybeOpenQr(getIntent());
-        startAutoconnectProfile();
+        resolveAutomation(getIntent());
+        maybeDispatchExtras();
+        if (savedInstanceState == null) startAutoconnectProfile();
         handleAutoTest(getIntent());
         handler.post(pollTask);
     }
@@ -345,29 +359,12 @@ public class MainActivity extends Activity implements FormGrid.Host {
 
     // ----------------------------------------------------------------- switch
 
+    /**
+     * Switching the overview from A to B only changes what is shown: the draft
+     * lives in the editor now, so there is nothing to save or throw away here.
+     */
     private void askSwitch(final String target) {
-        Profile cur = Profiles.load(this, shownId);
-        LogSink.w(TAG, "askSwitch target=" + target + " shownId=" + shownId
-                + " differs=" + form.differs(cur));   // TEMP DEBUG
-        if (!form.differs(cur)) {
-            applySwitch(target);
-            return;
-        }
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.dlg_dirty_title)
-                .setMessage(R.string.dlg_dirty_text)
-                .setPositiveButton(R.string.dlg_save_and_switch, (d, w) -> {
-                    if (!saveForm()) {
-                        restoreSpinner();
-                        return;
-                    }
-                    applySwitch(target);
-                })
-                .setNeutralButton(R.string.dlg_discard_and_switch, (d, w) -> applySwitch(target))
-                .setNegativeButton(R.string.action_cancel, (d, w) -> restoreSpinner())
-                .setCancelable(true)
-                .setOnCancelListener(d -> restoreSpinner())
-                .show();
+        applySwitch(target);
     }
 
     /** Cancel/back in the switch dialog: the spinner must not lie about the profile. */
@@ -379,75 +376,40 @@ public class MainActivity extends Activity implements FormGrid.Host {
     }
 
     private void applySwitch(String id) {
-        Profiles.setActive(this, id);
+        if (!Profiles.setActive(this, id)) { restoreSpinner(); toast(getString(R.string.web_err_save)); return; }
         shownId = id;
-        loadForm(Profiles.load(this, id));
+        refreshSummary();
         refreshProfileSpinner();
-        renderStatus();
         LogSink.i(TAG, "switched to profile " + id);
     }
 
     private void addProfile() {
-        Profile cur = Profiles.load(this, shownId);
-        if (form.differs(cur)) {
-            new AlertDialog.Builder(this)
-                    .setTitle(R.string.dlg_dirty_title)
-                    .setMessage(R.string.dlg_dirty_text)
-                    .setPositiveButton(R.string.dlg_save_and_switch, (d, w) -> {
-                        if (saveForm()) {
-                            createProfile();
-                        } else {
-                            restoreSpinner();
-                        }
-                    })
-                    .setNeutralButton(R.string.dlg_discard_and_switch, (d, w) -> createProfile())
-                    .setNegativeButton(R.string.action_cancel, (d, w) -> restoreSpinner())
-                    .setOnCancelListener(d -> restoreSpinner())
-                    .show();
-            return;
-        }
         createProfile();
     }
 
     private void createProfile() {
         Profile p = Profiles.create(this);
+        if (p == null) { toast(getString(R.string.web_err_save)); return; }
         shownId = p.id;
-        loadForm(p);
+        refreshSummary();
         refreshProfileSpinner();
-        renderStatus();
         toast(getString(R.string.toast_profile_created, p.name));
+        // a fresh profile has nothing to connect to yet: go straight to its editor
+        openEditor();
     }
 
     /** Duplicate with the dirty-form modal (PROF-4); cancel creates nothing. */
     private void askDuplicate(final String id) {
-        Profile cur = Profiles.load(this, id);
-        if (form.differs(cur)) {
-            new AlertDialog.Builder(this)
-                    .setTitle(R.string.dlg_dirty_title)
-                    .setMessage(R.string.dlg_dirty_text)
-                    .setPositiveButton(R.string.dlg_save_and_switch, (d, w) -> {
-                        if (saveForm()) {
-                            doDuplicate(id);
-                        } else {
-                            restoreSpinner();
-                        }
-                    })
-                    .setNeutralButton(R.string.dlg_discard_and_switch, (d, w) -> doDuplicate(id))
-                    .setNegativeButton(R.string.action_cancel, (d, w) -> restoreSpinner())
-                    .setOnCancelListener(d -> restoreSpinner())
-                    .show();
-            return;
-        }
         doDuplicate(id);
     }
 
     private void doDuplicate(String id) {
         String srcName = Profiles.load(this, id).name;
         Profile p = Profiles.duplicate(this, id);
+        if (p == null) { toast(getString(R.string.web_err_save)); return; }
         shownId = p.id;
-        loadForm(p);
+        refreshSummary();
         refreshProfileSpinner();
-        renderStatus();
         toast(getString(R.string.toast_duplicated, p.name, srcName));
     }
 
@@ -467,10 +429,10 @@ public class MainActivity extends Activity implements FormGrid.Host {
     }
 
     private void deleteProfile(final String id) {
-        boolean live = SeVpnService.busy() && id.equals(SeVpnService.sProfileId);
+        boolean live = SeVpnService.busy() && id.equals(SeVpnService.profileId());
         if (live) {
             startService(new Intent(this, SeVpnService.class)
-                    .setAction(SeVpnService.ACTION_DISCONNECT));
+                    .setAction(SeVpnService.ACTION_DISCONNECT).putExtra("owner", id));
             waitIdleThenDelete(id, 0);
             return;
         }
@@ -493,116 +455,274 @@ public class MainActivity extends Activity implements FormGrid.Host {
     }
 
     private void doDelete(String id) {
-        Profiles.delete(this, id);
+        if (!Profiles.delete(this, id)) { toast(getString(R.string.web_err_save)); return; }
         shownId = Profiles.activeId(this);
-        loadForm(Profiles.load(this, shownId));
+        refreshSummary();
         refreshProfileSpinner();
-        renderStatus();
         toast(getString(R.string.toast_profile_deleted));
     }
 
-    // ------------------------------------------------------------------- form
+    // --------------------------------------------------------------- overview
 
-    private void buildForm() {
-        form = new FormGrid(this, tv,
-                !tv && getResources().getConfiguration().smallestScreenWidthDp < 600
-                        && isPortrait(), this);
+    /**
+     * The main screen answers two questions - what is selected and what is
+     * running - and offers the two actions. Everything editable lives in
+     * {@link ProfileEditorActivity}: the form and the overview used to share
+     * one screen, which is exactly what made "unsaved", "selected" and
+     * "actually connected" look like one state.
+     */
+    private void buildHome() {
         LinearLayout host = (LinearLayout) findViewById(R.id.form_host);
-        host.addView(form.build(), new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        host.removeAllViews();
+        LinearLayout block = new LinearLayout(this);
+        block.setOrientation(LinearLayout.VERTICAL);
+        // the header row of the form grid used the same inset: match it, or the
+        // text starts at the very edge of the screen
+        block.setPadding(dp(10), 0, dp(10), 0);
+        block.addView(sectionCaption(R.string.home_sec_policy));
+        tvIp = addFactRow(block, R.string.row_ip);
+        tvGw = addFactRow(block, R.string.row_gw);
+        tvRoutes = addFactRow(block, R.string.row_routes);
+        tvApps = addFactRow(block, R.string.row_apps);
+        tvServer = addFactRow(block, R.string.row_server);
+        tvHub = addFactRow(block, R.string.row_hub);
+        host.addView(block);
+
+        // B5: the keyboard filler must stay below the content, not above it
+        View scroller = findViewById(R.id.main_scroll);
+        if (scroller instanceof ViewGroup && ((ViewGroup) scroller).getChildCount() > 0) {
+            View inner = ((ViewGroup) scroller).getChildAt(0);
+            if (inner instanceof ViewGroup) {
+                Insets.keepFillerLast((ViewGroup) inner);
+            }
+        }
         shownId = Profiles.activeId(this);
-        LogSink.w(TAG, "buildForm shownId=" + shownId + " name=" + Profiles.load(this, shownId).name);   // TEMP DEBUG
-        loadForm(Profiles.load(this, shownId));
+        refreshSummary();
         seenRevision = ConfigServer.revision();
         seenLangVersion = ConfigServer.langVersion();
     }
 
-    private void loadForm(Profile p) {
-        form.load(p);
+    private TextView sectionCaption(int res) {
+        TextView t = new TextView(this);
+        t.setText(res);
+        t.setTextSize(11);
+        t.setTextColor(pc(R.attr.pal_text_dim));
+        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(10);
+        lp.bottomMargin = dp(2);
+        t.setLayoutParams(lp);
+        return t;
+    }
+
+    /**
+     * One "Label : value" row of the profile card. The label column is a fixed
+     * width so the colons line up; the value wraps and is the only thing that
+     * changes when the profile or the tunnel changes.
+     */
+    private TextView addFactRow(LinearLayout parent, int labelRes) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rlp.topMargin = dp(2);
+        row.setLayoutParams(rlp);
+
+        TextView key = new TextView(this);
+        // the colon ends the left column, so the colons of every row line up
+        key.setText(getString(labelRes) + ":");
+        key.setTextSize(12);
+        key.setTextColor(pc(R.attr.pal_text_dim));
+        key.setGravity(android.view.Gravity.END);
+        key.setPadding(0, 0, dp(6), 0);
+        row.addView(key, new LinearLayout.LayoutParams(dp(62),
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        TextView val = new TextView(this);
+        val.setTextSize(12);
+        val.setTextColor(pc(R.attr.pal_text_alt));
+        val.setLineSpacing(0, 1.1f);
+        row.addView(val, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        parent.addView(row);
+        return val;
+    }
+
+    /**
+     * Reads the saved profile and says what it means in the user's terms:
+     * which networks go through the tunnel, which apps, and where it connects.
+     * Nothing here is editable - a tap on "Edit" opens the real form.
+     */
+    private void refreshSummary() {
+        fillCard(Profiles.load(this, shownId));
         renderStatus();
     }
 
-    /** @return false when the name is unusable, the profile is locked, etc. */
-    private boolean saveForm() {
-        Profile cur = Profiles.load(this, shownId);
-        if (isLocked()) {
-            return false;
-        }
-        if (!form.checkName(shownId)) {
-            return false;
-        }
-        form.store(cur);
-        cur.save(this);
-        if (cur.autoconnect) {
-            Profiles.setAutoconnect(this, cur.id);
-        }
-        Profiles.setActive(this, shownId);
-        SeVpnService.clearPending();
-        pendingProfile = null;
-        // the save just fed the field histories: the arrows must become usable now
-        form.refreshHistory();
-        return true;
-    }
-
-    @Override
-    public void onFormChanged() {
-        boolean ok = form.checkName(shownId);
-        boolean locked = isLocked();
-        btnSave.setEnabled(ok && !locked);
-        btnSave.setAlpha(ok && !locked ? 1f : 0.4f);
-    }
-
-    @Override
-    public void onOpenExtended() {
-        Intent i = new Intent(this, ExtendedParamsActivity.class);
-        i.putExtra("profile", shownId);
-        startActivityForResult(i, REQ_EXTENDED);
-    }
-
-    @Override
-    public void onPickCert(boolean isCert) {
-        Intent i = new Intent(Build.VERSION.SDK_INT >= 19
-                ? Intent.ACTION_OPEN_DOCUMENT : Intent.ACTION_GET_CONTENT);
-        i.addCategory(Intent.CATEGORY_OPENABLE);
-        i.setType("*/*");
-        try {
-            startActivityForResult(i, isCert ? REQ_CERT : REQ_KEY);
-        } catch (Throwable t) {
-            dialog(getString(R.string.cert_pick_failed));
-        }
-    }
-
-    private void onPemPicked(int requestCode, Intent data) {
-        if (data == null || data.getData() == null) {
+    /**
+     * The profile card is split in two halves by nature: routes, apps, server
+     * and hub come from the saved profile, while the address and the gateway
+     * only exist while the tunnel is up. So it is filled both when the screen
+     * is built and whenever the tunnel state changes.
+     */
+    private void fillCard(Profile p) {
+        if (tvIp == null) {
             return;
         }
-        boolean isCert = requestCode == REQ_CERT;
-        Profile p = Profiles.load(this, shownId);
-        java.io.File dir = Profiles.ensureCertDir(this, p.name);
-        java.io.File out = new java.io.File(dir, isCert ? "client-cert.pem" : "client-key.pem");
-        try (java.io.InputStream in = getContentResolver().openInputStream(data.getData());
-             java.io.OutputStream os = new java.io.FileOutputStream(out)) {
-            if (in == null) {
-                throw new java.io.IOException("no stream");
+        tvIp.setText(ipValue(p));
+        tvGw.setText(gatewayValue(p));
+        tvRoutes.setText(routesValue(p));
+        tvApps.setText(appsValue(p));
+        tvServer.setText(serverValue(p));
+        tvHub.setText(p.hub == null ? "" : p.hub);
+    }
+
+    /**
+     * True when the tunnel has an address to show. Unlike {@link #tunnelUp()}
+     * this excludes CONNECTING: the address is not assigned yet, and an empty
+     * value is the honest thing to render.
+     */
+    private static boolean tunnelConnected(Profile p) {
+        return SeVpnService.sState == SeVpnService.STATE_CONNECTED
+                && p.id != null && p.id.equals(SeVpnService.profileId());
+    }
+
+    /**
+     * "DHCP, 192.168.30.10/24" while the tunnel is up, "Static, 10.10.8.30/24"
+     * for a fixed address, and an empty value when the address is not known
+     * yet - a DHCP profile that is not connected has nothing to show.
+     */
+    private String ipValue(Profile p) {
+        if (p.ipMode == Profile.IP_STATIC) {
+            String addr = p.staticIp == null ? "" : p.staticIp.trim();
+            if (addr.isEmpty()) {
+                return "";
             }
-            byte[] buf = new byte[8192];
-            int n;
-            while ((n = in.read(buf)) > 0) {
-                os.write(buf, 0, n);
-            }
-        } catch (Exception e) {
-            LogSink.e(TAG, "cert import failed", e);
-            dialog(getString(R.string.cert_pick_failed));
-            return;
+            return getString(R.string.val_static) + ", " + addr
+                    + "/" + prefixOf(p.staticMask);
         }
-        if (isCert) {
-            p.certPath = out.getAbsolutePath();
+        if (!tunnelConnected(p) || SeVpnService.sIp == null || SeVpnService.sIp.isEmpty()) {
+            return "";
+        }
+        int prefix = SeVpnService.sPrefix > 0 && SeVpnService.sPrefix <= 32
+                ? SeVpnService.sPrefix : 24;
+        return getString(R.string.val_dhcp) + ", " + SeVpnService.sIp + "/" + prefix;
+    }
+
+    private String gatewayValue(Profile p) {
+        if (p.ipMode == Profile.IP_STATIC) {
+            return p.staticGw == null ? "" : p.staticGw.trim();
+        }
+        if (!tunnelConnected(p)) {
+            return "";
+        }
+        return SeVpnService.sGw == null ? "" : SeVpnService.sGw;
+    }
+
+    private String routesValue(Profile p) {
+        if (tunnelConnected(p)) return android.text.TextUtils.join(", ", SeVpnService.sRoutes);
+        String v;
+        if (p.routingMode == Profile.ROUTE_ONLY) {
+            String list = p.include4 == null ? "" : p.include4.trim();
+            v = list.isEmpty() ? "—" : list;
+        } else if (p.routingMode == Profile.ROUTE_EXCEPT) {
+            String list = p.exclude4 == null ? "" : p.exclude4.trim();
+            v = list.isEmpty() ? getString(R.string.val_all_ipv4)
+                    : getString(R.string.val_all_except, list);
         } else {
-            p.keyPath = out.getAbsolutePath();
+            v = getString(R.string.val_all_ipv4);
         }
-        p.save(this);
-        form.showCertNames(p);
-        toast(getString(R.string.toast_saved));
+        return v;
+    }
+
+    /**
+     * App names, not counts: the filter is a list of apps the user picked, and
+     * "3" says nothing about which three. Long lists stop at three names plus
+     * the remainder.
+     */
+    private String appsValue(Profile p) {
+        if (android.os.Build.VERSION.SDK_INT < 21) {
+            return getString(R.string.home_apps_unsupported);
+        }
+        boolean allow = p.appMode == Profile.APP_ALLOW;
+        boolean block = p.appMode == Profile.APP_BLOCK;
+        if (!allow && !block) {
+            return getString(R.string.val_no_filter);
+        }
+        java.util.List<String> pkgs = NetLists.splitPackages(allow ? p.appsAllow : p.appsBlock);
+        if (pkgs.isEmpty()) {
+            return getString(R.string.val_no_filter);
+        }
+        StringBuilder names = new StringBuilder();
+        int shown = 0;
+        for (String pkg : pkgs) {
+            if (shown >= 3) {
+                break;
+            }
+            if (names.length() > 0) {
+                names.append(", ");
+            }
+            names.append(appLabel(pkg));
+            shown++;
+        }
+        if (pkgs.size() > shown) {
+            names.append(getString(R.string.val_more, pkgs.size() - shown));
+        }
+        return block ? getString(R.string.val_all_except, names.toString()) : names.toString();
+    }
+
+    private String appLabel(String pkg) {
+        try {
+            android.content.pm.PackageManager pm = getPackageManager();
+            return pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+        } catch (Throwable ignored) {
+            return pkg;
+        }
+    }
+
+    private String serverValue(Profile p) {
+        String host = p.server == null ? "" : p.server.trim();
+        if (host.isEmpty()) {
+            return "";
+        }
+        String tls = getString(SeVpnService.trustLabel(p));
+        return host + ":" + p.port + " (" + tls + ")";
+    }
+
+    /** Dotted mask to a prefix length; anything unexpected reads as /24. */
+    private static int prefixOf(String mask) {
+        if (mask == null) {
+            return 24;
+        }
+        int bits = 0;
+        String[] parts = mask.trim().split("\\.");
+        if (parts.length != 4) {
+            return 24;
+        }
+        for (String part : parts) {
+            int b;
+            try {
+                b = Integer.parseInt(part);
+            } catch (NumberFormatException e) {
+                return 24;
+            }
+            if (b < 0 || b > 255) {
+                return 24;
+            }
+            for (int i = 7; i >= 0; i--) {
+                if ((b & (1 << i)) != 0) {
+                    bits++;
+                }
+            }
+        }
+        return bits == 0 ? 24 : bits;
+    }
+
+    /** Opens the editor for the profile on screen; saving there is not connecting. */
+    private void openEditor() {
+        Intent i = new Intent(this, ProfileEditorActivity.class);
+        i.putExtra("profile", shownId);
+        startActivityForResult(i, REQ_EDITOR);
     }
 
     // ---------------------------------------------------------------- connect
@@ -615,26 +735,34 @@ public class MainActivity extends Activity implements FormGrid.Host {
                 || st == SeVpnService.STATE_RECONNECTING;
     }
 
-    private boolean isLocked() {
-        return SeVpnService.busy() && shownId.equals(SeVpnService.sProfileId);
+    /** True when the profile on screen is the one the live tunnel belongs to. */
+    private boolean showingLiveProfile() {
+        return tunnelUp() && shownId != null && shownId.equals(SeVpnService.profileId());
     }
 
-    /**
-     * Connect with what is on screen. The profile is NOT saved up front: the
-     * form values go to the service as a pending profile and land in storage
-     * only when the tunnel really comes up, so a typo in the server name or a
-     * rejected password does not replace the working settings.
-     */
+    private boolean isLocked() {
+        return SeVpnService.busy() && shownId.equals(SeVpnService.profileId());
+    }
+
+    /** Connect the saved snapshot the user validated, even across a consent dialog. */
     private void requestConnect() {
-        if (!form.checkName(shownId)) {
-            dialog(getString(R.string.dlg_bad_name));
+        final Profile p = Profiles.load(this, shownId);
+        // The overview connects what is *saved*. An empty or unnamed profile is
+        // not an error to report here but a form to fill: send the user there.
+        if (p.server == null || p.server.trim().isEmpty()) {
+            new AlertDialog.Builder(this)
+                    .setMessage(R.string.dlg_need_setup)
+                    .setPositiveButton(R.string.action_edit, (d, w) -> openEditor())
+                    .setNegativeButton(R.string.action_cancel, null)
+                    .show();
             return;
         }
-        final Profile p = Profiles.load(this, shownId);
-        form.store(p);                       // in memory only
-        pendingProfile = p;
-        if (p.server.trim().isEmpty()) {
-            dialog(getString(R.string.dlg_need_server));
+        if (Profiles.validateName(this, p.id, p.name) != 0) {
+            new AlertDialog.Builder(this)
+                    .setMessage(R.string.dlg_bad_name)
+                    .setPositiveButton(R.string.action_edit, (d, w) -> openEditor())
+                    .setNegativeButton(R.string.action_cancel, null)
+                    .show();
             return;
         }
         if (p.halfDuplex && p.maxConn < 2) {
@@ -645,57 +773,49 @@ public class MainActivity extends Activity implements FormGrid.Host {
             dialog(getString(R.string.dlg_need_static_ip));
             return;
         }
-        if (SeVpnService.busy() && !shownId.equals(SeVpnService.sProfileId)) {
-            final Profile live = Profiles.load(this,
-                    SeVpnService.sProfileId.isEmpty()
-                            ? Profiles.activeId(this) : SeVpnService.sProfileId);
+        final String owner = SeVpnService.profileId();
+        if (SeVpnService.busy() && !p.id.equals(owner)) {
+            final Profile live = Profiles.load(this, owner);
             new AlertDialog.Builder(this)
                     .setTitle(R.string.dlg_other_connected_title)
                     .setMessage(getString(R.string.dlg_other_connected_text,
                             live.name, p.name))
-                    .setPositiveButton(R.string.action_yes, (d, w) -> startConnect())
+                    .setPositiveButton(R.string.action_yes, (d, w) -> startConnect(p, owner))
                     .setNegativeButton(R.string.action_no, null)
                     .show();
             return;
         }
-        startConnect();
+        startConnect(p, null);
     }
 
-    private void startConnect() {
+    private void startConnect(Profile p, String replace) {
+        Intent command = SeVpnService.connectIntent(this, p.id, p.storedRevision, replace);
         Intent prep = VpnService.prepare(this);
         if (prep != null) {
             LogSink.i(TAG, "requesting VPN permission");
+            consentCommand = command;
             startActivityForResult(prep, REQ_VPN);
             return;
         }
-        if (pendingProfile == null) {
-            pendingProfile = Profiles.load(this, shownId);
-        }
-        SeVpnService.sProfileId = shownId;
-        SeVpnService.setPending(pendingProfile);
-        startService(new Intent(this, SeVpnService.class)
-                .setAction(SeVpnService.ACTION_CONNECT));
+        startService(command);
         handler.postDelayed(this::renderStatus, 300);
     }
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQ_EXTENDED) {
-            // the Extended screen saved the profile itself: reload and refresh
-            // the summary line under the button
-            loadForm(Profiles.load(this, shownId));
-            return;
-        }
-        if (requestCode == REQ_CERT || requestCode == REQ_KEY) {
-            if (resultCode == RESULT_OK) {
-                onPemPicked(requestCode, data);
-            }
+        if (requestCode == REQ_EDITOR) {
+            // the editor saved (or the user backed out): the overview re-reads
+            // the stored profile, the draft never leaks into this screen
+            refreshProfileSpinner();
+            refreshSummary();
             return;
         }
         if (requestCode == REQ_VPN) {
+            Intent command = consentCommand;
+            consentCommand = null;
             if (resultCode == RESULT_OK) {
-                startConnect();
+                if (command != null) startService(command);
             } else {
                 dialog(getString(R.string.dlg_vpn_denied));
             }
@@ -721,9 +841,7 @@ public class MainActivity extends Activity implements FormGrid.Host {
             return;
         }
         LogSink.i(TAG, "autoconnect profile " + p.id + " (" + p.name + ")");
-        SeVpnService.sProfileId = p.id;
-        startService(new Intent(this, SeVpnService.class)
-                .setAction(SeVpnService.ACTION_CONNECT));
+        startService(SeVpnService.connectIntent(this, p.id, p.storedRevision, null));
     }
 
     // ------------------------------------------------------------------ status
@@ -765,7 +883,7 @@ public class MainActivity extends Activity implements FormGrid.Host {
         }
         if (st == SeVpnService.STATE_CONNECTED || st == SeVpnService.STATE_CONNECTING
                 || st == SeVpnService.STATE_RECONNECTING || st == SeVpnService.STATE_DISCONNECTING) {
-            String liveId = SeVpnService.sProfileId;
+            String liveId = SeVpnService.profileId();
             if (liveId == null || liveId.isEmpty()) {
                 liveId = shownId;
             }
@@ -775,7 +893,14 @@ public class MainActivity extends Activity implements FormGrid.Host {
             tvStatus.setText(label);
         }
         tvStatus.setTextColor(color);
-        tvDetail.setText(SeVpnService.sDetail);
+        if (st != lastCardState) {
+            lastCardState = st;
+            fillCard(Profiles.load(this, shownId));
+        }
+        // The address, gateway and DNS now live in the profile card: this line
+        // keeps only what belongs to the session, and the full detail text is
+        // still shown whenever it matters (errors, hints, connecting).
+        tvDetail.setText(st == SeVpnService.STATE_CONNECTED ? "" : SeVpnService.sDetail);
 
         if (st == SeVpnService.STATE_CONNECTED) {
             long rxSpeed = SeVpnService.sRxSpeed;
@@ -786,46 +911,97 @@ public class MainActivity extends Activity implements FormGrid.Host {
             tvSession.setText(getString(R.string.session_line,
                     Units.bytes(this, SeVpnService.sRx),
                     Units.bytes(this, SeVpnService.sTx)));
-            if (panelEvents != null && panelEvents.getVisibility() == View.VISIBLE
-                    && tvEvents != null) {
-                tvEvents.setText(LogSink.read(60));
-            }
         } else {
             tvTraffic.setText("");
             tvSession.setText("");
+        }
+        // B5: the event pane belongs to the session, not to the CONNECTED
+        // state. It used to update only while a tunnel was up, so the first
+        // failed connect left it empty (or showing the previous session's
+        // lines). Refresh on every state change, and once a second while the
+        // tunnel is up so fresh lines keep arriving.
+        if (panelEvents != null && panelEvents.getVisibility() == View.VISIBLE
+                && tvEvents != null && (st != lastPanelState || st == SeVpnService.STATE_CONNECTED)) {
+            lastPanelState = st;
+            tvEvents.setText(LogSink.read(60));
         }
 
         boolean busy = st == SeVpnService.STATE_CONNECTING
                 || st == SeVpnService.STATE_DISCONNECTING;
         boolean locked = isLocked();
-        boolean up = st == SeVpnService.STATE_CONNECTED
-                || st == SeVpnService.STATE_RECONNECTING;
-        btnPower.setText(up ? R.string.action_disconnect : R.string.action_connect);
+        // B2: the label and the action both follow one rule - "Disconnect"
+        // belongs to the profile the tunnel runs for. With another profile on
+        // screen the button offers a connect, and requestConnect() asks before
+        // it replaces the live tunnel (PROF-12).
+        Profile shown = Profiles.load(this, shownId);
+        boolean configured = shown.server != null && !shown.server.trim().isEmpty();
+        // The profile name belongs in the action only where the button is wide
+        // enough to hold it: on a phone the same name is one line below, so the
+        // button keeps the plain verb instead of clipping mid-word.
+        boolean wide = tv || getResources().getConfiguration().smallestScreenWidthDp >= 600;
+        if (showingLiveProfile()) {
+            btnPower.setText(wide
+                    ? getString(R.string.action_disconnect_named, shown.name)
+                    : getString(R.string.action_disconnect));
+        } else if (configured) {
+            btnPower.setText(wide
+                    ? getString(R.string.action_connect_named, shown.name)
+                    : getString(R.string.action_connect));
+        } else {
+            btnPower.setText(R.string.action_setup_profile);
+        }
         btnPower.setEnabled(!busy);
-        boolean nameOk = form.checkName(shownId);
-        btnSave.setEnabled(!locked && nameOk);
-        btnSave.setAlpha(!locked && nameOk ? 1f : 0.4f);
+        // "Edit" is always available: a live profile opens read-only, and the
+        // reason is written on that screen - the tunnel is never dropped to edit.
+        btnSave.setText(R.string.action_edit);
+        btnSave.setEnabled(true);
+        btnSave.setAlpha(1f);
         btnDelete.setEnabled(!locked);
         btnDelete.setAlpha(locked ? 0.4f : 1f);
-        tvLockHint.setVisibility(locked ? View.VISIBLE : View.GONE);
-        tvLockHint.setText(R.string.lock_hint);
-        if (locked != formLocked) {
-            formLocked = locked;
-            form.setLocked(locked);
-            // a disabled button cannot keep the focus: hand it to the power button
-            if (locked && tv) {
-                btnPower.requestFocus();
-            }
-        }
+        tvLockHint.setVisibility(View.GONE);
+        renderFilterWarning();
         if (tv && !btnPower.isEnabled() && btnPower.isFocused()) {
             btnSave.requestFocus();
         }
         renderMcpLine();
     }
 
-    private boolean formLocked;
-    /** Values the connect attempt carries; saved by the service once it is up. */
-    private Profile pendingProfile;
+    /**
+     * PAR-15: the service counted the per-app entries that did not make it into
+     * the filter (invisible to PackageManager, or the whole filter threw). The
+     * tunnel stays up - a tunnel without a filter is still useful - but the user
+     * must see that the setting did not take effect.
+     */
+    private void renderFilterWarning() {
+        if (tvFilterWarn == null) {
+            return;
+        }
+        int dropped = SeVpnService.sFilterDropped;
+        int total = SeVpnService.sFilterTotal;
+        String line = null;
+        if (SeVpnService.sFilterFailed) {
+            // B4: the filter was refused as a whole; "N of N" read as if only
+            // a part of the list had been lost
+            line = getString(R.string.app_filter_failed);
+        } else if (dropped > 0 && total > 0) {
+            // the count of entries that did NOT make it, not the remainder
+            line = getString(R.string.app_filter_warn, dropped, total);
+        }
+
+        tvFilterWarn.setVisibility(line == null ? View.GONE : View.VISIBLE);
+        if (line != null) {
+            tvFilterWarn.setText(line);
+        }
+    }
+
+    /** Last tunnel state the tablet event pane was rendered for (B5). */
+    private int lastPanelState = -1;
+    private Intent consentCommand;
+
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putParcelable("consentCommand", consentCommand);
+    }
 
     /** "MCP 3:12 •" while a session is alive - the agent is in control. */
     private void renderMcpLine() {
@@ -862,17 +1038,16 @@ public class MainActivity extends Activity implements FormGrid.Host {
         if (!active.equals(shownId)) {
             // the page switched profiles: follow it, the tunnel keeps its own
             shownId = active;
-            loadForm(Profiles.load(this, active));
+            refreshSummary();
             refreshProfileSpinner();
             return;
         }
         int rev = ConfigServer.revision();
         if (rev != seenRevision) {
             seenRevision = rev;
-            Profile p = Profiles.load(this, shownId);
-            loadForm(p);
+            refreshSummary();
             toast(getString(R.string.toast_updated));
-            LogSink.i(TAG, "form reloaded after an external change, revision " + rev);
+            LogSink.i(TAG, "overview refreshed after an external change, revision " + rev);
         }
     }
 
@@ -885,9 +1060,6 @@ public class MainActivity extends Activity implements FormGrid.Host {
             seenLang = LocaleHelper.current(this);
             recreate();
             return;
-        }
-        if (form != null) {
-            form.refreshHistory();
         }
     }
 
@@ -906,28 +1078,81 @@ public class MainActivity extends Activity implements FormGrid.Host {
             return;
         }
         focusAssigned = true;
-        Profile p = Profiles.load(this, shownId);
-        View first = (p.server == null || p.server.trim().isEmpty())
-                ? (form == null ? null : form.etServer) : btnPower;
-        if (first != null) {
-            first.requestFocus();
+        // The overview has one primary action: focus it, so the first OK on a
+        // remote does the obvious thing. The request must be posted - at this
+        // point the view tree is measured but not laid out yet, and an
+        // immediate requestFocus() silently loses to the first focusable view
+        // (the profile spinner), which then swallows DPAD_CENTER as "open list".
+        btnPower.post(() -> {
+            if (!btnPower.requestFocus()) {
+                LogSink.i(TAG, "dpad: the power button refused focus");
+            }
+        });
+    }
+
+    /**
+     * T4: automation hooks are opt-in.
+     *
+     * <p>The activity is exported (a launcher), so extras can come from any app
+     * on the device. Opening the QR listener or starting a diagnostics run must
+     * therefore be an explicit decision by the owner: a debug build, or a
+     * release build where {@code --ez automation on} was passed once and is
+     * written to the settings. {@code --ez automation off} revokes it again.
+     */
+    /** Tunnel state the profile card was filled for (address appears on connect). */
+    private int lastCardState = -1;
+    private boolean automationAllowed;
+
+    /** Resolves the automation extras once per delivered intent. */
+    private void resolveAutomation(Intent intent) {
+        automationAllowed = evaluateAutomation(intent);
+    }
+
+    private boolean evaluateAutomation(Intent intent) {
+        if (intent == null) {
+            return false;
         }
+        // Exported launch intents are not evidence of local consent.
+        return (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
     }
 
     /** {@code am start ... --ez qr true} / {@code --ez diag true} for scripted runs. */
+    /** Reads the current intent and opens whatever screen it asks for. */
+    private void maybeDispatchExtras() {
+        resolveAutomation(getIntent());
+        maybeOpenQr(getIntent());
+    }
+
     private void maybeOpenQr(Intent intent) {
         if (intent == null) {
             return;
         }
+        boolean automation = automationAllowed;
+        if (!automation && (intent.getBooleanExtra("qr", false)
+                || intent.getBooleanExtra("diag", false))) {
+            LogSink.w(TAG, "automation extras ignored: debug build required");
+        }
         // Automation hook (QR-12): works on every form factor; the visible
-        // QR button itself stays TV-only (UI-12).
-        if (intent.getBooleanExtra("qr", false)) {
+        // QR button itself stays TV-only (UI-12). Only when hooks are allowed.
+        if (automation && intent.getBooleanExtra("qr", false)) {
             intent.removeExtra("qr");
             startActivity(new Intent(this, QrActivity.class));
         }
-        if (intent.getBooleanExtra("diag", false)) {
+        if (automation && intent.getBooleanExtra("diag", false)) {
             intent.removeExtra("diag");
             startActivity(new Intent(this, DiagnosticsActivity.class));
+        }
+        // The two nested screens are not exported (correctly), so a scripted
+        // run reaches them through the same opt-in gate as the other hooks.
+        if (automation && intent.getBooleanExtra("editor", false)) {
+            intent.removeExtra("editor");
+            openEditor();
+        }
+        if (automation && intent.getBooleanExtra("extended", false)) {
+            intent.removeExtra("extended");
+            Intent ext = new Intent(this, ExtendedParamsActivity.class);
+            ext.putExtra("profile", shownId);
+            startActivity(ext);
         }
         if (intent.getBooleanExtra("settings", false)) {
             intent.removeExtra("settings");
@@ -943,8 +1168,10 @@ public class MainActivity extends Activity implements FormGrid.Host {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        // a second `am start` lands here, not in onCreate: keep the test hooks
+        // (and the QR page) working when the screen is already up
+        maybeDispatchExtras();
         handleAutoTest(intent);
-        maybeOpenQr(intent);
     }
 
     /**
@@ -952,6 +1179,11 @@ public class MainActivity extends Activity implements FormGrid.Host {
      * {@code am start -n <pkg>/.MainActivity --es autotest 10.10.8.102}
      */
     private void handleAutoTest(Intent intent) {
+        // T4: a test that runs through the user's tunnel is a network action:
+        // it needs the same explicit opt-in as the other hooks.
+        if (!automationAllowed) {
+            return;
+        }
         final String host = intent == null ? null : intent.getStringExtra("autotest");
         if (host == null || host.trim().isEmpty()) {
             return;
@@ -983,7 +1215,8 @@ public class MainActivity extends Activity implements FormGrid.Host {
         boolean tablet = !tv
                 && getResources().getConfiguration().smallestScreenWidthDp >= 600;
         if (panelEvents != null) {
-            panelEvents.setVisibility(tablet && land ? View.VISIBLE : View.GONE);
+            // The home card already shows the last failure; full logs belong in Diagnostics.
+            panelEvents.setVisibility(View.GONE);
         }
         // profile selector: inline in the header when there is width, its own row in portrait
         if (slotInline != null && slotBelow != null && profileBox != null) {

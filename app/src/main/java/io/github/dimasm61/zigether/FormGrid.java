@@ -49,6 +49,12 @@ final class FormGrid {
 
         /** Opens the Extended parameters screen (TO-1). */
         void onOpenExtended();
+
+        /**
+         * UI-17: the autostart flag is written at once, on its own. It does not
+         * touch the live tunnel, so a locked profile may still change it.
+         */
+        void onAutoconnectToggled(boolean on);
     }
 
     private static final int FIELD_H = 34;
@@ -70,11 +76,20 @@ final class FormGrid {
     CheckBox cbHalf, cbCompress, cbUdp, cbReconnect, cbAutoconnect;
     Spinner spAuth;
     TextView tvAuthHint, tvCert, tvKey, tvNameError;
+    /** UI-17: the password eye; disabled while the form is locked. */
+    TextView eye;
+    /** Whether the password is currently in clear. */
+    private boolean passShown;
+    /** PEM paths of the draft: a picked file lands here until Save (B3). */
+    private String draftCertPath = "";
+    private String draftKeyPath = "";
     View rowCert, containerTunnel;
-    Button btnTunnel, btnExtended;
+    Button btnTunnel, btnExtended, btnCert, btnKey;
     TextView tvExtSummary;
 
     private boolean locked;
+    /** True while load() writes the widgets: a listener must not save then. */
+    private boolean loading;
 
     private static final class HistoryButton {
         Button button;
@@ -101,6 +116,13 @@ final class FormGrid {
         } else {
             buildWide();
         }
+        cbAutoconnect.setOnCheckedChangeListener((b, checked) -> {
+            if (loading) {
+                return;
+            }
+            // written immediately and independently of the rest of the form
+            host.onAutoconnectToggled(checked);
+        });
         applyImeOrder();
         syncAuthUi();
         syncIpModeUi();
@@ -110,12 +132,13 @@ final class FormGrid {
     }
 
     /**
-     * UI-20: the IME "Next" action follows this explicit chain instead of the
-     * directional focus search, which skipped a field sitting in the same row
-     * to the right. The order is the visual one, top to bottom, left to right,
-     * and is identical in buildWide() and buildNarrow(); the tunnel numbers
-     * close the chain with actionDone. TV is excluded: there the fields never
-     * show the system IME (bindTextPad), so the D-pad order stays untouched.
+     * UI-20/UI-27: the IME "Next" action follows this explicit chain instead of
+     * the directional focus search, which skipped a field sitting in the same row
+     * to the right - and threw when the next view could not take focus. The order
+     * is the visual one, top to bottom, left to right, and is identical in
+     * buildWide() and buildNarrow(); the tunnel numbers close the chain with
+     * actionDone. TV is excluded: there the fields never show the system IME
+     * (bindTextPad), so the D-pad order stays untouched.
      */
     private void applyImeOrder() {
         if (tv) {
@@ -128,15 +151,7 @@ final class FormGrid {
                 chain.add(et);
             }
         }
-        for (int i = 0; i < chain.size(); i++) {
-            EditText et = chain.get(i);
-            if (i == chain.size() - 1) {
-                et.setImeOptions(EditorInfo.IME_ACTION_DONE);
-            } else {
-                et.setImeOptions(EditorInfo.IME_ACTION_NEXT);
-                et.setNextFocusForwardId(chain.get(i + 1).getId());
-            }
-        }
+        ImeChain.install(a, chain);
     }
 
     /** README 5 - landscape TV/tablet/phone: up to five cells per row. */
@@ -286,6 +301,11 @@ final class FormGrid {
         return col;
     }
 
+    /**
+     * Password: the field plus the eye that toggles visibility (phones and
+     * tablets only - a TV has no pointer). UI-17: the eye is part of the field,
+     * so {@link #setLocked} has to switch it off together with the field.
+     */
     private View passBlock() {
         etPass = text(R.id.et_pass, R.string.pad_title_password, "", 60);
         if (tv) {
@@ -297,7 +317,7 @@ final class FormGrid {
         LinearLayout row = new LinearLayout(a);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.addView(etPass, new LinearLayout.LayoutParams(0, dp(FIELD_H), 1f));
-        final TextView eye = new TextView(a);
+        eye = new TextView(a);
         eye.setBackgroundResource(R.drawable.field_bg);
         eye.setText("\u25C9");
         eye.setTextColor(Pal.c(a, R.attr.pal_text_value));
@@ -309,16 +329,23 @@ final class FormGrid {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(32), dp(FIELD_H));
         lp.leftMargin = dp(4);
         row.addView(eye, lp);
-        final boolean[] shown = {false};
-        eye.setOnClickListener(v -> {
-            shown[0] = !shown[0];
-            int sel = etPass.getSelectionEnd();
-            etPass.setInputType(shown[0]
-                    ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-                    : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-            etPass.setSelection(Math.max(0, Math.min(sel, etPass.getText().length())));
-        });
+        eye.setOnClickListener(v -> setPassShown(!passShown));
         return row;
+    }
+
+    /** Shows the password in clear or masks it again; the cursor stays put. */
+    private void setPassShown(boolean show) {
+        passShown = show;
+        if (eye != null) {
+            // B6: the name has to say what the next tap does
+            eye.setContentDescription(a.getString(show
+                    ? R.string.eye_hide : R.string.eye_toggle));
+        }
+        int sel = etPass.getSelectionEnd();
+        etPass.setInputType(show
+                ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        etPass.setSelection(Math.max(0, Math.min(sel, etPass.getText().length())));
     }
 
     private View certBlock() {
@@ -332,8 +359,10 @@ final class FormGrid {
         tvKey.setText(R.string.cert_none);
         LinearLayout row = new LinearLayout(a);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        Button cert = smallButton(R.string.btn_cert_choose_short, v -> host.onPickCert(true));
-        Button key = smallButton(R.string.btn_key_choose_short, v -> host.onPickCert(false));
+        Button cert = btnCert = smallButton(R.string.btn_cert_choose_short,
+                v -> host.onPickCert(true));
+        Button key = btnKey = smallButton(R.string.btn_key_choose_short,
+                v -> host.onPickCert(false));
         row.addView(cert, new LinearLayout.LayoutParams(0, dp(FIELD_H), 1f));
         LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(0, dp(FIELD_H), 1f);
         klp.leftMargin = dp(4);
@@ -445,7 +474,8 @@ final class FormGrid {
 
         cbHalf = check(R.id.cb_half, R.string.cb_half);
         cbCompress = check(R.id.cb_compress, R.string.cb_compress);
-        cbUdp = check(R.id.cb_udp, R.string.cb_udp);
+        cbUdp = check(R.id.cb_udp, R.string.udp_unavailable);
+        cbUdp.setEnabled(false);
         if (narrow) {
             LinearLayout first = new LinearLayout(a);
             first.setOrientation(LinearLayout.HORIZONTAL);
@@ -586,11 +616,32 @@ final class FormGrid {
         b.setMinWidth(0);
         b.setMinimumWidth(0);
         b.setPadding(0, 0, 0, 0);
-        b.setContentDescription(a.getString(R.string.history_button));
+        // B6: "History" alone gives a screen reader no idea *which* field the
+        // button belongs to; the field it fills is part of the name.
+        b.setContentDescription(a.getString(R.string.history_button) + ": " + fieldName(key));
         b.setOnClickListener(v -> openHistory(hb));
         hb.button = b;
         historyButtons.add(hb);
         return hb;
+    }
+
+
+    /** Human name of the field a history button belongs to (B6). */
+    private String fieldName(String key) {
+        if (AppPrefs.H_SERVER.equals(key)) {
+            return a.getString(R.string.pad_title_server);
+        } else if (AppPrefs.H_HUB.equals(key)) {
+            return a.getString(R.string.pad_title_hub);
+        } else if (AppPrefs.H_IP.equals(key)) {
+            return a.getString(R.string.rb_static);
+        } else if (AppPrefs.H_MASK.equals(key)) {
+            return a.getString(R.string.hint_mask);
+        } else if (AppPrefs.H_GW.equals(key)) {
+            return a.getString(R.string.hint_gateway);
+        } else if (AppPrefs.H_DNS.equals(key)) {
+            return a.getString(R.string.pad_title_dns);
+        }
+        return a.getString(R.string.history_button);
     }
 
     private LinearLayout.LayoutParams historyLp() {
@@ -637,6 +688,17 @@ final class FormGrid {
     // ----------------------------------------------------------- load/store
 
     void load(Profile p) {
+        loading = true;
+        draftCertPath = p.certPath == null ? "" : p.certPath;
+        draftKeyPath = p.keyPath == null ? "" : p.keyPath;
+        try {
+            loadFields(p);
+        } finally {
+            loading = false;
+        }
+    }
+
+    private void loadFields(Profile p) {
         etName.setText(p.name);
         etServer.setText(p.server);
         etPort.setText(String.valueOf(p.port));
@@ -653,7 +715,7 @@ final class FormGrid {
         etDns.setText(p.dns);
         cbHalf.setChecked(p.halfDuplex);
         cbCompress.setChecked(p.compress);
-        cbUdp.setChecked(p.udpAccel);
+        cbUdp.setChecked(false);
         cbReconnect.setChecked(p.reconnect);
         cbAutoconnect.setChecked(p.autoconnect);
         spAuth.setSelection(authIndex(p.authMode));
@@ -664,7 +726,24 @@ final class FormGrid {
         refreshHistory();
     }
 
+    /**
+     * B1: after the Extended screen saved, only the extended block changed.
+     * Re-reading the whole profile would wipe the fields the user has typed
+     * but not saved yet, so just the summary line under the button is
+     * refreshed here.
+     */
+    void setAutoconnectSilently(boolean on) {
+        loading = true;
+        try { cbAutoconnect.setChecked(on); } finally { loading = false; }
+    }
+
+    void adoptExtended(Profile p) {
+        setExtendedSummary(extendedSummary(a, p));
+    }
+
     void store(Profile p) {
+        p.certPath = draftCertPath;
+        p.keyPath = draftKeyPath;
         p.name = val(etName);
         p.server = val(etServer);
         p.port = parseInt(val(etPort), 443, 1, 65535);
@@ -698,8 +777,9 @@ final class FormGrid {
                 || !t.staticGw.equals(p.staticGw) || t.maxConn != p.maxConn
                 || t.mtu != p.mtu || !t.dns.equals(p.dns)
                 || t.halfDuplex != p.halfDuplex || t.compress != p.compress
-                || t.udpAccel != p.udpAccel || t.reconnect != p.reconnect
-                || t.autoconnect != p.autoconnect || t.authMode != p.authMode;
+                || t.reconnect != p.reconnect
+                || !t.certPath.equals(p.certPath) || !t.keyPath.equals(p.keyPath)
+                || t.authMode != p.authMode;
     }
 
     /** Locked while the connected profile is on screen: no field may change. */
@@ -707,16 +787,26 @@ final class FormGrid {
         this.locked = locked;
         // a disabled ViewGroup still lets its children react: the radios are
         // listed one by one, not through rgIpMode
+        // B3: the certificate and key pickers are part of the locked set - the
+        // old list left them out, so an active profile could point at a new
+        // certificate while its tunnel kept running with the old one.
+        // B3/UI-17: autoconnect is *not* locked: it changes nothing about the
+        // live tunnel and is saved on its own (see onAutoconnectToggled).
         View[] all = {etName, etServer, etPort, etUser, etPass, etHub, etStaticIp,
                 etStaticMask, etStaticGw, etDns, etMaxConn, etMtu,
                 rgIpMode, rbDhcp, rbStatic,
-                cbHalf, cbCompress, cbUdp, cbReconnect, cbAutoconnect,
-                spAuth, btnTunnel, btnExtended};
+                cbHalf, cbCompress, cbReconnect,
+                spAuth, btnTunnel, btnExtended, eye, btnCert, btnKey};
         for (View v : all) {
             if (v != null) {
                 v.setEnabled(!locked);
                 v.setAlpha(locked ? 0.45f : 1f);
             }
+        }
+        // UI-17: a locked form shows the mask even if the password was revealed
+        // before connecting - otherwise the eye is a hole in the lock
+        if (locked && passShown && etPass != null) {
+            setPassShown(false);
         }
         // conditional fields and the history buttons keep their own enable rules
         syncAuthUi();
@@ -747,14 +837,38 @@ final class FormGrid {
         return val(etName);
     }
 
+    /**
+     * Records a PEM chosen in the editor. The file is already copied next to
+     * the profile; the path becomes part of the draft and reaches storage only
+     * when the profile is saved.
+     */
+    void setCertPath(boolean isCert, String path) {
+        if (isCert) {
+            draftCertPath = path;
+        } else {
+            draftKeyPath = path;
+        }
+        renderCertNames();
+    }
+
     void showCertNames(Profile p) {
         if (tvCert == null || tvKey == null) {
             return;
         }
-        tvCert.setText(p.certPath == null || p.certPath.isEmpty()
-                ? a.getString(R.string.cert_none) : new java.io.File(p.certPath).getName());
-        tvKey.setText(p.keyPath == null || p.keyPath.isEmpty()
-                ? a.getString(R.string.cert_none) : new java.io.File(p.keyPath).getName());
+        draftCertPath = p.certPath == null ? "" : p.certPath;
+        draftKeyPath = p.keyPath == null ? "" : p.keyPath;
+        renderCertNames();
+    }
+
+    /** Paints the two file names from the draft paths. */
+    private void renderCertNames() {
+        if (tvCert == null || tvKey == null) {
+            return;
+        }
+        tvCert.setText(draftCertPath.isEmpty()
+                ? a.getString(R.string.cert_none) : new java.io.File(draftCertPath).getName());
+        tvKey.setText(draftKeyPath.isEmpty()
+                ? a.getString(R.string.cert_none) : new java.io.File(draftKeyPath).getName());
     }
 
     // ------------------------------------------------------------ ui sync
@@ -769,6 +883,11 @@ final class FormGrid {
         if (etPass != null) {
             etPass.setEnabled(!anon && !cert && !locked);
             etPass.setAlpha(anon || cert ? 0.45f : 1f);
+        }
+        if (eye != null) {
+            // the eye belongs to the field: no password, no eye
+            eye.setEnabled(!anon && !cert && !locked);
+            eye.setAlpha(anon || cert || locked ? 0.45f : 1f);
         }
         if (etUser != null) {
             etUser.setHint(anon ? R.string.hint_login_anon : R.string.hint_login);
@@ -857,6 +976,8 @@ final class FormGrid {
         if (labelRes != 0) {
             TextView cap = new TextView(a);
             cap.setText(labelRes);
+            // B6: the caption is the accessible name of the field below it
+            cap.setLabelFor(body.getId());
             cap.setTextSize(10);
             cap.setTextColor(Pal.c(a, R.attr.pal_text_dim2));
             cap.setSingleLine(true);

@@ -1,17 +1,27 @@
-# zigEther release: signed APKs from the attested engine binaries.
+# zigEther release: signed APKs from the pinned engine binaries.
 #
-# Chain (mirrors the locally validated procedure, see
-# openspec/changes/2026-11-30-zigether-release-ci/ in the private repo):
-#   1. fetch libsoftether.so from the dimasm61/SoftEtherZig release pinned in
-#      ENGINE_VERSION (checksums verified inside the script);
-#   2. build libsejni.so with NDK clang against those binaries;
-#   3. gradle assemble{Modern,Legacy}Release, signed from keystore secrets
-#      (the same self-signed key as all existing installs — never regenerate);
-#   4. build provenance attestations on both APKs, then a GitHub Release with
-#      SHA256SUMS and THIRD-PARTY-NOTICES.md.
+# T6: the pipeline is split into jobs that do one thing each, and every job
+# gets only the rights it needs:
 #
-# Versioning: versionName = tag without 'v', versionCode = commit count
-# (monotonic). Local builds fall back to 0.1/1.
+#   version  no secrets         - validates the tag as a version, computes
+#                                 versionName/versionCode, checks that the tag
+#                                 is on main
+#   build    read-only, no key  - fetches the pinned engine libraries, builds
+#                                 libsejni.so and *unsigned* release APKs
+#   sign     the signing key    - runs only on a tag, in the protected
+#                                 `release-signing` environment, signs with
+#                                 apksigner, checks the signer fingerprint and
+#                                 the version inside the APK, attests
+#   publish  contents: write    - attaches the signed files to the Release
+#
+# Until 2026-12 the keystore was restored in the same job that fetched the
+# engine binaries and ran the NDK build, and the dispatch run took the same
+# path - three ways for the release key to be reachable from code that does not
+# need it. A dispatch run now stops after `build` with unsigned artifacts.
+#
+# T5: the engine inputs are pinned by digest in engine-assets/<tag>.sha256,
+# including softether.h; scripts/fetch_engine_libs.sh refuses to run without a
+# reviewed list for the tag.
 
 name: Release (Android APK)
 
@@ -21,37 +31,103 @@ on:
       - 'v*'
   workflow_dispatch:
 
-permissions:
-  contents: write
-  id-token: write
-  attestations: write
+# No ambient permissions: every job asks for what it needs.
+permissions: {}
+
+env:
+  ENGINE_REPO: dimasm61/SoftEtherZig
+  # C1: SHA-256 of the release signing certificate, taken from the keystore that
+  # every published APK was signed with. A restored secret that does not match
+  # this value stops the release instead of producing an APK nobody can update.
+  EXPECTED_SIGNER_SHA256: "E974D4C659A1F9739303800A734032051AEE0B709CEB34CF4388DF499B209534"
+  # C2: the wrapper jar is how the build gets its Gradle; an unexpected one is
+  # a different build system, not a cache miss.
+  GRADLE_WRAPPER_SHA256: "7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172"
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  build:
+  # ---------------------------------------------------------------- version
+  version:
+    name: Validate the tag as a version
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    permissions:
+      contents: read
+    outputs:
+      name: ${{ steps.v.outputs.name }}
+      code: ${{ steps.v.outputs.code }}
+      sign: ${{ steps.v.outputs.sign }}
     steps:
       - name: Checkout (full history for versionCode)
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
 
-      - name: Resolve version
-        id: version
+      - name: Resolve version (tag is data, never code)
+        id: v
         run: |
-          if [ "${{ github.event_name }}" = "push" ]; then
-            echo "name=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            # scripts/release_version.sh rejects anything that is not v<semver>;
+            # the value is only ever printed, never interpolated into a command
+            out="$(bash scripts/release_version.sh "${GITHUB_REF_NAME}")"
+            echo "sign=1" >> "$GITHUB_OUTPUT"
           else
-            echo "name=0.0-dispatch" >> "$GITHUB_OUTPUT"
+            out="$(bash scripts/release_version.sh)"
+            echo "sign=0" >> "$GITHUB_OUTPUT"
           fi
-          echo "code=$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
+          name="$(printf '%s' "$out" | sed -n 1p)"
+          code="$(printf '%s' "$out" | sed -n 2p)"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "version: name=$name code=$code"
+
+      - name: The tag must be on main
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "tag ${GITHUB_REF_NAME} points at a commit that is not on main" >&2
+            exit 1
+          fi
+
+      - name: Working tree must be clean
+        run: |
+          set -euo pipefail
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "the tree is dirty; refusing to build a release from it" >&2
+            git status --porcelain >&2
+            exit 1
+          fi
+
+  # ------------------------------------------------------------------ build
+  build:
+    name: Build (no signing key)
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout (full history for versionCode)
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+
+      - name: Gradle wrapper checksum
+        run: |
+          set -euo pipefail
+          got="$(sha256sum gradle/wrapper/gradle-wrapper.jar | awk '{print $1}')"
+          if [ "$got" != "${GRADLE_WRAPPER_SHA256}" ]; then
+            echo "unexpected gradle-wrapper.jar: $got" >&2
+            exit 1
+          fi
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           java-version: '17'
           distribution: 'temurin'
@@ -64,7 +140,84 @@ jobs:
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" > /dev/null
 
       - name: Set up Gradle (caching)
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@48b5f213c81028ace310571dc5ec0fbbca0b2947 # v4
+
+      - name: Fetch pinned engine libraries
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/fetch_engine_libs.sh
+
+      - name: Set up Android NDK r23b
+        id: ndk
+        uses: nttld/setup-ndk@ed92fe6cadad69be94a966a7ee3271275e62f779 # v1
+        with:
+          ndk-version: r23b
+
+      - name: Build libsejni.so
+        run: bash scripts/build_sejni.sh "${{ steps.ndk.outputs.ndk-path }}"
+
+      - name: Build unsigned release APKs
+        env:
+          VERSION_NAME: ${{ needs.version.outputs.name }}
+          VERSION_CODE: ${{ needs.version.outputs.code }}
+        run: |
+          set -euo pipefail
+          # no keystore/keystore.properties here on purpose: this job may not
+          # sign. The values are passed as environment, quoted at use.
+          gradle assembleModernRelease assembleLegacyRelease \
+            -PversionCode="${VERSION_CODE}" \
+            -PversionName="${VERSION_NAME}" \
+            --no-daemon --console=plain
+
+      - name: Check what is inside the APKs
+        env:
+          VERSION_NAME: ${{ needs.version.outputs.name }}
+          VERSION_CODE: ${{ needs.version.outputs.code }}
+        run: |
+          set -euo pipefail
+          M=app/build/outputs/apk/modern/release/app-modern-release-unsigned.apk
+          L=app/build/outputs/apk/legacy/release/app-legacy-release-unsigned.apk
+          bash scripts/verify_apk.sh "$M" "${VERSION_NAME}" "${VERSION_CODE}" \
+            "armeabi-v7a,arm64-v8a,x86_64"
+          # the legacy flavor appends -legacy to versionName on purpose
+          bash scripts/verify_apk.sh "$L" "${VERSION_NAME}-legacy" "${VERSION_CODE}" \
+            "armeabi-v7a"
+
+      - name: Upload unsigned artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: unsigned-apks
+          path: |
+            app/build/outputs/apk/modern/release/app-modern-release-unsigned.apk
+            app/build/outputs/apk/legacy/release/app-legacy-release-unsigned.apk
+          if-no-files-found: error
+
+  # ------------------------------------------------------------------- sign
+  sign:
+    name: Sign (protected environment)
+    needs: [version, build]
+    if: needs.version.outputs.sign == '1'
+    runs-on: ubuntu-latest
+    # The owner approves this environment; secrets live here, not in the build.
+    environment: release-signing
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Set up JDK 17 (apksigner needs a JRE)
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Download unsigned artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: unsigned-apks
+          path: unsigned
 
       - name: Restore release keystore
         env:
@@ -73,81 +226,104 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          set -euo pipefail
           mkdir -p keystore
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > keystore/softetherzig-tv.jks
-          cat > keystore/keystore.properties <<EOF
-          storeFile=keystore/softetherzig-tv.jks
-          storePassword=$ANDROID_KEYSTORE_PASSWORD
-          keyAlias=$ANDROID_KEY_ALIAS
-          keyPassword=$ANDROID_KEY_PASSWORD
-          EOF
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > keystore/release.jks
+          # the passwords go to apksigner through the environment, never argv
+          {
+            printf 'KS_PASS=%s\n' "$ANDROID_KEYSTORE_PASSWORD"
+            printf 'KEY_PASS=%s\n' "$ANDROID_KEY_PASSWORD"
+            printf 'KEY_ALIAS=%s\n' "$ANDROID_KEY_ALIAS"
+          } >> "$GITHUB_ENV"
 
-      - name: Fetch attested engine libraries
+      - name: Sign both APKs
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: bash scripts/fetch_engine_libs.sh
-
-      - name: Set up Android NDK r23b
-        id: ndk
-        uses: nttld/setup-ndk@v1
-        with:
-          ndk-version: r23b
-
-      - name: Build libsejni.so
-        run: bash scripts/build_sejni.sh "${{ steps.ndk.outputs.ndk-path }}"
-
-      - name: Build signed release APKs
+          VERSION_NAME: ${{ needs.version.outputs.name }}
+          VERSION_CODE: ${{ needs.version.outputs.code }}
         run: |
-          gradle assembleModernRelease assembleLegacyRelease \
-            -PversionCode=${{ steps.version.outputs.code }} \
-            -PversionName=${{ steps.version.outputs.name }} \
-            --no-daemon --console=plain
+          set -euo pipefail
+          BT="$(ls -d "$ANDROID_HOME/build-tools/"*/ | sort -V | tail -1)"
+          AS="${BT}apksigner"
+          mkdir -p dist
+          sign_one() {   # <unsigned> <out>
+            "${AS}" sign \
+              --ks keystore/release.jks --ks-key-alias "$KEY_ALIAS" \
+              --ks-pass env:KS_PASS --key-pass env:KEY_PASS \
+              --out "$2" "$1"
+            # C1: the exit status of apksigner is the result; the output is not
+            # piped into `head`, which used to hide a failure behind a SIGPIPE.
+            "${AS}" verify "$2"
+          }
+          sign_one unsigned/app-modern-release-unsigned.apk \
+            "dist/zigEther-${VERSION_NAME}-modern.apk"
+          sign_one unsigned/app-legacy-release-unsigned.apk \
+            "dist/zigEther-${VERSION_NAME}-legacy.apk"
+          for apk in dist/*.apk; do
+            bash ./scripts/verify_apk.sh "$apk" "" "${VERSION_CODE}" ""
+          done
 
-      - name: Verify signatures
+      - name: Check the signer fingerprint
         run: |
-          BT="$(ls -d "$ANDROID_HOME/build-tools/"*/ | sort | tail -1)"
-          "$BT/apksigner" verify --print-certs app/build/outputs/apk/modern/release/app-modern-release.apk | head -2
-          "$BT/apksigner" verify --print-certs app/build/outputs/apk/legacy/release/app-legacy-release.apk | head -2
+          set -euo pipefail
+          BT="$(ls -d "$ANDROID_HOME/build-tools/"*/ | sort -V | tail -1)"
+          AS="${BT}apksigner"
+          want="$(printf '%s' "${EXPECTED_SIGNER_SHA256}" | tr 'a-f' 'A-F' | tr -d ':')"
+          for apk in dist/*.apk; do
+            line="$("${AS}" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -1)"
+            got="$(printf '%s' "$line" | tr -d ':[:space:]')"
+            if [ "$got" != "$want" ]; then
+              echo "$apk: signer is $got, expected $want" >&2
+              exit 1
+            fi
+            echo "$apk: signer ok"
+          done
 
       - name: Attest build provenance (modern)
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
         with:
-          subject-path: app/build/outputs/apk/modern/release/app-modern-release.apk
+          subject-path: dist/zigEther-${{ needs.version.outputs.name }}-modern.apk
 
       - name: Attest build provenance (legacy)
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
         with:
-          subject-path: app/build/outputs/apk/legacy/release/app-legacy-release.apk
+          subject-path: dist/zigEther-${{ needs.version.outputs.name }}-legacy.apk
 
-      - name: Stage release files
-        run: |
-          mkdir -p dist
-          cp app/build/outputs/apk/modern/release/app-modern-release.apk dist/zigEther-${{ steps.version.outputs.name }}-modern.apk
-          cp app/build/outputs/apk/legacy/release/app-legacy-release.apk dist/zigEther-${{ steps.version.outputs.name }}-legacy.apk
-          ( cd dist && sha256sum *.apk > SHA256SUMS && cat SHA256SUMS )
-          cp THIRD-PARTY-NOTICES.md dist/THIRD-PARTY-NOTICES.md
-
-      - name: Upload artifacts (dispatch runs stop here)
-        uses: actions/upload-artifact@v4
+      - name: Upload signed artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: release-files
-          path: dist/*
+          name: signed-apks
+          path: dist/*.apk
           if-no-files-found: error
 
-  release:
-    name: Release (tags only)
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+  # ---------------------------------------------------------------- publish
+  publish:
+    name: Publish the Release
+    needs: [version, sign]
+    if: needs.version.outputs.sign == '1'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - name: Download staged files
-        uses: actions/download-artifact@v4
+      - name: Download signed APKs
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: release-files
+          name: signed-apks
           path: dist
 
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          sparse-checkout: THIRD-PARTY-NOTICES.md
+
+      - name: Stage release files
+        env:
+          VERSION_NAME: ${{ needs.version.outputs.name }}
+        run: |
+          set -euo pipefail
+          cp THIRD-PARTY-NOTICES.md dist/THIRD-PARTY-NOTICES.md
+          ( cd dist && sha256sum *.apk > SHA256SUMS && cat SHA256SUMS )
+
       - name: GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           files: |
             dist/*.apk
@@ -158,7 +334,8 @@ jobs:
             Signed release APKs (modern: Android 5.0+, armeabi-v7a/arm64-v8a/x86_64;
             legacy: Android 4.2+, armeabi-v7a).
 
-            Engine: SoftEtherZig binaries from the release pinned in `ENGINE_VERSION`
-            (provenance: `gh attestation verify <lib> --repo dimasm61/SoftEtherZig`).
+            Engine: SoftEtherZig binaries pinned by digest in
+            `engine-assets/v…-zigether.N.sha256` (provenance:
+            `gh attestation verify <lib> --repo dimasm61/SoftEtherZig`).
             APK provenance: `gh attestation verify <apk> --repo dimasm61/zigEther`.
             Third-party notices: `THIRD-PARTY-NOTICES.md` (Apache-2.0).

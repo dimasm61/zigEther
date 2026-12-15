@@ -130,6 +130,8 @@ public class SettingsActivity extends Activity {
         blp.topMargin = dp(14);
         blp.leftMargin = dp(6);
         rows.addView(back, blp);
+        // UI-23/UI-24: bars and the keyboard are ours to handle from API 35
+        Insets.apply(this, page, head, scroll);
         return page;
     }
 
@@ -252,8 +254,18 @@ public class SettingsActivity extends Activity {
 
     /** The open Log dialog; Close clears it from the bottom button row. */
     private Dialog logDialog;
+    /** True when the last {@link #logBody()} found nothing (LOG-5: read on click). */
+    private boolean lastLogEmpty;
 
+    /**
+     * The log dialog (LOG-1, LOG-2, LOG-5): the verbose switch at the top, the
+     * tail, then two button rows - Clear | Copy | Share and Close across the
+     * bottom. Copy and Share read the log at the moment they are pressed, so a
+     * Clear followed by Copy copies the empty log instead of the snapshot taken
+     * when the dialog opened.
+     */
     private void showLog() {
+        LogExport.clearOld(this);
         TextView tv = new TextView(this);
         tv.setTextSize(12);
         tv.setTypeface(Typeface.MONOSPACE);
@@ -277,18 +289,18 @@ public class SettingsActivity extends Activity {
         root.addView(title, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        String tail = LogSink.read(600);
-        String crash = Crash.read(120);
-        // UI-22: "(log is empty)" is a placeholder, not content - Copy on an
-        // empty log must leave the clipboard alone (U5)
-        boolean empty = tail.equals(getString(R.string.log_empty)) && crash.length() == 0;
-        // Copy must put exactly what is shown into the clipboard, so the
-        // text is built once here and reused by the button handler
-        final String shown = empty ? tail
-                : crash.length() == 0 ? tail
-                : tail + "\n==== crash reports ====\n" + crash;
-        tv.setText(shown);
-        final boolean emptyLog = empty;
+        // LOG-1: the threshold switch, global, applies at once
+        CheckBox cbVerbose = new CheckBox(this);
+        cbVerbose.setText(R.string.log_verbose);
+        cbVerbose.setTextSize(12);
+        cbVerbose.setTextColor(pc(R.attr.pal_text_alt));
+        cbVerbose.setButtonDrawable(getResources().getDrawable(R.drawable.sel_check));
+        cbVerbose.setChecked(AppPrefs.logVerbose(this));
+        cbVerbose.setContentDescription(getString(R.string.log_verbose));
+        root.addView(cbVerbose, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        tv.setText(logBody());
         tv.setFocusable(true);
         tv.setMovementMethod(new ScrollingMovementMethod());
         final ScrollView sv = new ScrollView(this);
@@ -302,36 +314,44 @@ public class SettingsActivity extends Activity {
         svLp.topMargin = dp(6);
         root.addView(sv, svLp);
 
-        LinearLayout buttons = new LinearLayout(this);
-        buttons.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
-                0, dp(44), 1f);
+        final Runnable refresh = () -> tv.setText(logBody());
+        cbVerbose.setOnCheckedChangeListener((v, on) -> {
+            AppPrefs.setLogVerbose(this, on);
+            LogSink.i(TAG, "verbose " + (on ? "on" : "off"));
+            refresh.run();
+        });
+
+        // row 1: three equal thirds; row 2: Close across the whole width
         int gap = dp(4);
+        LinearLayout row1 = new LinearLayout(this);
+        row1.setOrientation(LinearLayout.HORIZONTAL);
         Button btnClear = logButton(R.string.action_clear, v -> {
             LogSink.clear();
             Crash.clear();
-            String newTail = LogSink.read(600);
-            String newCrash = Crash.read(120);
-            boolean newEmpty = newTail.equals(getString(R.string.log_empty))
-                    && newCrash.length() == 0;
-            tv.setText(newEmpty ? newTail
-                    : newCrash.length() == 0 ? newTail
-                    : newTail + "\n==== crash reports ====\n" + newCrash);
+            refresh.run();
         });
-        Button btnCopy = logButton(R.string.action_copy,
-                v -> copyLog(shown, emptyLog));
-        Button btnClose = logButton(R.string.action_close, v -> logDialog.dismiss());
-        buttons.addView(btnClear, new LinearLayout.LayoutParams(bLp));
-        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(bLp);
+        Button btnCopy = logButton(R.string.action_copy, v -> copyLog(logBody(), lastLogEmpty));
+        Button btnShare = logButton(R.string.log_share, v -> askShare());
+        row1.addView(btnClear, new LinearLayout.LayoutParams(0, dp(44), 1f));
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, dp(44), 1f);
         lp2.leftMargin = gap;
-        buttons.addView(btnCopy, lp2);
-        LinearLayout.LayoutParams lp3 = new LinearLayout.LayoutParams(bLp);
+        row1.addView(btnCopy, lp2);
+        LinearLayout.LayoutParams lp3 = new LinearLayout.LayoutParams(0, dp(44), 1f);
         lp3.leftMargin = gap;
-        buttons.addView(btnClose, lp3);
+        row1.addView(btnShare, lp3);
         LinearLayout.LayoutParams btnRowLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         btnRowLp.topMargin = dp(8);
-        root.addView(buttons, btnRowLp);
+        root.addView(row1, btnRowLp);
+
+        LinearLayout row2 = new LinearLayout(this);
+        row2.setOrientation(LinearLayout.HORIZONTAL);
+        row2.addView(logButton(R.string.action_close, v -> logDialog.dismiss()),
+                new LinearLayout.LayoutParams(0, dp(44), 1f));
+        LinearLayout.LayoutParams row2Lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        row2Lp.topMargin = gap;
+        root.addView(row2, row2Lp);
 
         // plain Dialog: the AlertDialog frame wraps its custom view, so the
         // weight-1 log field would never stretch to the bottom button row
@@ -350,11 +370,82 @@ public class SettingsActivity extends Activity {
         tv.requestFocus();
     }
 
+    /** Tail plus the crash block, recomputed on every call (LOG-5). */
+    private String logBody() {
+        String tail = LogSink.read(600);
+        String crash = Crash.read(120);
+        lastLogEmpty = tail.equals(getString(R.string.log_empty)) && crash.length() == 0;
+        return lastLogEmpty ? tail
+                : crash.length() == 0 ? tail
+                : tail + "\n==== crash reports ====\n" + crash;
+    }
+
+    /**
+     * LOG-2: the modal in front of every export. The checkbox is on at each
+     * open and its state is never remembered - "unchecked once, forgotten, and
+     * the log went out with the addresses" is the failure this avoids.
+     */
+    private void askShare() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(18), dp(8), dp(18), 0);
+        final CheckBox cb = new CheckBox(this);
+        cb.setText(R.string.log_share_obf);
+        cb.setTextSize(13);
+        cb.setTextColor(pc(R.attr.pal_text));
+        cb.setButtonDrawable(getResources().getDrawable(R.drawable.sel_check));
+        cb.setChecked(true);
+        box.addView(cb);
+        TextView note = new TextView(this);
+        note.setText(R.string.log_share_note);
+        note.setTextSize(11);
+        note.setTextColor(pc(R.attr.pal_text_dim));
+        note.setPadding(dp(2), 0, dp(2), dp(8));
+        box.addView(note);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.log_share_title)
+                .setView(box)
+                .setPositiveButton(R.string.log_share_go, (d, w) -> doShare(cb.isChecked()))
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    /** LOG-2/LOG-4: mask (maybe), write the file, hand it to the chooser. */
+    private void doShare(boolean obfuscate) {
+        String export = LogExport.build(this, logBody(), lastLogEmpty, obfuscate);
+        if (export == null) {
+            Toast.makeText(this, R.string.log_empty, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        java.io.File f = LogExport.write(this, export);
+        if (f == null) {
+            dialog(getString(R.string.log_share_failed));
+            return;
+        }
+        LogSink.i(TAG, "log exported: " + f.getName() + ", obfuscated=" + obfuscate);
+        try {
+            startActivity(Intent.createChooser(LogExport.share(this, f),
+                    getString(R.string.log_share_title)));
+        } catch (Throwable t) {
+            LogSink.e(TAG, "chooser failed", t);
+            dialog(getString(R.string.log_share_failed));
+        }
+    }
+
+    private void dialog(String msg) {
+        new AlertDialog.Builder(this)
+                .setMessage(msg)
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
     /** One flat button of the log dialog row. */
     private Button logButton(int textRes, View.OnClickListener l) {
         Button b = new Button(this);
         b.setText(textRes);
-        b.setAllCaps(true);
+        // mixed case, not all caps: "ПОДЕЛИТЬСЯ" in a third of an 82%-wide
+        // dialog wraps to two lines on a 1080px phone, "Поделиться" fits
+        b.setAllCaps(false);
         b.setTextSize(12);
         b.setBackgroundResource(R.drawable.btn_bg);
         b.setTextColor(pc(R.attr.pal_accent_soft));

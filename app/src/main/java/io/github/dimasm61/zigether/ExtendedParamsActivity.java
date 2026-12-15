@@ -42,6 +42,8 @@ public class ExtendedParamsActivity extends Activity {
 
     private boolean tv;
     private Profile p;
+    private boolean nestedDraft;
+    private long openedRevision;
     /** What the live tunnel was built with (snapshot at open), for PAR-9. */
     private int liveRoutingMode, liveAppMode;
     private String liveInclude4, liveExclude4, liveAppsAllow, liveAppsBlock;
@@ -56,6 +58,10 @@ public class ExtendedParamsActivity extends Activity {
     private TextView tvIpv6Note;
     /** Dead channel recovery: window, cooldown, attempts per dead streak. */
     private EditText etDeadWindow, etDeadCooldown, etDeadHeals;
+    /** T1: how the server certificate is checked. */
+    private RadioGroup rgTls;
+    private EditText etTlsPin;
+    private TextView tvTlsNote;
 
     @Override
     protected void attachBaseContext(Context base) {
@@ -69,7 +75,15 @@ public class ExtendedParamsActivity extends Activity {
         LogSink.init(this);
         tv = isTelevision();
         String id = getIntent() != null ? getIntent().getStringExtra("profile") : null;
-        p = Profiles.load(this, id == null ? Profiles.activeId(this) : id);
+        if (id == null) id = Profiles.activeId(this);
+        if (!Profiles.ids(this).contains(id)) { finish(); return; }
+        Profile block = (Profile) getIntent().getSerializableExtra("extended");
+        nestedDraft = block != null;
+        Profile retained = (Profile) getLastNonConfigurationInstance();
+        if (savedInstanceState != null && retained == null) { finish(); return; }
+        p = retained != null ? retained : nestedDraft ? block : Profiles.load(this, id);
+        p.id = id;
+        openedRevision = nestedDraft ? getIntent().getLongExtra("revision", -1L) : p.storedRevision;
         rememberLive();
 
         ScrollView scroller = new ScrollView(this);
@@ -86,6 +100,9 @@ public class ExtendedParamsActivity extends Activity {
 
         root.addView(sectionTitle(getString(R.string.ext_sec_ipv6)));
         buildIpv6(root);
+
+        root.addView(sectionTitle(getString(R.string.ext_sec_tls)));
+        buildTls(root);
 
         root.addView(sectionTitle(getString(R.string.ext_sec_identity)));
         buildIdentity(root);
@@ -121,8 +138,14 @@ public class ExtendedParamsActivity extends Activity {
         root.addView(applies);
 
         setContentView(scroller);
+        Insets.apply(this, scroller, null, scroller);
         load();
         syncUi();
+    }
+
+    @Override public Object onRetainNonConfigurationInstance() {
+        if (p != null && rgTls != null) store();
+        return p;
     }
 
     private void rememberLive() {
@@ -136,7 +159,7 @@ public class ExtendedParamsActivity extends Activity {
 
     /** True when the saved settings differ from what the live tunnel runs with. */
     private boolean changedForLiveTunnel() {
-        return SeVpnService.busy() && p.id.equals(SeVpnService.sProfileId)
+        return SeVpnService.busy() && p.id.equals(SeVpnService.profileId())
                 && (p.routingMode != liveRoutingMode
                 || !p.include4.equals(liveInclude4) || !p.exclude4.equals(liveExclude4)
                 || p.appMode != liveAppMode
@@ -249,9 +272,9 @@ public class ExtendedParamsActivity extends Activity {
         rgRouting.addView(rbAll, new RadioGroup.LayoutParams(0, dp(34), 1f));
         rgRouting.addView(rbOnly, new RadioGroup.LayoutParams(0, dp(34), 1f));
         rgRouting.addView(rbExcept, new RadioGroup.LayoutParams(0, dp(34), 1f));
-        rbAll.setId(101);
-        rbOnly.setId(102);
-        rbExcept.setId(103);
+        rbAll.setId(R.id.rb_route_all);
+        rbOnly.setId(R.id.rb_route_only);
+        rbExcept.setId(R.id.rb_route_except);
         rgRouting.setOnCheckedChangeListener((g, i) -> syncUi());
         root.addView(rgRouting);
 
@@ -284,9 +307,9 @@ public class ExtendedParamsActivity extends Activity {
         RadioButton rbOff = radio(getString(R.string.ext_apps_off));
         RadioButton rbAllow = radio(getString(R.string.ext_apps_only));
         RadioButton rbBlock = radio(getString(R.string.ext_apps_except));
-        rbOff.setId(201);
-        rbAllow.setId(202);
-        rbBlock.setId(203);
+        rbOff.setId(R.id.rb_apps_off);
+        rbAllow.setId(R.id.rb_apps_allow);
+        rbBlock.setId(R.id.rb_apps_block);
         rgApps.addView(rbOff, new RadioGroup.LayoutParams(0, dp(34), 1f));
         rgApps.addView(rbAllow, new RadioGroup.LayoutParams(0, dp(34), 1f));
         rgApps.addView(rbBlock, new RadioGroup.LayoutParams(0, dp(34), 1f));
@@ -355,6 +378,58 @@ public class ExtendedParamsActivity extends Activity {
     private EditText[] ipv6Fields() {
         return new EditText[]{etIpv6Addr, etIpv6Prefix, etIpv6Gw, etIpv6Dns1, etIpv6Dns2,
                 etInc6, etExc6};
+    }
+
+    /**
+     * T1: server authentication. Encryption alone says nothing about *who*
+     * answers, so the profile decides how the peer is proven: nothing (the
+     * historical behaviour), the CA chain plus the name/IP from the profile,
+     * or one pinned SHA-256 fingerprint of the server certificate - the normal
+     * choice for a self-signed home hub.
+     */
+    private void buildTls(LinearLayout root) {
+        rgTls = new RadioGroup(this);
+        rgTls.setOrientation(RadioGroup.HORIZONTAL);
+        RadioButton rbOff = radio(getString(R.string.ext_tls_off));
+        rbOff.setId(R.id.rb_tls_off);
+        RadioButton rbVerify = radio(getString(R.string.ext_tls_verify));
+        rbVerify.setId(R.id.rb_tls_verify);
+        RadioButton rbPin = radio(getString(R.string.ext_tls_pin));
+        rbPin.setId(R.id.rb_tls_pin);
+        rgTls.addView(rbOff, new RadioGroup.LayoutParams(0, dp(34), 1f));
+        rgTls.addView(rbVerify, new RadioGroup.LayoutParams(0, dp(34), 1f));
+        rgTls.addView(rbPin, new RadioGroup.LayoutParams(0, dp(34), 1f));
+        rgTls.setOnCheckedChangeListener((g, id) -> syncTlsUi());
+        root.addView(rgTls);
+
+        etTlsPin = listField();
+        etTlsPin.setHint(R.string.ext_tls_pin_hint);
+
+        root.addView(column(cap(getString(R.string.ext_tls_pin)), etTlsPin));
+
+        tvTlsNote = caption();
+        root.addView(tvTlsNote);
+    }
+
+    private void syncTlsUi() {
+        if (rgTls == null || etTlsPin == null) {
+            return;
+        }
+        boolean pin = rgTls.getCheckedRadioButtonId() == R.id.rb_tls_pin;
+        etTlsPin.setEnabled(pin);
+        etTlsPin.setAlpha(pin ? 1f : 0.4f);
+        boolean capable = SeNative.supportsTlsTrust();
+        if (!capable) {
+            // no silent degradation: the switch exists, the engine cannot honour it
+            tvTlsNote.setText(R.string.ext_tls_engine_old);
+            tvTlsNote.setTextColor(Pal.c(this, R.attr.pal_warn));
+        } else if (rgTls.getCheckedRadioButtonId() == R.id.rb_tls_off) {
+            tvTlsNote.setText(R.string.ext_tls_off_hint);
+            tvTlsNote.setTextColor(Pal.c(this, R.attr.pal_text_dim2));
+        } else {
+            tvTlsNote.setText(R.string.ext_tls_hint);
+            tvTlsNote.setTextColor(Pal.c(this, R.attr.pal_text_dim2));
+        }
     }
 
     private void buildIdentity(LinearLayout root) {
@@ -430,12 +505,12 @@ public class ExtendedParamsActivity extends Activity {
     // ---------------------------------------------------------- load / store
 
     private void load() {
-        rgRouting.check(p.routingMode == Profile.ROUTE_ONLY ? 102
-                : p.routingMode == Profile.ROUTE_EXCEPT ? 103 : 101);
+        rgRouting.check(p.routingMode == Profile.ROUTE_ONLY ? R.id.rb_route_only
+                : p.routingMode == Profile.ROUTE_EXCEPT ? R.id.rb_route_except : R.id.rb_route_all);
         etInc4.setText(p.include4);
         etExc4.setText(p.exclude4);
-        rgApps.check(p.appMode == Profile.APP_ALLOW ? 202
-                : p.appMode == Profile.APP_BLOCK ? 203 : 201);
+        rgApps.check(p.appMode == Profile.APP_ALLOW ? R.id.rb_apps_allow
+                : p.appMode == Profile.APP_BLOCK ? R.id.rb_apps_block : R.id.rb_apps_off);
         cbIpv6.setChecked(p.ipv6);
         etIpv6Addr.setText(p.ipv6Addr);
         etIpv6Prefix.setText(String.valueOf(p.ipv6Prefix));
@@ -444,6 +519,9 @@ public class ExtendedParamsActivity extends Activity {
         etIpv6Dns2.setText(p.ipv6Dns2);
         etInc6.setText(p.include6);
         etExc6.setText(p.exclude6);
+        rgTls.check(p.tlsMode == Profile.TLS_VERIFY ? R.id.rb_tls_verify
+                : p.tlsMode == Profile.TLS_PIN ? R.id.rb_tls_pin : R.id.rb_tls_off);
+        etTlsPin.setText(p.tlsPin);
         cbMacRandom.setChecked(p.randomMacPerConnect);
         renderMac();
         etDeadWindow.setText(String.valueOf(p.deadWindowSec));
@@ -454,13 +532,13 @@ public class ExtendedParamsActivity extends Activity {
     /** Reads the widgets into {@link #p} without touching storage. */
     private void store() {
         int route = rgRouting.getCheckedRadioButtonId();
-        p.routingMode = route == 102 ? Profile.ROUTE_ONLY
-                : route == 103 ? Profile.ROUTE_EXCEPT : Profile.ROUTE_ALL;
+        p.routingMode = route == R.id.rb_route_only ? Profile.ROUTE_ONLY
+                : route == R.id.rb_route_except ? Profile.ROUTE_EXCEPT : Profile.ROUTE_ALL;
         p.include4 = etInc4.getText().toString().trim();
         p.exclude4 = etExc4.getText().toString().trim();
         int apps = rgApps.getCheckedRadioButtonId();
-        p.appMode = apps == 202 ? Profile.APP_ALLOW
-                : apps == 203 ? Profile.APP_BLOCK : Profile.APP_OFF;
+        p.appMode = apps == R.id.rb_apps_allow ? Profile.APP_ALLOW
+                : apps == R.id.rb_apps_block ? Profile.APP_BLOCK : Profile.APP_OFF;
         p.ipv6 = cbIpv6.isChecked();
         p.ipv6Addr = etIpv6Addr.getText().toString().trim();
         try {
@@ -475,6 +553,12 @@ public class ExtendedParamsActivity extends Activity {
         p.include6 = etInc6.getText().toString().trim();
         p.exclude6 = etExc6.getText().toString().trim();
         p.randomMacPerConnect = cbMacRandom.isChecked();
+        int tls = rgTls.getCheckedRadioButtonId();
+        p.tlsMode = tls == R.id.rb_tls_verify ? Profile.TLS_VERIFY
+                : tls == R.id.rb_tls_pin ? Profile.TLS_PIN : Profile.TLS_NONE;
+        String rawPin = etTlsPin.getText().toString().trim();
+        String pin = ServerTrust.pin(rawPin);
+        p.tlsPin = pin != null ? pin : rawPin;
         p.deadWindowSec = num(etDeadWindow, p.deadWindowSec, 10, 600);
         p.deadCooldownSec = num(etDeadCooldown, p.deadCooldownSec, 10, 1800);
         p.deadMaxHeals = num(etDeadHeals, p.deadMaxHeals, 1, 10);
@@ -489,8 +573,8 @@ public class ExtendedParamsActivity extends Activity {
 
     private void syncUi() {
         int route = rgRouting.getCheckedRadioButtonId();
-        boolean only = route == 102;
-        boolean except = route == 103;
+        boolean only = route == R.id.rb_route_only;
+        boolean except = route == R.id.rb_route_except;
         etInc4.setEnabled(only);
         etInc4.setAlpha(only ? 1f : 0.4f);
         tvInc4.setTextColor(Pal.c(this, only ? R.attr.pal_text_dim2 : R.attr.pal_text_dim3));
@@ -500,11 +584,11 @@ public class ExtendedParamsActivity extends Activity {
 
         if (rgApps != null) {
             int apps = rgApps.getCheckedRadioButtonId();
-            if (apps == 202) {
+            if (apps == R.id.rb_apps_allow) {
                 tvAppsCount.setText(getString(R.string.ext_apps_chosen,
                         NetLists.splitPackages(p.appsAllow).size()));
                 tvAppsCount.setVisibility(View.VISIBLE);
-            } else if (apps == 203) {
+            } else if (apps == R.id.rb_apps_block) {
                 tvAppsCount.setText(getString(R.string.ext_apps_chosen,
                         NetLists.splitPackages(p.appsBlock).size()));
                 tvAppsCount.setVisibility(View.VISIBLE);
@@ -513,6 +597,7 @@ public class ExtendedParamsActivity extends Activity {
             }
         }
         blockIpv6.setVisibility(cbIpv6.isChecked() ? View.VISIBLE : View.GONE);
+        syncTlsUi();
     }
 
     private void openPicker() {
@@ -542,6 +627,11 @@ public class ExtendedParamsActivity extends Activity {
 
     private void save() {
         store();
+        if (p.tlsMode == Profile.TLS_PIN && ServerTrust.pin(p.tlsPin) == null) {
+            etTlsPin.requestFocus();
+            showErr(getString(R.string.tls_bad_pin));
+            return;
+        }
         List<String> bad = new ArrayList<>();
         List<NetLists.Cidr> inc = NetLists.parse(p.include4, bad);
         List<NetLists.Cidr> exc = NetLists.parse(p.exclude4, bad);
@@ -565,7 +655,19 @@ public class ExtendedParamsActivity extends Activity {
             return;
         }
         hideErr();
-        Profiles.save(this, p);
+        synchronized (Profiles.class) {
+            if (!Profiles.ids(this).contains(p.id) || Profiles.revision(this, p.id) != openedRevision) {
+                showErr(getString(R.string.web_err_save)); return;
+            }
+            if (nestedDraft) {
+                if (Profiles.live(p.id)) { showErr(getString(R.string.editor_locked)); return; }
+                setResult(RESULT_OK, new Intent().putExtra("extended", p));
+                finish();
+                return;
+            }
+            // Standalone Extended may edit the live profile and offer reconnect below.
+            if (!Profiles.save(this, p)) { showErr(getString(R.string.web_err_save)); return; }
+        }
         LogSink.i(TAG, "extended saved: " + p.describe());
         offerReconnect();
     }
@@ -576,34 +678,17 @@ public class ExtendedParamsActivity extends Activity {
             done();
             return;
         }
+        final Intent command = SeVpnService.connectIntent(this, p.id, p.storedRevision, p.id);
         new AlertDialog.Builder(this)
                 .setTitle(R.string.ext_reconnect_title)
                 .setMessage(R.string.ext_reconnect_text)
                 .setPositiveButton(R.string.ext_reconnect_now, (d, w) -> {
-                    restartTunnel();
+                    startService(command);
                     done();
                 })
                 .setNegativeButton(R.string.ext_reconnect_later, (d, w) -> done())
                 .setCancelable(false)
                 .show();
-    }
-
-    private void restartTunnel() {
-        Intent stop = new Intent(this, SeVpnService.class)
-                .setAction(SeVpnService.ACTION_DISCONNECT);
-        startService(stop);
-        // let the shutdown settle, then the same profile goes up again
-        new Thread(() -> {
-            for (int i = 0; i < 40 && SeVpnService.busy(); i++) {
-                try {
-                    Thread.sleep(200);
-                } catch (InterruptedException e) {
-                    return;
-                }
-            }
-            startService(new Intent(this, SeVpnService.class)
-                    .setAction(SeVpnService.ACTION_CONNECT));
-        }, "ext-reconnect").start();
     }
 
     private void done() {

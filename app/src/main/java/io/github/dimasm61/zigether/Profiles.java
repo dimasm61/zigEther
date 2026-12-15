@@ -21,7 +21,7 @@ import java.util.Map;
  *
  * <p>Everything that used to read {@code Profile.load(ctx)} now names the
  * profile it means: the UI works with {@link #active(Context)}, the VPN service
- * remembers the id it connected with ({@code SeVpnService.sProfileId}), and the
+ * remembers the id it connected with ({@code SeVpnService.profileId()}), and the
  * MCP tools / web page take an explicit {@code profile} argument.
  */
 final class Profiles {
@@ -43,6 +43,7 @@ final class Profiles {
             "ipv6RouteMode", "include6", "exclude6",
             "appMode", "appsAllow", "appsBlock", "autoAllow", "autoBlock",
             "innerMac", "randomMacPerConnect",
+            "tlsMode", "tlsPin",
             "deadWindowSec", "deadCooldownSec", "deadMaxHeals"};
 
     private Profiles() {
@@ -54,7 +55,7 @@ final class Profiles {
 
     // ------------------------------------------------------------------ ids
 
-    static List<String> ids(Context c) {
+    static synchronized List<String> ids(Context c) {
         AppPrefs.ensureInit(c);
         String packed = sp(c).getString(KEY_ORDER, "");
         List<String> out = new ArrayList<String>();
@@ -74,7 +75,7 @@ final class Profiles {
         return ids(c).size();
     }
 
-    static String activeId(Context c) {
+    static synchronized String activeId(Context c) {
         List<String> list = ids(c);
         if (list.isEmpty()) {
             // cannot happen after ensureInit(), but a store wiped by hand
@@ -87,17 +88,16 @@ final class Profiles {
         }
         String id = sp(c).getString(KEY_ACTIVE, "");
         if (id == null || !list.contains(id)) {
-            LogSink.w("Profiles", "activeId fallback: id=" + id + " list=" + list);   // TEMP DEBUG
+            LogSink.w("Profiles", "activeId pointed at a missing profile, fell back to " + id);
             id = list.get(0);
             sp(c).edit().putString(KEY_ACTIVE, id).apply();
         }
         return id;
     }
 
-    static void setActive(Context c, String id) {
-        if (ids(c).contains(id)) {
-            sp(c).edit().putString(KEY_ACTIVE, id).apply();
-        }
+    static synchronized boolean setActive(Context c, String id) {
+        SharedPreferences s = sp(c);
+        return ids(c).contains(id) && commit(s, s.edit().putString(KEY_ACTIVE, id));
     }
 
     // ---------------------------------------------------------------- load
@@ -106,11 +106,12 @@ final class Profiles {
         return load(c, activeId(c));
     }
 
-    static Profile load(Context c, String id) {
+    static synchronized Profile load(Context c, String id) {
         AppPrefs.ensureInit(c);
         Profile p = new Profile();
         p.id = id == null ? "" : id;
         SharedPreferences s = sp(c);
+        p.storedRevision = revision(c, id);
         p.name = s.getString(id + ".name", "profile-1");
         p.server = s.getString(id + ".server", "");
         p.port = s.getInt(id + ".port", 443);
@@ -167,6 +168,8 @@ final class Profiles {
         p.autoBlock = orEmpty(s.getString(id + ".autoBlock", ""));
         p.innerMac = orEmpty(s.getString(id + ".innerMac", ""));
         p.randomMacPerConnect = s.getBoolean(id + ".randomMacPerConnect", false);
+        p.tlsMode = s.getInt(id + ".tlsMode", Profile.TLS_NONE);
+        p.tlsPin = orEmpty(s.getString(id + ".tlsPin", ""));
         p.deadWindowSec = Math.max(10, Math.min(600,
                 s.getInt(id + ".deadWindowSec", Profile.DEAD_WINDOW_SEC_DEFAULT)));
         p.deadCooldownSec = Math.max(10, Math.min(1800,
@@ -186,28 +189,74 @@ final class Profiles {
 
     // ---------------------------------------------------------------- save
 
-    /**
-     * Writes the profile under its id. A changed name moves the certificate
-     * directory ({@code files/certs/<name>}) and rewrites the stored PEM paths,
-     * so a rename cannot orphan or overwrite another profile's certificates.
-     */
-    static void save(Context c, Profile p) {
+    static synchronized long revision(Context c, String id) {
+        return sp(c).getLong(id + ".revision", 0L);
+    }
+
+    static boolean live(String id) { return SeVpnService.busy() && id.equals(SeVpnService.profileId()); }
+
+    static synchronized boolean saveIfCurrent(Context c, Profile p, long expected) {
+        if (!ids(c).contains(p.id) || live(p.id) || revision(c, p.id) != expected
+                || validateName(c, p.id, p.name) != 0) return false;
+        return persist(c, p, ids(c), false);
+    }
+
+    /** Move staged files to fresh names, then publish both pointers in the same preference edit. */
+    static synchronized boolean commitDraft(Context c, Profile p, long expected, File cert, File key) {
+        if (!ids(c).contains(p.id) || live(p.id) || expected != revision(c, p.id)
+                || validateName(c, p.id, p.name) != 0) return false;
+        p = p.snapshot();
+        File dir = ensureCertDir(c, p.id);
+        File[] staged = {cert, key};
+        File[] published = new File[2];
+        boolean[] moved = new boolean[2];
+        boolean saved = false;
+        try {
+            for (int i = 0; i < staged.length; i++) {
+                if (staged[i] == null) continue;
+                File target = File.createTempFile("pem-", ".pem", dir);
+                published[i] = target;
+                if (!staged[i].isFile() || staged[i].length() == 0 || !staged[i].renameTo(target)) return false;
+                moved[i] = true;
+                if (i == 0) p.certPath = target.getAbsolutePath();
+                else p.keyPath = target.getAbsolutePath();
+            }
+            saved = !live(p.id) && expected == revision(c, p.id) && persist(c, p, ids(c), true);
+            return saved;
+        } catch (java.io.IOException failed) { return false; }
+        finally {
+            if (!saved) for (int i = 0; i < staged.length; i++) {
+                if (published[i] == null) continue;
+                // A failed disk commit can already be visible in SharedPreferences memory.
+                String visible = sp(c).getString(p.id + (i == 0 ? ".certPath" : ".keyPath"), "");
+                if (published[i].getAbsolutePath().equals(visible)) continue;
+                if (!moved[i]) published[i].delete();
+                else if (!published[i].renameTo(staged[i])) LogSink.w("Profiles", "cannot restore staged PEM");
+            }
+        }
+    }
+
+    static synchronized boolean save(Context c, Profile p) {
         AppPrefs.ensureInit(c);
-        if (p.id == null || p.id.isEmpty()) {
-            p.id = nextFreeId(c);
-        }
-        String oldName = sp(c).getString(p.id + ".name", null);
         List<String> order = ids(c);
-        if (!order.contains(p.id)) {
-            order.add(p.id);
-            sp(c).edit().putString(KEY_ORDER, join(order)).apply();
+        if (!order.contains(p.id) || revision(c, p.id) != p.storedRevision) return false;
+        return persist(c, p, order, false);
+    }
+
+    private static boolean persist(Context c, Profile p, List<String> order, boolean select) {
+        SharedPreferences s = sp(c);
+        String oldCert = s.getString(p.id + ".certPath", "");
+        String oldKey = s.getString(p.id + ".keyPath", "");
+        SharedPreferences.Editor e = s.edit();
+        long revision = s.getLong("sequence", 0L) + 1;
+        if (p.autoconnect) {
+            for (String other : order) if (!other.equals(p.id) && s.getBoolean(other + ".autoconnect", false)) {
+                e.putBoolean(other + ".autoconnect", false).putLong(other + ".revision", revision);
+            }
         }
-        if (oldName != null && !oldName.equals(p.name)) {
-            moveCerts(c, oldName, p.name);
-            p.certPath = remap(c, p.certPath, oldName, p.name);
-            p.keyPath = remap(c, p.keyPath, oldName, p.name);
-        }
-        SharedPreferences.Editor e = sp(c).edit();
+        e.putLong("sequence", revision).putLong(p.id + ".revision", revision);
+        e.putString(KEY_ORDER, join(order));
+        if (select) e.putString(KEY_ACTIVE, p.id);
         e.putString(p.id + ".name", p.name);
         e.putString(p.id + ".server", p.server);
         e.putInt(p.id + ".port", p.port);
@@ -232,11 +281,34 @@ final class Profiles {
         e.putBoolean(p.id + ".splitTunnel", p.splitTunnel);
         e.putString(p.id + ".splitNet", p.splitNet);
         saveExtended(e, p);
-        e.commit();
-        ensureCertDir(c, p.name);
+        if (!commit(s, e)) return false;
+        p.storedRevision = revision;
+        removeUnused(c, oldCert);
+        removeUnused(c, oldKey);
         // field histories are filled by the one place that stores a profile,
         // so the form, the page and an agent all feed the same lists
         remember(c, p);
+        return true;
+    }
+
+    // Android updates the in-process map before commit() reports a disk error.
+    // Restore only changed keys; all writers of this preference file hold Profiles.class.
+    private static boolean commit(SharedPreferences s, SharedPreferences.Editor edit) {
+        Map<String, ?> before = s.getAll();
+        if (edit.commit()) return true;
+        Map<String, ?> after = s.getAll();
+        SharedPreferences.Editor undo = s.edit();
+        for (String k : after.keySet()) if (!before.containsKey(k)) undo.remove(k);
+        for (Map.Entry<String, ?> entry : before.entrySet()) {
+            String k = entry.getKey(); Object v = entry.getValue();
+            if (v.equals(after.get(k))) continue;
+            if (v instanceof String) undo.putString(k, (String) v);
+            else if (v instanceof Long) undo.putLong(k, (Long) v);
+            else if (v instanceof Integer) undo.putInt(k, (Integer) v);
+            else if (v instanceof Boolean) undo.putBoolean(k, (Boolean) v);
+        }
+        if (!undo.commit()) LogSink.w("Profiles", "profile rollback disk write failed");
+        return false;
     }
 
     /** Extended fields (TO-3) plus the legacy pair kept in sync (TO-18). */
@@ -261,6 +333,8 @@ final class Profiles {
         e.putString(p.id + ".autoBlock", p.autoBlock);
         e.putString(p.id + ".innerMac", p.innerMac);
         e.putBoolean(p.id + ".randomMacPerConnect", p.randomMacPerConnect);
+        e.putInt(p.id + ".tlsMode", p.tlsMode);
+        e.putString(p.id + ".tlsPin", p.tlsPin);
         e.putInt(p.id + ".deadWindowSec", p.deadWindowSec);
         e.putInt(p.id + ".deadCooldownSec", p.deadCooldownSec);
         e.putInt(p.id + ".deadMaxHeals", p.deadMaxHeals);
@@ -281,17 +355,17 @@ final class Profiles {
         AppPrefs.remember(c, AppPrefs.H_DNS, p.dns);
     }
 
-    private static String remap(Context c, String path, String oldName, String newName) {
-        if (path == null || path.isEmpty()) {
-            return path == null ? "" : path;
-        }
+    private static void removeUnused(Context c, String path) {
+        if (path == null || path.isEmpty()) return;
         File f = new File(path);
-        File parent = f.getParentFile();
-        if (parent != null && oldName != null && oldName.equals(parent.getName())) {
-            File moved = new File(certDir(c, newName), f.getName());
-            return moved.getAbsolutePath();
+        try {
+            if (!f.getCanonicalPath().startsWith(certsRoot(c).getCanonicalPath() + File.separator)) return;
+        } catch (java.io.IOException invalid) { return; }
+        for (String id : ids(c)) {
+            if (path.equals(sp(c).getString(id + ".certPath", ""))
+                    || path.equals(sp(c).getString(id + ".keyPath", ""))) return;
         }
-        return path;
+        f.delete();
     }
 
     /**
@@ -300,12 +374,12 @@ final class Profiles {
      * active profile — "same setup, different server" (TO-17); the connection
      * fields stay empty and autoconnect is off (PROF-11).
      */
-    static Profile create(Context c) {
+    static synchronized Profile create(Context c) {
         AppPrefs.ensureInit(c);
-        List<String> order = ids(c);
+        if (count(c) >= MAX) return null;
         String id = nextFreeId(c);
         int n = 1;
-        while (n <= MAX && order.contains("p" + n)) {
+        while (nameTaken(c, "profile-" + n)) {
             n++;
         }
         Profile p = new Profile();
@@ -319,8 +393,12 @@ final class Profiles {
         p.deadWindowSec = Profile.DEAD_WINDOW_SEC_DEFAULT;
         p.deadCooldownSec = Profile.DEAD_COOLDOWN_SEC_DEFAULT;
         p.deadMaxHeals = Profile.DEAD_MAX_HEALS_DEFAULT;
-        save(c, p);
-        setActive(c, id);
+        // T1: a new profile asks for server authentication from the start.
+        p.tlsMode = Profile.TLS_VERIFY;
+        p.tlsPin = "";
+        List<String> order = ids(c);
+        order.add(id);
+        if (!persist(c, p, order, true)) return null;
         LogSink.i("Profiles", "created " + id + " (" + p.name + ")");
         return p;
     }
@@ -347,6 +425,8 @@ final class Profiles {
         dst.autoBlock = src.autoBlock;
         dst.innerMac = src.innerMac;
         dst.randomMacPerConnect = src.randomMacPerConnect;
+        dst.tlsMode = src.tlsMode;
+        dst.tlsPin = src.tlsPin;
         dst.deadWindowSec = src.deadWindowSec;
         dst.deadCooldownSec = src.deadCooldownSec;
         dst.deadMaxHeals = src.deadMaxHeals;
@@ -357,40 +437,34 @@ final class Profiles {
      * included; a new id/name, autoconnect off, positioned right after the
      * source and made active. Returns the copy.
      */
-    static Profile duplicate(Context c, String srcId) {
-        AppPrefs.ensureInit(c);
-        Profile src = load(c, srcId);
-        Profile p = new Profile();
-        copyExtended(src, p);
-        p.id = nextFreeId(c);
-        int n = 1;
-        while (n <= MAX && nameTaken(c, "profile-" + n)) {
-            n++;
-        }
-        p.name = "profile-" + n;
-        p.autoconnect = false;           // PROF-11: the copy must not steal the flag
-        p.certPath = "";
-        p.keyPath = "";
-        // insert right after the source, then save (save() appends only when missing)
+    static Profile duplicateFields(Profile src, String id, String name) {
+        Profile copy = src.snapshot();
+        copy.id = id;
+        copy.name = name;
+        copy.autoconnect = false;
+        copy.certPath = copy.keyPath = "";
+        return copy;
+    }
+
+    static synchronized Profile duplicate(Context c, String srcId) {
         List<String> order = ids(c);
-        int at = order.indexOf(srcId);
-        order.add(at < 0 ? order.size() : at + 1, p.id);
-        sp(c).edit().putString(KEY_ORDER, join(order)).commit();
-        save(c, p);
-        copyCertDir(c, src.name, p.name);
-        if (!src.certPath.isEmpty() && certFile(c, p.name).isFile()) {
-            p.certPath = certFile(c, p.name).getAbsolutePath();
+        if (!order.contains(srcId) || order.size() >= MAX) return null;
+        Profile src = load(c, srcId);
+        int n = 1;
+        while (nameTaken(c, "profile-" + n)) n++;
+        Profile p = duplicateFields(src, nextFreeId(c), "profile-" + n);
+        File dir = certDir(c, p.id);
+        try {
+            p.certPath = PemFiles.copy(dir, src.certPath);
+            p.keyPath = PemFiles.copy(dir, src.keyPath);
+        } catch (java.io.IOException failed) {
+            deleteRecursive(dir);
+            return null;
         }
-        if (!src.keyPath.isEmpty() && keyFile(c, p.name).isFile()) {
-            p.keyPath = keyFile(c, p.name).getAbsolutePath();
-        }
-        if (!p.certPath.isEmpty() || !p.keyPath.isEmpty()) {
-            save(c, p);
-        }
-        p = load(c, p.id);
-        setActive(c, p.id);
-        LogSink.i("Profiles", "duplicated " + srcId + " -> " + p.id + " (" + p.name + ")");
-        return p;
+        order.add(order.indexOf(srcId) + 1, p.id);
+        if (persist(c, p, order, true)) return p;
+        deleteRecursive(dir);
+        return null;
     }
 
     private static boolean nameTaken(Context c, String name) {
@@ -402,32 +476,6 @@ final class Profiles {
         return false;
     }
 
-    /** Certificates belong to the copy as well (PROF-15/D7); sources stay untouched. */
-    private static void copyCertDir(Context c, String srcName, String dstName) {
-        File from = certDir(c, srcName);
-        if (!from.isDirectory()) {
-            return;
-        }
-        File to = ensureCertDir(c, dstName);
-        File[] kids = from.listFiles();
-        if (kids == null) {
-            return;
-        }
-        for (File k : kids) {
-            File out = new File(to, k.getName());
-            try (java.io.FileInputStream in = new java.io.FileInputStream(k);
-                 java.io.FileOutputStream os = new java.io.FileOutputStream(out)) {
-                byte[] buf = new byte[8192];
-                int n;
-                while ((n = in.read(buf)) > 0) {
-                    os.write(buf, 0, n);
-                }
-            } catch (Exception e) {
-                LogSink.w("Profiles", "copy cert " + k + " -> " + out + ": " + e);
-            }
-        }
-    }
-
     private static String nextFreeId(Context c) {
         List<String> order = ids(c);
         for (int i = 1; i <= MAX; i++) {
@@ -435,19 +483,19 @@ final class Profiles {
                 return "p" + i;
             }
         }
-        return order.isEmpty() ? "p1" : order.get(order.size() - 1);
+        throw new IllegalStateException("profile limit reached");
     }
 
     /**
      * Removes the profile, its fields and its certificate directory. The last
      * profile is not removed: it is reset to an empty {@code profile-1}.
      */
-    static void delete(Context c, String id) {
+    static synchronized boolean delete(Context c, String id) {
         AppPrefs.ensureInit(c);
         List<String> order = ids(c);
         int at = order.indexOf(id);
+        if (at < 0 || live(id)) return false;
         Profile gone = load(c, id);
-        deleteRecursive(certDir(c, gone.name));
         SharedPreferences.Editor e = sp(c).edit();
         for (Map.Entry<String, ?> en : sp(c).getAll().entrySet()) {
             String k = en.getKey();
@@ -458,32 +506,30 @@ final class Profiles {
         order.remove(id);
         e.putString(KEY_ORDER, join(order));
         if (order.isEmpty()) {
-            e.putString(KEY_ACTIVE, "");
-            e.commit();
-            seedFirstProfile(c.getApplicationContext());
+            if (!seedFirstProfile(c)) return false;
+            cleanDeleted(c, gone);
             LogSink.i("Profiles", "deleted " + id + " (was the last one, reset to profile-1)");
-            return;
+            return true;
         }
         String next = order.get(Math.min(at < 0 ? 0 : at, order.size() - 1));
         e.putString(KEY_ACTIVE, next);
-        e.commit();
+        if (!commit(sp(c), e)) return false;
+        cleanDeleted(c, gone);
         LogSink.i("Profiles", "deleted " + id + ", active " + next);
+        return true;
+    }
+
+    private static void cleanDeleted(Context c, Profile gone) {
+        deleteRecursive(certDir(c, gone.id));
+        removeUnused(c, gone.certPath);
+        removeUnused(c, gone.keyPath);
     }
 
     /** Reset path: one empty profile called profile-1. */
-    static void seedFirstProfile(Context c) {
-        SharedPreferences s = sp(c);
-        Profile p = new Profile();
-        p.id = "p1";
-        p.name = "profile-1";
-        p.autoconnect = false;
-        SharedPreferences.Editor e = s.edit();
-        e.putString(KEY_ORDER, "p1");
-        e.putString(KEY_ACTIVE, "p1");
-        e.putString("p1.name", p.name);
-        e.commit();
-        // an empty profile: every other field falls back to its default
-        save(c, p);
+    static synchronized boolean seedFirstProfile(Context c) {
+        Profile fresh = new Profile();
+        fresh.id = "p1";
+        return persist(c, fresh, java.util.Collections.singletonList(fresh.id), true);
     }
 
     // --------------------------------------------------------------- names
@@ -523,24 +569,6 @@ final class Profiles {
     // ----------------------------------------------------------- autoconnect
 
     /** Only one profile may carry the flag; enabling it clears the others. */
-    static void setAutoconnect(Context c, String id) {
-        AppPrefs.ensureInit(c);
-        for (String other : ids(c)) {
-            if (!other.equals(id)) {
-                Profile p = load(c, other);
-                if (p.autoconnect) {
-                    p.autoconnect = false;
-                    save(c, p);
-                }
-            }
-        }
-        Profile p = load(c, id);
-        if (!p.autoconnect) {
-            p.autoconnect = true;
-            save(c, p);
-        }
-    }
-
     /** The profile that should come up at boot, or null. */
     static Profile autoconnect(Context c) {
         for (String id : ids(c)) {
@@ -554,48 +582,55 @@ final class Profiles {
 
     // ---------------------------------------------------------------- certs
 
+    /** Split even shared legacy paths: do not unlink the source until the final reference moves. */
+    static synchronized boolean migratePemPaths(Context c) {
+        boolean complete = true;
+        SharedPreferences s = sp(c);
+        for (String id : ids(c)) {
+            String[] keys = {id + ".certPath", id + ".keyPath"};
+            String[] old = {s.getString(keys[0], ""), s.getString(keys[1], "")};
+            String[] copies = new String[2];
+            boolean saved = false;
+            try {
+                File dir = certDir(c, id).getCanonicalFile();
+                SharedPreferences.Editor e = s.edit();
+                for (int i = 0; i < old.length; i++) {
+                    if (old[i].isEmpty()) continue;
+                    File src = new File(old[i]).getCanonicalFile();
+                    if (dir.equals(src.getParentFile())) continue;
+                    if (!src.getPath().startsWith(certsRoot(c).getCanonicalPath() + File.separator))
+                        throw new java.io.IOException("not a managed PEM");
+                    copies[i] = PemFiles.copy(dir, src.getPath());
+                    e.putString(keys[i], copies[i]);
+                }
+                if (copies[0] == null && copies[1] == null) continue;
+                long rev = s.getLong("sequence", 0L) + 1;
+                saved = commit(s, e.putLong("sequence", rev).putLong(id + ".revision", rev));
+                if (!saved) complete = false;
+            } catch (java.io.IOException failed) { complete = false; }
+            finally {
+                for (int i = 0; i < copies.length; i++) if (copies[i] != null) {
+                    if (saved) removeUnused(c, old[i]); else new File(copies[i]).delete();
+                }
+            }
+        }
+        return complete;
+    }
+
     static File certsRoot(Context c) {
         return new File(c.getApplicationContext().getFilesDir(), "certs");
     }
 
-    static File certDir(Context c, String profileName) {
-        return new File(certsRoot(c), profileName);
+    static File certDir(Context c, String id) {
+        if (!id.matches("p[1-5]")) throw new IllegalArgumentException("invalid profile id");
+        // A separate namespace cannot collide with legacy display names, including "p1".
+        return new File(new File(certsRoot(c), ".ids"), id);
     }
 
-    static File certFile(Context c, String profileName) {
-        return new File(certDir(c, profileName), "client-cert.pem");
-    }
-
-    static File keyFile(Context c, String profileName) {
-        return new File(certDir(c, profileName), "client-key.pem");
-    }
-
-    static File ensureCertDir(Context c, String profileName) {
-        File dir = certDir(c, profileName);
-        if (!dir.isDirectory() && !dir.mkdirs()) {
-            LogSink.w("Profiles", "cannot create " + dir);
-        }
+    static File ensureCertDir(Context c, String id) {
+        File dir = certDir(c, id);
+        if (!dir.isDirectory()) dir.mkdirs();
         return dir;
-    }
-
-    /** A profile created with a name that still has old certificates starts clean. */
-    static void clearCertDir(Context c, String profileName) {
-        deleteRecursive(certDir(c, profileName));
-    }
-
-    static void moveCerts(Context c, String oldName, String newName) {
-        if (oldName == null || newName == null || oldName.equals(newName)) {
-            return;
-        }
-        File from = certDir(c, oldName);
-        if (!from.isDirectory()) {
-            return;
-        }
-        File to = certDir(c, newName);
-        deleteRecursive(to);
-        if (!from.renameTo(to)) {
-            LogSink.w("Profiles", "cannot move " + from + " -> " + to);
-        }
     }
 
     private static void deleteRecursive(File f) {

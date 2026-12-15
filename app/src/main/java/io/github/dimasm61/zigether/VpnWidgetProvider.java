@@ -59,7 +59,7 @@ public class VpnWidgetProvider extends AppWidgetProvider {
     private static void toggle(Context ctx) {
         int st = SeVpnService.sState;
         if (SeVpnService.busy()) {
-            startVpnService(ctx, SeVpnService.ACTION_DISCONNECT);
+            startVpnService(ctx, new Intent(ctx, SeVpnService.class).setAction(SeVpnService.ACTION_DISCONNECT));
             return;
         }
         Profile p = Profiles.load(ctx, Profiles.activeId(ctx));
@@ -73,8 +73,7 @@ public class VpnWidgetProvider extends AppWidgetProvider {
             openApp(ctx);
             return;
         }
-        SeVpnService.sProfileId = p.id;
-        startVpnService(ctx, SeVpnService.ACTION_CONNECT);
+        startVpnService(ctx, SeVpnService.connectIntent(ctx, p.id, p.storedRevision, null));
     }
 
     /**
@@ -83,10 +82,9 @@ public class VpnWidgetProvider extends AppWidgetProvider {
      * notification right away, see onStartCommand). Disconnect goes to the
      * already-running foreground service with a plain start.
      */
-    private static void startVpnService(Context ctx, String action) {
-        Intent svc = new Intent(ctx, SeVpnService.class).setAction(action);
+    private static void startVpnService(Context ctx, Intent svc) {
         try {
-            if (Build.VERSION.SDK_INT >= 26 && SeVpnService.ACTION_CONNECT.equals(action)) {
+            if (Build.VERSION.SDK_INT >= 26 && SeVpnService.ACTION_CONNECT.equals(svc.getAction())) {
                 ctx.startForegroundService(svc);
             } else {
                 ctx.startService(svc);
@@ -158,8 +156,8 @@ public class VpnWidgetProvider extends AppWidgetProvider {
 
         // profile line: the live tunnel's profile while it is up, otherwise
         // the one the tile/button would act on
-        String profileId = up && !SeVpnService.sProfileId.isEmpty()
-                ? SeVpnService.sProfileId : Profiles.activeId(ctx);
+        String profileId = up && !SeVpnService.profileId().isEmpty()
+                ? SeVpnService.profileId() : Profiles.activeId(ctx);
         Profile p = Profiles.load(ctx, profileId);
         String name = up && !SeVpnService.sProfileName.isEmpty()
                 ? SeVpnService.sProfileName

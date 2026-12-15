@@ -33,6 +33,11 @@
     <string name="status_connecting">● ПОДКЛЮЧЕНИЕ</string>
     <string name="status_connected">● ПОДКЛЮЧЕНО</string>
     <string name="status_error">● ОШИБКА</string>
+    <string name="status_connected_short">ПОДКЛЮЧЕНО</string>
+    <string name="status_connecting_short">ПОДКЛЮЧЕНИЕ</string>
+    <string name="status_disconnected_short">НЕ ПОДКЛЮЧЕНО</string>
+    <string name="status_error_short">ОШИБКА</string>
+    <string name="status_reconnecting_short">ПЕРЕПОДКЛЮЧЕНИЕ</string>
     <string name="status_disconnecting">● ОТКЛЮЧЕНИЕ</string>
 
     <!-- cards -->
@@ -212,6 +217,7 @@
     <!-- профили, настройки, диагностика, привязка MCP, метрики -->
     <string name="cb_udp">UDP-ускорение</string>
     <string name="eye_toggle">Показать пароль</string>
+    <string name="eye_hide">Скрыть пароль</string>
     <string name="btn_cert_choose_short">Сертификат</string>
     <string name="btn_key_choose_short">Ключ</string>
     <string name="lbl_auth_cert">Файлы сертификата</string>
@@ -278,6 +284,9 @@
     <string name="bench_need_target">Укажите адрес цели</string>
     <string name="bench_need_tunnel">Сначала подключите тоннель</string>
     <string name="web_err_readonly">клиент настраивается агентом</string>
+    <string name="web_err_secrets_local">Пароль и клиентский сертификат вводятся на самом устройстве: этому сеансу не разрешено принимать их по HTTP.</string>
+    <string name="web_secrets_local">Пароль и клиентский сертификат в этом сеансе остаются на устройстве: введите их на самом ТВ/телефоне. Их принимает только сеанс, начатый с явно включённым переключателем на устройстве (обычный HTTP внутри локальной сети).</string>
+    <string name="qr_allow_secrets">Разрешить ввод пароля хаба с телефона (без шифрования, только локальная сеть)</string>
     <string name="web_err_profile_limit">предел — 5 профилей</string>
     <string name="web_err_last_profile">последний профиль сбрасывается, а не удаляется</string>
     <string name="web_err_profile_connected">профиль подключён — сначала отключите его</string>
@@ -296,6 +305,20 @@
     <string name="ext_sec_apps">Приложения</string>
     <string name="ext_sec_ipv6">IPv6</string>
     <string name="ext_sec_identity">Идентичность (MAC)</string>
+    <string name="ext_sec_tls">Проверка сервера</string>
+    <string name="ext_tls_off">Не проверять</string>
+    <string name="ext_tls_verify">Сертификат</string>
+    <string name="ext_tls_pin">Отпечаток</string>
+    <string name="ext_tls_pin_hint">SHA-256 сертификата сервера, hex</string>
+    <string name="ext_tls_hint">Имя или IP из профиля должны совпадать с сертификатом, а цепочка — вести к доверенному CA. Для самоподписанного домашнего хаба задайте отпечаток.</string>
+    <string name="ext_tls_off_hint">Трафик шифруется, но принимается любой ответивший сервер: подлинность узла не проверяется.</string>
+    <string name="ext_tls_engine_old">Этот движок не может проверить сервер. Подключение с обязательной проверкой будет заблокировано.</string>
+    <string name="tls_pin_required">требуется отпечаток</string>
+    <string name="tls_ca_required">требуется сертификат</string>
+    <string name="tls_policy_failed">Не удалось применить проверку сервера. Подключение заблокировано.</string>
+    <string name="tls_bad_pin">Введите отпечаток SHA-256: 64 шестнадцатеричные цифры, можно разделять пары двоеточиями.</string>
+    <string name="udp_unavailable">Ускорение UDP недоступно</string>
+    <string name="app_filter_failed">Фильтр приложений не применён — система его отклонила, весь трафик идёт через туннель</string>
     <string name="ext_route_all">Весь трафик</string>
     <string name="ext_route_only">Только перечисленные</string>
     <string name="ext_route_except">Всё, кроме перечисленных</string>
@@ -362,4 +385,62 @@
     <string name="ext_dead_cooldown">Пауза, с</string>
     <string name="ext_dead_heals">Попытки</string>
     <string name="ext_dead_hint">Подключено, но ничего не приходит «Тихо» с → переподключение. Не чаще раза в «Пауза» с, максимум «Попытки» раз на серию.</string>
+
+    <!-- log export (LOG-1/LOG-2), app picker note (PAR-14), filter warning (PAR-15) -->
+    <string name="log_verbose">Подробный лог</string>
+    <string name="log_share">Поделиться</string>
+    <string name="log_share_title">Поделиться логом</string>
+    <string name="log_share_obf">Обфусцировать: IP, адреса, хаб, логин, MAC</string>
+    <string name="log_share_note">Модель телефона, версия и коды ошибок останутся.</string>
+    <string name="log_share_go">Поделиться</string>
+    <string name="log_share_failed">Не удалось создать файл лога</string>
+    <string name="ext_pick_note">Показаны приложения с иконкой в лончере; системные — по галке выше</string>
+    <string name="app_filter_warn">Фильтр приложений не применён — приложения не видны системе (%1$d из %2$d)</string>
+    <string name="automation_on">Автоматизация включена</string>
+    <string name="automation_off">Автоматизация выключена</string>
+    <string name="tls_unverified_warn">Сертификат сервера не проверяется: профиль этого требует, движок пока не умеет</string>
+    <string name="action_edit">Редактировать</string>
+    <string name="action_connect_named">Подключить «%1$s»</string>
+    <string name="action_disconnect_named">Отключить «%1$s»</string>
+    <string name="action_setup_profile">Настроить профиль</string>
+    <string name="home_sec_policy">Этот профиль</string>
+    <string name="home_routes_all">Маршруты: весь IPv4-трафик</string>
+    <string name="home_routes_only">Маршруты: только %1$s</string>
+    <string name="home_routes_except">Маршруты: всё, кроме %1$s</string>
+    <string name="home_routes_none">(сети не заданы)</string>
+    <string name="home_ipv6_on">IPv6: вкл</string>
+    <string name="home_ipv6_off">IPv6: выкл</string>
+    <string name="home_apps_off">Приложения: без фильтра</string>
+    <string name="home_apps_allow">Приложения: только через VPN — %1$d</string>
+    <string name="home_apps_block">Приложения: в обход VPN — %1$d</string>
+    <string name="home_apps_unsupported">Приложения: нужен Android 5.0+</string>
+    <string name="home_server_line">Сервер %1$s · хаб %2$s · логин %3$s</string>
+    <string name="home_server_unset">Сервер не задан</string>
+    <string name="home_tls_off">сервер не проверяется</string>
+    <string name="home_tls_verify">проверка сертификата</string>
+    <string name="home_tls_pin">закреплённый сертификат</string>
+    <string name="dlg_need_setup">У профиля ещё не задан сервер. Открыть редактор и заполнить?</string>
+    <string name="editor_title">Редактирование: %1$s</string>
+    <string name="editor_locked">VPN подключён этим профилем — чтобы изменить, отключите. Автостарт остаётся доступным.</string>
+    <string name="editor_dirty_text">В профиле есть несохранённые изменения.</string>
+    <string name="editor_save_hint">Сохранение записывает профиль. Оно не подключает VPN.</string>
+    <string name="editor_pem_picked">Файл скопирован — сохранится вместе с профилем</string>
+    <string name="row_ip">IP</string>
+    <string name="row_gw">Шлюз</string>
+    <string name="row_routes">Маршруты</string>
+    <string name="row_apps">Приложения</string>
+    <string name="row_server">Сервер</string>
+    <string name="row_hub">Хаб</string>
+    <string name="val_static">Статика</string>
+    <string name="val_dhcp">DHCP</string>
+    <string name="val_all_ipv4">весь ipv4</string>
+    <string name="val_plus_ipv6"> + ipv6</string>
+    <string name="val_all_except">всё кроме %1$s</string>
+    <string name="val_no_filter">без фильтра</string>
+    <string name="val_more"> +%1$d</string>
+    <string name="val_verified">проверен</string>
+    <string name="val_not_verified">не проверен</string>
+    <string name="val_pinned">закреплён</string>
+    <string name="tls_peer_rejected">В настройках профиля включена проверка сертификата сервера. Сертификат не прошёл проверку. Подключение заблокировано.</string>
+    <string name="st_dead_channel">Туннель подключён, но данные не поступают. Автоматическое переподключение не помогло. Подключитесь заново вручную.</string>
 </resources>

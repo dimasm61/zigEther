@@ -18,8 +18,10 @@ import java.util.List;
  */
 final class AppPrefs {
 
-    private static final String PREFS = "app";
+    static final String PREFS = "app";
     private static final String KEY_VERSION = "v2Initialized";
+    /** LOG-1: global log threshold switch; read by LogSink on init. */
+    static final String KEY_LOG_VERBOSE = "logVerbose";
 
     /** Field-history keys: one list each, newest first, at most {@link #HISTORY_MAX}. */
     static final String H_SERVER = "server";
@@ -33,7 +35,8 @@ final class AppPrefs {
 
     static final int HISTORY_MAX = 10;
 
-    private static volatile boolean sIniting;
+    private static boolean sIniting;
+    private static volatile boolean sReady;
 
     private AppPrefs() {
     }
@@ -49,26 +52,28 @@ final class AppPrefs {
      * would have to guess which profile a certificate belongs to.
      */
     static void ensureInit(Context c) {
-        if (sIniting) {
-            return;
-        }
-        SharedPreferences p = sp(c);
-        if (p.getBoolean(KEY_VERSION, false)) {
-            return;
-        }
-        sIniting = true;
-        try {
-            Context app = c.getApplicationContext();
-            LogSink.init(app);
-            app.getSharedPreferences("softether_tv", Context.MODE_PRIVATE).edit().clear().commit();
-            app.getSharedPreferences("mcp", Context.MODE_PRIVATE).edit().clear().commit();
-            app.getSharedPreferences(Profiles.PREFS, Context.MODE_PRIVATE).edit().clear().commit();
-            deleteRecursive(Profiles.certsRoot(app));
-            Profiles.seedFirstProfile(app);
-            p.edit().putBoolean(KEY_VERSION, true).commit();
-            LogSink.i("AppPrefs", "v2 init: legacy data cleared, profile-1 created");
-        } finally {
-            sIniting = false;
+        if (sReady) return;
+        synchronized (Profiles.class) {
+            if (sReady || sIniting) return;
+            sIniting = true;
+            try {
+                Context app = c.getApplicationContext();
+                SharedPreferences p = sp(app);
+                if (!p.getBoolean(KEY_VERSION, false)) {
+                    LogSink.init(app);
+                    app.getSharedPreferences("softether_tv", Context.MODE_PRIVATE).edit().clear().commit();
+                    app.getSharedPreferences("mcp", Context.MODE_PRIVATE).edit().clear().commit();
+                    app.getSharedPreferences(Profiles.PREFS, Context.MODE_PRIVATE).edit().clear().commit();
+                    deleteRecursive(Profiles.certsRoot(app));
+                    if (!Profiles.seedFirstProfile(app) || !p.edit().putBoolean(KEY_VERSION, true).commit())
+                        throw new IllegalStateException("cannot initialize profile store");
+                }
+                if (!p.getBoolean("idPemPaths", false)) {
+                    if (Profiles.migratePemPaths(app)) p.edit().putBoolean("idPemPaths", true).apply();
+                    else LogSink.w("Profiles", "PEM migration incomplete; retry on next launch");
+                }
+                sReady = true;
+            } finally { sIniting = false; }
         }
     }
 
@@ -106,6 +111,22 @@ final class AppPrefs {
     static boolean benchServer(Context c) {
         ensureInit(c);
         return sp(c).getBoolean("benchServer", false);
+    }
+
+    /**
+     * T4: whether an externally launched intent may drive the app (QR listener,
+     * diagnostics, an autotest through the live tunnel). Off by default: the
+     * exported launcher must not act on extras somebody else put there. Turned
+     * on explicitly with {@code am start ... --ez automation on}, which is a
+     * visible, persistent decision the owner can revoke the same way.
+     */
+    static boolean automation(Context c) {
+        ensureInit(c);
+        return sp(c).getBoolean("automation", false);
+    }
+
+    static void setAutomation(Context c, boolean on) {
+        sp(c).edit().putBoolean("automation", on).apply();
     }
 
     static void setBenchServer(Context c, boolean on) {
@@ -147,6 +168,19 @@ final class AppPrefs {
 
     static void setMetrics(Context c, boolean on) {
         sp(c).edit().putBoolean("metrics", on).apply();
+    }
+
+    // -------------------------------------------------------------- verbose
+
+    /** LOG-1: global (not per profile), off by default, survives a restart. */
+    static boolean logVerbose(Context c) {
+        ensureInit(c);
+        return sp(c).getBoolean(KEY_LOG_VERBOSE, false);
+    }
+
+    static void setLogVerbose(Context c, boolean on) {
+        sp(c).edit().putBoolean(KEY_LOG_VERBOSE, on).apply();
+        LogSink.setVerbose(on);
     }
 
     // ----------------------------------------------------------- diagnostics

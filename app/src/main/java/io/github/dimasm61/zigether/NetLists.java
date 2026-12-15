@@ -66,8 +66,8 @@ final class NetLists {
                     continue;
                 }
             }
-            int raw = SeVpnService.ipToInt(addr);
-            if (raw == 0) {
+            Integer raw = parseAddress(addr);
+            if (raw == null) {
                 if (bad != null) {
                     bad.add(token);
                 }
@@ -173,6 +173,52 @@ final class NetLists {
 
     /** "10.10.7.0/24" for logs. */
     static String fmt(Cidr c) {
-        return String.format(Locale.US, "%s/%d", SeVpnService.ipString(c.network), c.prefix);
+        return String.format(Locale.US, "%s/%d", ipText(c.network), c.prefix);
+    }
+
+    // ------------------------------------------------------------ addresses
+
+    /** Network address of {@code ip/prefix} in host order (A3). */
+    static int networkOf(int ip, int prefix) {
+        int p = Math.max(0, Math.min(32, prefix));
+        int mask = p == 0 ? 0 : (p == 32 ? -1 : (-1 << (32 - p)));
+        return ip & mask;
+    }
+
+    /** "192.0.2.37" -> 0x0A0A0728 (host order); 0 when it is not an IPv4 literal. */
+    static int ipToInt(String s) {
+        Integer value = parseAddress(s);
+        return value == null ? 0 : value;
+    }
+
+    private static Integer parseAddress(String s) {
+        if (s == null) {
+            return null;
+        }
+        String t = s.trim();
+        String[] parts = t.split("\\.", -1);
+        if (parts.length != 4) {
+            return null;
+        }
+        int v = 0;
+        try {
+            for (String part : parts) {
+                if (!part.matches("[0-9]{1,3}")) return null;
+                int octet = Integer.parseInt(part);
+                if (octet < 0 || octet > 255) {
+                    return null;
+                }
+                v = (v << 8) | octet;
+            }
+        } catch (Exception e) {
+            return null;
+        }
+        return v;
+    }
+
+    /** Host-order address back to dotted text; 0 renders as 0.0.0.0. */
+    static String ipText(int ip) {
+        return ((ip >>> 24) & 0xFF) + "." + ((ip >>> 16) & 0xFF) + "."
+                + ((ip >>> 8) & 0xFF) + "." + (ip & 0xFF);
     }
 }

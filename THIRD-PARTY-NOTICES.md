@@ -34,3 +34,11 @@ patches (API 17/21 shims, build-script adjustments) — see
 The engine is distributed under the Apache License, Version 2.0:
 https://www.apache.org/licenses/LICENSE-2.0 — a copy is also available in the
 engine repository (`LICENSE`).
+
+## CA certificate bundle
+
+`app/src/main/assets/ca-bundle.pem` is the Mozilla CA root bundle as published
+by the curl project (<https://curl.se/ca/cacert.pem>), used as the trust store
+for server certificate verification. The bundle is distributed under the
+Mozilla Public License 2.0; the individual certificates are subject to the
+terms stated inside the file itself.

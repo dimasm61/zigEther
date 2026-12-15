@@ -88,6 +88,98 @@ public final class SeNative {
 
     public static native void setVerbose(long handle, boolean on);
 
+    /**
+     * Server certificate verification (T1). Present in every engine release
+     * since 0.3.13, but only an engine from 0.3.16 actually implements the
+     * positive branch; see {@link #supportsTlsTrust()}.
+     */
+    public static native void setVerifyCertificate(long handle, boolean verify);
+
+    /** Hostname for the certificate/SAN check and SNI; the dial target may be
+     *  an IP literal after DNS resolution. Absent before 0.3.16. */
+    public static native void setServerHostname(long handle, String hostname);
+
+    /**
+     * Trust anchors (PEM bundle, "" = system store).
+     *
+     * @return false when the loaded engine has no such FFI (before 0.3.16) -
+     *         the setters are weak symbols in libsejni, so an old library stays
+     *         loadable and simply cannot authenticate the server.
+     */
+    public static native boolean setCaPem(long handle, String pem);
+
+    /** Pinned SHA-256 of the server certificate as bare hex; "" clears it. */
+    public static native boolean setPinnedCert(long handle, String sha256Hex);
+
+    /**
+     * True when the engine can authenticate the server at all. Older builds
+     * carry the FFI for {@code verify_certificate} but leave OpenSSL in
+     * SSL_VERIFY_NONE, so turning the switch on would be a lie: the profile
+     * form says so instead of pretending.
+     */
+    static boolean supportsTlsTrust() {
+        try {
+            return hasStrictTrust();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** "0.3.16" / "v0.3.16-zigether.1" -> at least 0.3.16. */
+    static boolean versionAtLeast(String v, int major, int minor, int patch) {
+        if (v == null) {
+            return false;
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("(\\d+)\\.(\\d+)\\.(\\d+)").matcher(v);
+        if (!m.find()) {
+            return false;
+        }
+        int a = Integer.parseInt(m.group(1));
+        int b = Integer.parseInt(m.group(2));
+        int c = Integer.parseInt(m.group(3));
+        if (a != major) {
+            return a > major;
+        }
+        if (b != minor) {
+            return b > minor;
+        }
+        return c >= patch;
+    }
+
+    /**
+     * Calls a trust setter only when the loaded engine has it. A missing
+     * symbol must never take the whole library down: an older engine keeps
+     * working, it just cannot authenticate the server.
+     */
+    private static native boolean hasStrictTrust();
+    private static native boolean configureStrictTrust(long h, String host, String ca, String pin);
+
+    static boolean applyTrust(final long handle, final Profile p, String caPem) {
+        try {
+            return ServerTrust.apply(p.tlsMode, p.server, caPem, p.tlsPin, new ServerTrust.Engine() {
+                public boolean none() {
+                    setVerifyCertificate(handle, false);
+                    setServerHostname(handle, p.server.trim());
+                    return true;
+                }
+                public boolean strict(String host, String ca, String pin) {
+                    return configureStrictTrust(handle, host, ca, pin);
+                }
+            });
+        } catch (LinkageError unavailable) {
+            return false;
+        }
+    }
+
+    private static String safeVersion() {
+        try {
+            return version();
+        } catch (Throwable t) {
+            return "?";
+        }
+    }
+
     /** Hostname / OS name / OS version reported to the server. */
     public static native void setClientIdentity(String hostname, String osName, String osVersion);
 

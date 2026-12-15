@@ -1,0 +1,16 @@
+# Reviewed engine inputs for v0.3.15-zigether.1 (T5).
+#
+# Every file the build links against is pinned here by digest: the four
+# prebuilt libraries *and* the C header, because a swapped header changes what
+# libsejni.so compiles against just as effectively as a swapped .so.
+#
+# scripts/fetch_engine_libs.sh refuses to run without a matching file; a new
+# engine release needs a reviewed `scripts/pin_engine_assets.sh <tag>` run, so
+# the digest list is always a human-read artefact, never something the same
+# download produces for itself.
+fb738a525f1b21a460e3a420d13917bbd3eef91f48e0f0ee0b8ec5a20b9038ae  libsoftether-armeabi-v7a-api17.so
+9e15cd71f0d5b05db54eabca133eaf3feb82c41ec9f2708b12a7923017b1f0af  libsoftether-armeabi-v7a-api21.so
+742378345cb0280b75f4ebcfa5929eab801d1a4f32c8875fe2afe93eb3bcb925  libsoftether-arm64-v8a-api21.so
+26b2163774494c5d44173ec58661d0556c0feb231ff3abb09b5a7c6d5bc72276  libsoftether-x86_64-api21.so
+a518b2ad9c83b298dbe6c4f4b4fd2d5924cd91ac195808dfafb11ad70927cb2d  softether.h
+12803d16dd8849b7cea174b69803e48d71ae34ca0ea674b0afdeaa1323e3532a  SHA256SUMS

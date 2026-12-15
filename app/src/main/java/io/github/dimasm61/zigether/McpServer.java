@@ -79,7 +79,10 @@ final class McpServer {
             + "too). Call zigether_extend before the session runs out. Start with "
             + "zigether_state, then zigether_get_profile / zigether_profiles; diagnostics "
             + "(zigether_routes, zigether_interfaces, zigether_ping, zigether_tcp_probe, "
-            + "zigether_http, zigether_server_check) work with the tunnel down as well.";
+            + "zigether_http, zigether_server_check) work with the tunnel down as well. "
+            + "zigether_apps lists the installed apps a per-app filter can name - the same list "
+            + "the phone picker draws - so appMode/appsAllow/appsBlock in zigether_set_profile "
+            + "never rely on guessed package names.";
 
     /** A host that polled zigether_pair within this window is offered to the user. */
     static final int PAIR_WINDOW_MS = 20000;
@@ -239,8 +242,12 @@ final class McpServer {
                 s.actions.clear();
             }
             s.log("session started for " + s.pairedIp + ", " + minutes + " min");
-            LogSink.i(TAG, "window open for " + minutes + " min, key " + s.sessionKey
-                    + ", paired to " + s.pairedIp + ", url " + s.url());
+            // T2: the session key is a bearer credential and the path carries
+            // it; the diagnostic line keeps only what an operator needs to see
+            // that a window exists - never the key, never the URL.
+            LogSink.i(TAG, "window open for " + minutes + " min, paired to "
+                    + (s.pairedIp.isEmpty() ? "any LAN host" : s.pairedIp)
+                    + ", port " + s.port);
         } catch (IOException e) {
             LogSink.e(TAG, "window: start failed", e);
         }
@@ -427,10 +434,13 @@ final class McpServer {
             serverSocket.close();
         } catch (IOException ignored) {
         }
+        pool.close();
         LogSink.i(TAG, "listener closed (port " + port + ")");
     }
 
     // --------------------------------------------------------------- threads
+
+    private final ReqPool pool = new ReqPool("mcp-req");
 
     private void startThreads() {
         Thread accept = new Thread(this::acceptLoop, "mcp-accept");
@@ -468,9 +478,7 @@ final class McpServer {
                 return;
             }
             final Socket sock = s;
-            Thread h = new Thread(() -> handle(sock), "mcp-req");
-            h.setDaemon(true);
-            h.start();
+            pool.submit(sock, () -> handle(sock));
         }
     }
 
@@ -1105,7 +1113,7 @@ final class McpServer {
         }
         if (!loopback && pairedIp != null && !pairedIp.isEmpty() && !pairedIp.equals(fromIp)) {
             log("refused " + name + " (key issued to " + pairedIp + ")");
-            LogSink.i(TAG, "call " + name + " refused: key issued to " + pairedIp);
+            LogSink.sec(TAG, "call " + name + " refused: key issued to " + pairedIp);
             JSONObject extra = new JSONObject();
             try {
                 extra.put("holder", pairedIp);
@@ -1131,7 +1139,7 @@ final class McpServer {
             lastCallTool = name;
             lastCallFrom = fromIp;
             log(name + " ok");
-            LogSink.i(TAG, "call " + name + " ok from " + lastCallFrom);
+            LogSink.sec(TAG, "call " + name + " ok from " + lastCallFrom);
             JSONObject r = new JSONObject();
             r.put("content", new JSONArray().put(new JSONObject()
                     .put("type", "text").put("text", data.toString(2))));
@@ -1415,15 +1423,33 @@ final class McpServer {
                             + "is returned.",
                     "{\"type\":\"object\",\"properties\":{\"profile\":{\"type\":\"string\"}}}",
                     (app, args) -> toolGetProfile(app, args)),
+            new Tool("zigether_apps", "read-only",
+                    "Installed apps the per-app picker can offer - the same list the phone screen "
+                            + "shows, from the same code. Returns label, package and system flag "
+                            + "for every user app with a launcher icon (plus whatever else the "
+                            + "system keeps visible); includeSystem adds the system apps, filter "
+                            + "matches label or package, limit caps the rows. Also returns the "
+                            + "profile's appMode and its allow/block lists, so the answer can be "
+                            + "turned into zigether_set_profile(appMode=allow|block, "
+                            + "appsAllow=\"pkg1,pkg2\") directly; the list is the same before and "
+                            + "after the tunnel comes up.",
+                    "{\"type\":\"object\",\"properties\":{"
+                            + "\"profile\":{\"type\":\"string\"},"
+                            + "\"includeSystem\":{\"type\":\"boolean\"},"
+                            + "\"filter\":{\"type\":\"string\"},"
+                            + "\"limit\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":2000}}}",
+                    (app, args) -> toolApps(app, args)),
             new Tool("zigether_set_profile", "mutation",
                     "Save profile fields. Same contract as the phone web form: camelCase keys, "
                             + "booleans as true/false, ipMode static|dhcp, noUdp instead of "
-                            + "udpAccel. Missing key keeps the saved value; empty password keeps "
-                            + "the stored one.",
+                            + "udpAccel. Missing keys retain their values. Set passwords and PEM locally. "
+                            + "With stored credentials, edit destination and trust on the device. Per-app routing: appMode off|allow|block plus "
+                            + "appsAllow / appsBlock as comma-separated packages (take them from "
+                            + "zigether_apps); they apply on the next connect.",
                     "{\"type\":\"object\",\"properties\":{"
                             + "\"profile\":{\"type\":\"string\"},"
                             + "\"server\":{\"type\":\"string\"},\"port\":{\"type\":\"integer\"},"
-                            + "\"user\":{\"type\":\"string\"},\"password\":{\"type\":\"string\"},"
+                            + "\"user\":{\"type\":\"string\"},"
                             + "\"hub\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},"
                             + "\"ipMode\":{\"type\":\"string\",\"enum\":[\"dhcp\",\"static\"]},"
                             + "\"staticIp\":{\"type\":\"string\"},\"staticMask\":{\"type\":\"string\"},"
@@ -1433,7 +1459,11 @@ final class McpServer {
                             + "\"compress\":{\"type\":\"boolean\"},\"noUdp\":{\"type\":\"boolean\"},"
                             + "\"reconnect\":{\"type\":\"boolean\"},\"autoconnect\":{\"type\":\"boolean\"},"
                             + "\"dns\":{\"type\":\"string\"},\"authMode\":{\"type\":\"integer\"},"
-                            + "\"language\":{\"type\":\"string\"}}}",
+                            + "\"language\":{\"type\":\"string\"},"
+                            + "\"appMode\":{\"type\":\"string\",\"enum\":[\"off\",\"allow\",\"block\"]},"
+                            + "\"appsAllow\":{\"type\":\"string\"},\"appsBlock\":{\"type\":\"string\"},"
+                            + "\"include4\":{\"type\":\"string\"},\"exclude4\":{\"type\":\"string\"},"
+                            + "\"routingMode\":{\"type\":\"string\",\"enum\":[\"all\",\"only\",\"except\"]}}}",
                     (app, args) -> toolSetProfile(app, args)),
             new Tool("zigether_profiles", "mutation",
                     "List, create or delete connection profiles. action=list (default) | create "
@@ -1446,10 +1476,9 @@ final class McpServer {
                             + "\"profile\":{\"type\":\"string\"}}}",
                     (app, args) -> toolProfiles(app, args)),
             new Tool("zigether_connect", "mutation",
-                    "Bring the tunnel up with the saved profile. Fails with need_permission when "
-                            + "the system VPN consent dialog has not been accepted yet.",
-                    "{\"type\":\"object\",\"properties\":{}}",
-                    (app, args) -> toolConnect(app)),
+                    "Connect the named saved profile (default: active). Never replaces another live profile.",
+                    "{\"type\":\"object\",\"properties\":{\"profile\":{\"type\":\"string\"}}}",
+                    (app, args) -> toolConnect(app, args)),
             new Tool("zigether_disconnect", "mutation",
                     "Tear the tunnel down.", "{\"type\":\"object\",\"properties\":{}}",
                     (app, args) -> toolDisconnect(app)),
@@ -1526,7 +1555,7 @@ final class McpServer {
         r.put("ip", ip);
         r.put("prefix", SeVpnService.sPrefix);
         r.put("net", ipv4Network(ip, SeVpnService.sPrefix));
-        String liveId = SeVpnService.sProfileId;
+        String liveId = SeVpnService.profileId();
         Profile prof = Profiles.load(app, liveId == null || liveId.isEmpty()
                 ? Profiles.activeId(app) : liveId);
         r.put("ip_mode", prof.ipMode == Profile.IP_STATIC ? "static" : "dhcp");
@@ -1597,10 +1626,14 @@ final class McpServer {
     }
 
     private static boolean isLive(String id) {
-        return SeVpnService.busy() && id != null && id.equals(SeVpnService.sProfileId);
+        return SeVpnService.busy() && id != null && id.equals(SeVpnService.profileId());
     }
 
     private static JSONObject toolProfiles(Context app, JSONObject args) throws Exception {
+        synchronized (Profiles.class) { return toolProfilesLocked(app, args); }
+    }
+
+    private static JSONObject toolProfilesLocked(Context app, JSONObject args) throws Exception {
         String action = args.optString("action", "list");
         JSONObject r = new JSONObject();
         if ("create".equals(action)) {
@@ -1608,6 +1641,7 @@ final class McpServer {
                 throw new Exception("limit of " + Profiles.MAX + " profiles reached");
             }
             Profile created = Profiles.create(app);
+            if (created == null) throw new Exception("profile creation failed");
             ConfigServer.bumpRevision();
             r.put("created", created.id);
             r.put("name", created.name);
@@ -1619,7 +1653,7 @@ final class McpServer {
             if (Profiles.count(app) <= 1) {
                 throw new Exception("the last profile is reset, not deleted");
             }
-            Profiles.delete(app, id);
+            if (!Profiles.delete(app, id)) throw new Exception("profile delete failed");
             ConfigServer.bumpRevision();
             r.put("deleted", id);
         }
@@ -1650,7 +1684,73 @@ final class McpServer {
         return r;
     }
 
+    /**
+     * PAR-14 for agents: the very list the picker draws, plus what the profile
+     * already filters - so an agent can say "route only these two" without
+     * guessing package names it cannot see.
+     */
+    private static JSONObject toolApps(Context app, JSONObject args) throws Exception {
+        boolean includeSystem = args.optBoolean("includeSystem", false);
+        String filter = args.optString("filter", "").trim().toLowerCase(Locale.US);
+        int limit = args.optInt("limit", 0);
+        List<AppList.Item> all = AppList.items(app);
+        int[] counts = AppList.counts(all);
+        JSONArray rows = new JSONArray();
+        int matched = 0;
+        for (AppList.Item it : all) {
+            if (it.system && !includeSystem) {
+                continue;
+            }
+            if (!filter.isEmpty() && !it.label.toLowerCase(Locale.US).contains(filter)
+                    && !it.pkg.toLowerCase(Locale.US).contains(filter)) {
+                continue;
+            }
+            matched++;
+            if (limit > 0 && rows.length() >= limit) {
+                continue;
+            }
+            JSONObject row = new JSONObject();
+            row.put("label", it.label);
+            row.put("package", it.pkg);
+            if (it.system) {
+                row.put("system", true);
+            }
+            rows.put(row);
+        }
+        Profile p = Profiles.load(app, resolveProfileId(app, args));
+        JSONObject r = new JSONObject();
+        r.put("ok", true);
+        r.put("self", app.getPackageName());
+        // the counter on the phone screen with "system apps" off
+        r.put("user_total", counts[0]);
+        r.put("system_total", counts[1]);
+        r.put("matched", matched);
+        r.put("apps", rows);
+        r.put("id", p.id);
+        r.put("name", p.name);
+        r.put("appMode", Profile.appModeName(p.appMode));
+        r.put("appsAllow", new JSONArray(NetLists.splitPackages(p.appsAllow)));
+        r.put("appsBlock", new JSONArray(NetLists.splitPackages(p.appsBlock)));
+        // PAR-10/PAR-15: names that will be dropped on connect are worth seeing
+        List<String> missing = AppList.missing(all, p.appsAllow);
+        for (String pkg : AppList.missing(all, p.appsBlock)) {
+            if (!missing.contains(pkg)) {
+                missing.add(pkg);
+            }
+        }
+        if (!missing.isEmpty()) {
+            r.put("missing", new JSONArray(missing));
+        }
+        r.put("hint", "zigether_set_profile with appMode=allow|block and appsAllow/appsBlock"
+                + " takes effect on the next connect");
+        return r;
+    }
+
     private static JSONObject toolSetProfile(Context app, JSONObject args) throws Exception {
+        synchronized (Profiles.class) { return toolSetProfileLocked(app, args); }
+    }
+
+    private static JSONObject toolSetProfileLocked(Context app, JSONObject args) throws Exception {
         Map<String, String> f = new java.util.LinkedHashMap<String, String>();
         java.util.Iterator<String> it = args.keys();
         while (it.hasNext()) {
@@ -1673,6 +1773,8 @@ final class McpServer {
             busy.put("id", id);
             return busy;
         }
+        String denial = RemoteProfilePolicy.check(Profiles.load(app, id), f, false);
+        if (denial != null) { return new JSONObject().put("ok", false).put("error", denial); }
         Profile p = ProfileForm.save(app, id, f);
         // the form on screen must show what the agent just wrote
         ConfigServer.bumpRevision();
@@ -1698,11 +1800,12 @@ final class McpServer {
         return r;
     }
 
-    private static JSONObject toolConnect(Context app) throws Exception {
+    private static JSONObject toolConnect(Context app, JSONObject args) throws Exception {
         JSONObject r = new JSONObject();
-        if (SeVpnService.sProfileId == null || SeVpnService.sProfileId.isEmpty()
-                || !SeVpnService.busy()) {
-            SeVpnService.sProfileId = Profiles.activeId(app);
+        final Profile target;
+        synchronized (Profiles.class) { target = Profiles.load(app, resolveProfileId(app, args)); }
+        if (SeVpnService.busy() && !target.id.equals(SeVpnService.profileId())) {
+            return r.put("ok", false).put("error", "another_profile_connected");
         }
         boolean needPermission = false;
         try {
@@ -1715,8 +1818,7 @@ final class McpServer {
             r.put("hint", "open the zigEther app once and accept the system VPN dialog");
             return r;
         }
-        app.startService(new Intent(app, SeVpnService.class)
-                .setAction(SeVpnService.ACTION_CONNECT));
+        app.startService(SeVpnService.connectIntent(app, target.id, target.storedRevision, null));
         r.put("ok", true);
         r.put("state", SeVpnService.stateName(SeVpnService.sState));
         return r;
