@@ -104,9 +104,7 @@ final class Insets {
             // appended after the form: it is the only thing that grows
             ((ViewGroup) content).addView(filler);
         }
-        InsetsListener listener = new InsetsListener(page, top, filler);
-        page.setOnApplyWindowInsetsListener(listener);
-        page.requestApplyInsets();
+        InsetsListener.install(page, top, filler);
     }
 
     /**
@@ -157,6 +155,7 @@ final class Insets {
     }
 
     /** Applies one inset snapshot; kept out of the activity for testability. */
+    @android.annotation.TargetApi(20)
     private static final class InsetsListener implements View.OnApplyWindowInsetsListener {
 
         private final View page;
@@ -166,6 +165,11 @@ final class Insets {
         private final int pageRight;
         private final int pageBottom;
         private final int topBase;
+
+        static void install(View page, View top, View filler) {
+            page.setOnApplyWindowInsetsListener(new InsetsListener(page, top, filler));
+            page.requestApplyInsets();
+        }
 
         InsetsListener(View page, View top, View filler) {
             this.page = page;

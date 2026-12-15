@@ -192,6 +192,8 @@ public class SeTileService extends TileService {
             if (Build.VERSION.SDK_INT >= 34) {
                 startActivityAndCollapse(PendingIntent.getActivity(this, 0, i, PendingIntent.FLAG_IMMUTABLE));
             } else {
+                // The PendingIntent overload does not exist until API 34.
+                //noinspection StartActivityAndCollapseDeprecated
                 startActivityAndCollapse(i);
             }
         } catch (RuntimeException e) {
@@ -218,7 +220,9 @@ public class SeTileService extends TileService {
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(mStateReceiver, f, Context.RECEIVER_NOT_EXPORTED);
         } else {
-            registerReceiver(mStateReceiver, f);
+            // Before NOT_EXPORTED existed, require a sender signed with our key.
+            //noinspection UnspecifiedRegisterReceiverFlag
+            registerReceiver(mStateReceiver, f, getPackageName() + ".permission.TILE_STATE", null);
         }
     }
 

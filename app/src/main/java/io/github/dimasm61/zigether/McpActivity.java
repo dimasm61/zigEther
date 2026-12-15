@@ -234,9 +234,9 @@ public class McpActivity extends Activity {
         root.addView(durTitle, wrap());
         rgDuration = new RadioGroup(this);
         rgDuration.setOrientation(RadioGroup.HORIZONTAL);
-        addDuration(rgDuration, McpServer.MINUTES_5);
-        addDuration(rgDuration, McpServer.MINUTES_15);
-        addDuration(rgDuration, McpServer.MINUTES_30);
+        addDuration(rgDuration, R.id.rb_mcp_minutes_5, McpServer.MINUTES_5);
+        addDuration(rgDuration, R.id.rb_mcp_minutes_15, McpServer.MINUTES_15);
+        addDuration(rgDuration, R.id.rb_mcp_minutes_30, McpServer.MINUTES_30);
         rgDuration.check(rgDuration.getChildAt(0).getId());
         root.addView(rgDuration, wrap());
 
@@ -403,9 +403,10 @@ public class McpActivity extends Activity {
         return "http://" + ip + ":" + port + "/mcp";
     }
 
-    private void addDuration(RadioGroup group, int minutes) {
+    private void addDuration(RadioGroup group, int id, int minutes) {
         RadioButton rb = new RadioButton(this);
-        rb.setId(1000 + minutes);
+        rb.setId(id);
+        rb.setTag(minutes);
         rb.setText(getString(R.string.mcp_minutes, minutes));
         rb.setTextSize(13);
         rb.setTextColor(pc(R.attr.pal_text_alt));
@@ -415,9 +416,10 @@ public class McpActivity extends Activity {
     }
 
     private int minutes() {
-        int id = rgDuration == null ? 0 : rgDuration.getCheckedRadioButtonId();
-        if (id >= 1000) {
-            return id - 1000;
+        View selected = rgDuration == null ? null
+                : rgDuration.findViewById(rgDuration.getCheckedRadioButtonId());
+        if (selected != null) {
+            return (Integer) selected.getTag();
         }
         return McpServer.MINUTES_5;
     }

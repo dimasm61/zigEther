@@ -272,9 +272,9 @@ public class ExtendedParamsActivity extends Activity {
         rgRouting.addView(rbAll, new RadioGroup.LayoutParams(0, dp(34), 1f));
         rgRouting.addView(rbOnly, new RadioGroup.LayoutParams(0, dp(34), 1f));
         rgRouting.addView(rbExcept, new RadioGroup.LayoutParams(0, dp(34), 1f));
-        rbAll.setId(101);
-        rbOnly.setId(102);
-        rbExcept.setId(103);
+        rbAll.setId(R.id.rb_route_all);
+        rbOnly.setId(R.id.rb_route_only);
+        rbExcept.setId(R.id.rb_route_except);
         rgRouting.setOnCheckedChangeListener((g, i) -> syncUi());
         root.addView(rgRouting);
 
@@ -307,9 +307,9 @@ public class ExtendedParamsActivity extends Activity {
         RadioButton rbOff = radio(getString(R.string.ext_apps_off));
         RadioButton rbAllow = radio(getString(R.string.ext_apps_only));
         RadioButton rbBlock = radio(getString(R.string.ext_apps_except));
-        rbOff.setId(201);
-        rbAllow.setId(202);
-        rbBlock.setId(203);
+        rbOff.setId(R.id.rb_apps_off);
+        rbAllow.setId(R.id.rb_apps_allow);
+        rbBlock.setId(R.id.rb_apps_block);
         rgApps.addView(rbOff, new RadioGroup.LayoutParams(0, dp(34), 1f));
         rgApps.addView(rbAllow, new RadioGroup.LayoutParams(0, dp(34), 1f));
         rgApps.addView(rbBlock, new RadioGroup.LayoutParams(0, dp(34), 1f));
@@ -391,11 +391,11 @@ public class ExtendedParamsActivity extends Activity {
         rgTls = new RadioGroup(this);
         rgTls.setOrientation(RadioGroup.HORIZONTAL);
         RadioButton rbOff = radio(getString(R.string.ext_tls_off));
-        rbOff.setId(301);
+        rbOff.setId(R.id.rb_tls_off);
         RadioButton rbVerify = radio(getString(R.string.ext_tls_verify));
-        rbVerify.setId(302);
+        rbVerify.setId(R.id.rb_tls_verify);
         RadioButton rbPin = radio(getString(R.string.ext_tls_pin));
-        rbPin.setId(303);
+        rbPin.setId(R.id.rb_tls_pin);
         rgTls.addView(rbOff, new RadioGroup.LayoutParams(0, dp(34), 1f));
         rgTls.addView(rbVerify, new RadioGroup.LayoutParams(0, dp(34), 1f));
         rgTls.addView(rbPin, new RadioGroup.LayoutParams(0, dp(34), 1f));
@@ -415,7 +415,7 @@ public class ExtendedParamsActivity extends Activity {
         if (rgTls == null || etTlsPin == null) {
             return;
         }
-        boolean pin = rgTls.getCheckedRadioButtonId() == 303;
+        boolean pin = rgTls.getCheckedRadioButtonId() == R.id.rb_tls_pin;
         etTlsPin.setEnabled(pin);
         etTlsPin.setAlpha(pin ? 1f : 0.4f);
         boolean capable = SeNative.supportsTlsTrust();
@@ -423,7 +423,7 @@ public class ExtendedParamsActivity extends Activity {
             // no silent degradation: the switch exists, the engine cannot honour it
             tvTlsNote.setText(R.string.ext_tls_engine_old);
             tvTlsNote.setTextColor(Pal.c(this, R.attr.pal_warn));
-        } else if (rgTls.getCheckedRadioButtonId() == 301) {
+        } else if (rgTls.getCheckedRadioButtonId() == R.id.rb_tls_off) {
             tvTlsNote.setText(R.string.ext_tls_off_hint);
             tvTlsNote.setTextColor(Pal.c(this, R.attr.pal_text_dim2));
         } else {
@@ -505,12 +505,12 @@ public class ExtendedParamsActivity extends Activity {
     // ---------------------------------------------------------- load / store
 
     private void load() {
-        rgRouting.check(p.routingMode == Profile.ROUTE_ONLY ? 102
-                : p.routingMode == Profile.ROUTE_EXCEPT ? 103 : 101);
+        rgRouting.check(p.routingMode == Profile.ROUTE_ONLY ? R.id.rb_route_only
+                : p.routingMode == Profile.ROUTE_EXCEPT ? R.id.rb_route_except : R.id.rb_route_all);
         etInc4.setText(p.include4);
         etExc4.setText(p.exclude4);
-        rgApps.check(p.appMode == Profile.APP_ALLOW ? 202
-                : p.appMode == Profile.APP_BLOCK ? 203 : 201);
+        rgApps.check(p.appMode == Profile.APP_ALLOW ? R.id.rb_apps_allow
+                : p.appMode == Profile.APP_BLOCK ? R.id.rb_apps_block : R.id.rb_apps_off);
         cbIpv6.setChecked(p.ipv6);
         etIpv6Addr.setText(p.ipv6Addr);
         etIpv6Prefix.setText(String.valueOf(p.ipv6Prefix));
@@ -519,8 +519,8 @@ public class ExtendedParamsActivity extends Activity {
         etIpv6Dns2.setText(p.ipv6Dns2);
         etInc6.setText(p.include6);
         etExc6.setText(p.exclude6);
-        rgTls.check(p.tlsMode == Profile.TLS_VERIFY ? 302
-                : p.tlsMode == Profile.TLS_PIN ? 303 : 301);
+        rgTls.check(p.tlsMode == Profile.TLS_VERIFY ? R.id.rb_tls_verify
+                : p.tlsMode == Profile.TLS_PIN ? R.id.rb_tls_pin : R.id.rb_tls_off);
         etTlsPin.setText(p.tlsPin);
         cbMacRandom.setChecked(p.randomMacPerConnect);
         renderMac();
@@ -532,13 +532,13 @@ public class ExtendedParamsActivity extends Activity {
     /** Reads the widgets into {@link #p} without touching storage. */
     private void store() {
         int route = rgRouting.getCheckedRadioButtonId();
-        p.routingMode = route == 102 ? Profile.ROUTE_ONLY
-                : route == 103 ? Profile.ROUTE_EXCEPT : Profile.ROUTE_ALL;
+        p.routingMode = route == R.id.rb_route_only ? Profile.ROUTE_ONLY
+                : route == R.id.rb_route_except ? Profile.ROUTE_EXCEPT : Profile.ROUTE_ALL;
         p.include4 = etInc4.getText().toString().trim();
         p.exclude4 = etExc4.getText().toString().trim();
         int apps = rgApps.getCheckedRadioButtonId();
-        p.appMode = apps == 202 ? Profile.APP_ALLOW
-                : apps == 203 ? Profile.APP_BLOCK : Profile.APP_OFF;
+        p.appMode = apps == R.id.rb_apps_allow ? Profile.APP_ALLOW
+                : apps == R.id.rb_apps_block ? Profile.APP_BLOCK : Profile.APP_OFF;
         p.ipv6 = cbIpv6.isChecked();
         p.ipv6Addr = etIpv6Addr.getText().toString().trim();
         try {
@@ -554,8 +554,8 @@ public class ExtendedParamsActivity extends Activity {
         p.exclude6 = etExc6.getText().toString().trim();
         p.randomMacPerConnect = cbMacRandom.isChecked();
         int tls = rgTls.getCheckedRadioButtonId();
-        p.tlsMode = tls == 302 ? Profile.TLS_VERIFY
-                : tls == 303 ? Profile.TLS_PIN : Profile.TLS_NONE;
+        p.tlsMode = tls == R.id.rb_tls_verify ? Profile.TLS_VERIFY
+                : tls == R.id.rb_tls_pin ? Profile.TLS_PIN : Profile.TLS_NONE;
         String rawPin = etTlsPin.getText().toString().trim();
         String pin = ServerTrust.pin(rawPin);
         p.tlsPin = pin != null ? pin : rawPin;
@@ -573,8 +573,8 @@ public class ExtendedParamsActivity extends Activity {
 
     private void syncUi() {
         int route = rgRouting.getCheckedRadioButtonId();
-        boolean only = route == 102;
-        boolean except = route == 103;
+        boolean only = route == R.id.rb_route_only;
+        boolean except = route == R.id.rb_route_except;
         etInc4.setEnabled(only);
         etInc4.setAlpha(only ? 1f : 0.4f);
         tvInc4.setTextColor(Pal.c(this, only ? R.attr.pal_text_dim2 : R.attr.pal_text_dim3));
@@ -584,11 +584,11 @@ public class ExtendedParamsActivity extends Activity {
 
         if (rgApps != null) {
             int apps = rgApps.getCheckedRadioButtonId();
-            if (apps == 202) {
+            if (apps == R.id.rb_apps_allow) {
                 tvAppsCount.setText(getString(R.string.ext_apps_chosen,
                         NetLists.splitPackages(p.appsAllow).size()));
                 tvAppsCount.setVisibility(View.VISIBLE);
-            } else if (apps == 203) {
+            } else if (apps == R.id.rb_apps_block) {
                 tvAppsCount.setText(getString(R.string.ext_apps_chosen,
                         NetLists.splitPackages(p.appsBlock).size()));
                 tvAppsCount.setVisibility(View.VISIBLE);

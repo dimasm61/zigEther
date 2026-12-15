@@ -5,7 +5,15 @@
      never sees the component at all. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <permission android:name="${applicationId}.permission.TILE_STATE"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="${applicationId}.permission.TILE_STATE" />
+
     <application>
+
+        <!-- AGP 8.7's ForegroundServiceType check reads this flavor manifest,
+             not the merged one. Keep the VPN type identical to main. -->
+        <service android:name=".SeVpnService" android:foregroundServiceType="systemExempted" />
 
         <!-- Quick Settings tile (QSW-1): tap connects/disconnects the active
              profile, long-press opens the app via the QS_TILE_PREFERENCES

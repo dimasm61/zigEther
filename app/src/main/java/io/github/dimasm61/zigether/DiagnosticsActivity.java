@@ -141,16 +141,15 @@ public class DiagnosticsActivity extends Activity {
         // the benchmark target) with our own listener - the benchmark target is
         // disabled until the listener is on, and the framework's focus search
         // throws (and kills the app) on exactly that. TV never shows the system
-        // IME, so the chain is not installed there. The ids are plain runtime
-        // ints: aapt-generated ones start at 0x7f..., far above these.
+        // IME, so the chain is not installed there.
         if (!tv) {
-            hosts[0].setId(9001);
-            ports[0].setId(9002);
-            hosts[1].setId(9003);
-            ports[1].setId(9004);
-            hosts[2].setId(9005);
-            ports[2].setId(9006);
-            etBenchTarget.setId(9007);
+            hosts[0].setId(R.id.et_diag_host_1);
+            ports[0].setId(R.id.et_diag_port_1);
+            hosts[1].setId(R.id.et_diag_host_2);
+            ports[1].setId(R.id.et_diag_port_2);
+            hosts[2].setId(R.id.et_diag_host_3);
+            ports[2].setId(R.id.et_diag_port_3);
+            etBenchTarget.setId(R.id.et_diag_bench_target);
             java.util.List<EditText> chain = new java.util.ArrayList<>();
             for (int i = 0; i < 3; i++) {
                 chain.add(hosts[i]);

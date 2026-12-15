@@ -40,4 +40,24 @@
     <item name="tv_events" type="id" />
     <item name="tv_mcp" type="id" />
     <item name="tv_lock_hint" type="id" />
+
+    <item name="et_diag_host_1" type="id" />
+    <item name="et_diag_port_1" type="id" />
+    <item name="et_diag_host_2" type="id" />
+    <item name="et_diag_port_2" type="id" />
+    <item name="et_diag_host_3" type="id" />
+    <item name="et_diag_port_3" type="id" />
+    <item name="et_diag_bench_target" type="id" />
+    <item name="rb_route_all" type="id" />
+    <item name="rb_route_only" type="id" />
+    <item name="rb_route_except" type="id" />
+    <item name="rb_apps_off" type="id" />
+    <item name="rb_apps_allow" type="id" />
+    <item name="rb_apps_block" type="id" />
+    <item name="rb_tls_off" type="id" />
+    <item name="rb_tls_verify" type="id" />
+    <item name="rb_tls_pin" type="id" />
+    <item name="rb_mcp_minutes_5" type="id" />
+    <item name="rb_mcp_minutes_15" type="id" />
+    <item name="rb_mcp_minutes_30" type="id" />
 </resources>

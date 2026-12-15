@@ -442,4 +442,5 @@
     <string name="val_not_verified">не проверен</string>
     <string name="val_pinned">закреплён</string>
     <string name="tls_peer_rejected">В настройках профиля включена проверка сертификата сервера. Сертификат не прошёл проверку. Подключение заблокировано.</string>
+    <string name="st_dead_channel">Туннель подключён, но данные не поступают. Автоматическое переподключение не помогло. Подключитесь заново вручную.</string>
 </resources>
