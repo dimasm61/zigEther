@@ -319,4 +319,16 @@
     <string name="ext_dead_cooldown">Pagitan, s</string>
     <string name="ext_dead_heals">Pagtatangka</string>
     <string name="ext_dead_hint">Nakakonekta pero walang pumapasok sa loob ng «Tahimik» s → kumonekta muli. Hindi mas madalas kaysa «Pagitan» s, hanggang «Pagtatangka» beses bawat sunod-sunod.</string>
+
+    <!-- log export (LOG-1/LOG-2), app picker note (PAR-14), filter warning (PAR-15) -->
+    <string name="log_verbose">Detalyadong log</string>
+    <string name="log_share">Ibahagi</string>
+    <string name="log_share_title">Ibahagi ang log</string>
+    <string name="log_share_obf">I-obfuscate: IP, mga address, hub, login, MAC</string>
+    <string name="log_share_note">Mananatili ang modelo ng telepono, bersyon at mga error code.</string>
+    <string name="log_share_go">Ibahagi</string>
+    <string name="log_share_failed">Hindi magawa ang log file</string>
+    <string name="ext_pick_note">Mga app na may icon sa launcher lang; ang mga system app sa checkbox sa itaas</string>
+    <string name="app_filter_warn">Hindi naipatupad ang app filter — hindi nakikita ng system ang mga app (%1$d ng %2$d)</string>
+    <string name="tls_peer_rejected">Naka-on sa profile na ito ang pagsusuri ng sertipiko ng server. Hindi pumasa ang sertipiko. Hinarang ang koneksyon.</string>
 </resources>

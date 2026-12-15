@@ -31,6 +31,9 @@ public class QrActivity extends Activity {
     private ImageView qrView;
     private TextView tvUrl, tvLeft, tvHint, tvTitle;
     private Button btnAgain, btnClose;
+    /** T3: explicit opt-in for sending the hub password over plain HTTP. */
+    private android.widget.CheckBox cbSecrets;
+    private boolean settingSecrets;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean ended;
@@ -56,6 +59,7 @@ public class QrActivity extends Activity {
         // the QR has to stay readable while the user fiddles with the phone
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
+        Insets.apply(this, findViewById(R.id.qr_root), null, null);
         qrView = (ImageView) findViewById(R.id.iv_qr);
         tvUrl = (TextView) findViewById(R.id.tv_qr_url);
         tvLeft = (TextView) findViewById(R.id.tv_qr_left);
@@ -65,10 +69,14 @@ public class QrActivity extends Activity {
         btnClose = (Button) findViewById(R.id.btn_qr_close);
 
         stackForPortrait();
+        addSecretsToggle();
         btnAgain.setOnClickListener(v -> startSession());
         btnClose.setOnClickListener(v -> finish());
         ConfigServer live = ConfigServer.current();
         if (live != null && live.remainingSec() > 0) {
+            settingSecrets = true;
+            cbSecrets.setChecked(live.allowsSecrets());
+            settingSecrets = false;
             // Recreated (the phone switched the language): keep the very session
             // the phone already has open - a new one would change the port and
             // the token, and the page would 404 on the next tap.
@@ -91,7 +99,8 @@ public class QrActivity extends Activity {
         qrView.setImageDrawable(null);
         qrView.setVisibility(View.INVISIBLE);
         try {
-            server = ConfigServer.start(this, this::onSessionEnded);
+            server = ConfigServer.start(this, this::onSessionEnded,
+                    cbSecrets != null && cbSecrets.isChecked());
         } catch (Exception e) {
             LogSink.e(TAG, "cannot start the configuration server", e);
             server = null;
@@ -124,8 +133,54 @@ public class QrActivity extends Activity {
         qrView.setLayoutParams(lp);
         qrView.setImageBitmap(Qr.render(url, px));
         qrView.setVisibility(View.VISIBLE);
-        LogSink.i(TAG, "session url " + url);
+        // T2: the URL *is* the secret - the token in its path authorises every
+        // write. Diagnostics may name the session and the port, never the path.
+        LogSink.i(TAG, "session " + server.shortId() + " listening on port " + server.port()
+                + ", " + server.remainingSec() + " s left");
         render();
+    }
+
+    /**
+     * T3: the password and a client certificate normally stay on the device.
+     * This switch exists for the one case the QR screen is for - configuring
+     * the TV without typing on a remote - and it says out loud what it costs:
+     * the value travels over plain HTTP inside the local network. Changing it
+     * starts a new session (new port, new token), never mutates a live one.
+     */
+    private void addSecretsToggle() {
+        // qr_text is the ScrollView, its single child is the column - a direct
+        // cast to LinearLayout crashed the screen on the first run.
+        View shell = findViewById(R.id.qr_text);
+        if (!(shell instanceof ViewGroup) || tvHint == null) {
+            return;
+        }
+        ViewGroup scroll = (ViewGroup) shell;
+        if (scroll.getChildCount() == 0 || !(scroll.getChildAt(0) instanceof ViewGroup)) {
+            return;
+        }
+        ViewGroup col = (ViewGroup) scroll.getChildAt(0);
+        cbSecrets = new android.widget.CheckBox(this);
+        cbSecrets.setText(R.string.qr_allow_secrets);
+        cbSecrets.setTextSize(11);
+        cbSecrets.setTextColor(pc(R.attr.pal_text_dim));
+        cbSecrets.setChecked(false);
+        cbSecrets.setOnCheckedChangeListener((b, on) -> {
+            if (settingSecrets) {
+                return;
+            }
+            LogSink.i(TAG, "secrets over HTTP " + (on ? "allowed" : "refused")
+                    + " for the next session");
+            startSession();
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(10);
+        int idx = col.indexOfChild(tvHint);
+        if (idx >= 0) {
+            col.addView(cbSecrets, idx + 1, lp);
+        } else {
+            col.addView(cbSecrets, lp);
+        }
     }
 
     private void onSessionEnded(String reason) {

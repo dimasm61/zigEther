@@ -319,4 +319,16 @@
     <string name="ext_dead_cooldown">Khoảng nghỉ, giây</string>
     <string name="ext_dead_heals">Số lần</string>
     <string name="ext_dead_hint">Đã kết nối nhưng không nhận được gì trong «Im lặng» giây → kết nối lại. Cách nhau ít nhất «Khoảng nghỉ» giây, tối đa «Số lần» lần mỗi đợt.</string>
+
+    <!-- log export (LOG-1/LOG-2), app picker note (PAR-14), filter warning (PAR-15) -->
+    <string name="log_verbose">Nhật ký chi tiết</string>
+    <string name="log_share">Chia sẻ</string>
+    <string name="log_share_title">Chia sẻ nhật ký</string>
+    <string name="log_share_obf">Làm mờ: IP, địa chỉ, hub, đăng nhập, MAC</string>
+    <string name="log_share_note">Model máy, phiên bản và mã lỗi được giữ lại.</string>
+    <string name="log_share_go">Chia sẻ</string>
+    <string name="log_share_failed">Không tạo được tệp nhật ký</string>
+    <string name="ext_pick_note">Chỉ hiện ứng dụng có biểu tượng trong launcher; ứng dụng hệ thống theo ô chọn ở trên</string>
+    <string name="app_filter_warn">Bộ lọc ứng dụng chưa được áp dụng — hệ thống không thấy ứng dụng (%1$d trên %2$d)</string>
+    <string name="tls_peer_rejected">Hồ sơ này đã bật xác minh chứng chỉ máy chủ. Chứng chỉ không vượt qua xác minh nên kết nối đã bị chặn.</string>
 </resources>

@@ -86,7 +86,10 @@ more).
   address only.
 - **Key** — 12 chars from `zigether_pair` (`state: issued`). It is **not** in
   `initialize`, `tools/list` or `server/discover` any more: those answers reach
-  any LAN host, so the key never travels there.
+  any LAN host, so the key never travels there. It is also no longer written to
+  logcat or to the app's own log — a diagnostic copy of a bearer credential is
+  the same secret as the original. An agent that cannot pair should read
+  `zigether_state` (whether a window is open and for how long), not the log.
 - **Session window** — while a session runs, the status line of the app shows
   `MCP 3:12 •`; the MCP screen becomes the session window (agent address, action
   log — including the agent's own `clientInfo` name — extend 5/15/30, finish
@@ -261,7 +264,7 @@ usually happens before connecting.
 | tool | returns |
 |---|---|
 | `zigether_state` | `state`, `s`, `connected`, `detail`, `label`, `ip`, `prefix`, `net`, `ip_mode`, `gateway`, `dns`, `split_tunnel`, `split_net`, `routes_requested[]`, `rx`, `tx`, `dead_channel{heals,giveups,last_at,window_s,cooldown_s,max_heals}`, `rx_speed`, `tx_speed`, `mcp{activated,left_sec,agent_connected,last_tool,last_from}` |
-| `zigether_connect` | `{ok:true}` or `{ok:false,error:"need_permission",hint:"..."}` |
+| `zigether_connect` | Optional `profile` (ID or name; defaults to active). `{ok:true}` means the command was submitted. Returns `need_permission` or `another_profile_connected` rather than replacing another tunnel. |
 | `zigether_disconnect` | `{ok:true}` |
 | `zigether_logs` | `{lines, text}` — in-memory tail (up to 400 lines) of the app log, plus `agent_connected`, `last_call_at` |
 

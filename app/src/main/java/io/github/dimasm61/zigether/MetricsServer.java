@@ -111,8 +111,11 @@ final class MetricsServer {
             socket.close();
         } catch (IOException ignored) {
         }
+        pool.close();
         LogSink.i(TAG, "closed");
     }
+
+    private final ReqPool pool = new ReqPool("metrics-req");
 
     private void startAccept() {
         acceptThread = new Thread(() -> {
@@ -129,9 +132,7 @@ final class MetricsServer {
                     return;
                 }
                 final Socket sock = s;
-                Thread h = new Thread(() -> handle(sock), "metrics-req");
-                h.setDaemon(true);
-                h.start();
+                pool.submit(sock, () -> handle(sock));
             }
         }, "metrics-accept");
         acceptThread.setDaemon(true);
@@ -203,7 +204,7 @@ final class MetricsServer {
 
     /** The whole document; one place, so the MCP description can name the metrics. */
     static String exposition(Context c) {
-        String id = SeVpnService.sProfileId;
+        String id = SeVpnService.profileId();
         String profile = id == null || id.isEmpty()
                 ? Profiles.active(c).name : Profiles.load(c, id).name;
         StringBuilder sb = new StringBuilder(1024);

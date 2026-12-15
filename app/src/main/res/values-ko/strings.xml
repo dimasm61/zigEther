@@ -319,4 +319,16 @@
     <string name="ext_dead_cooldown">간격, 초</string>
     <string name="ext_dead_heals">시도 횟수</string>
     <string name="ext_dead_hint">연결 상태에서 「무수신」초 동안 아무것도 받지 못하면 → 재연결. 「간격」초 이상 띄우고, 연속 최대 「시도 횟수」회.</string>
+
+    <!-- log export (LOG-1/LOG-2), app picker note (PAR-14), filter warning (PAR-15) -->
+    <string name="log_verbose">상세 로그</string>
+    <string name="log_share">공유</string>
+    <string name="log_share_title">로그 공유</string>
+    <string name="log_share_obf">난독화: IP, 주소, 허브, 로그인, MAC</string>
+    <string name="log_share_note">기기 모델, 버전, 오류 코드는 유지됩니다.</string>
+    <string name="log_share_go">공유</string>
+    <string name="log_share_failed">로그 파일을 만들 수 없습니다</string>
+    <string name="ext_pick_note">런처에 아이콘이 있는 앱만 표시됩니다. 시스템 앱은 위 체크박스로</string>
+    <string name="app_filter_warn">앱 필터가 적용되지 않았습니다 — 앱이 시스템에 보이지 않습니다 (%1$d / %2$d)</string>
+    <string name="tls_peer_rejected">이 프로필에서는 서버 인증서를 확인합니다. 인증서 검증에 실패하여 연결을 차단했습니다.</string>
 </resources>

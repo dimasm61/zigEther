@@ -50,6 +50,26 @@ final class ConfigServer {
     static final int PORT_MAX = 9899;
     /** How long a session may live; the page shows the countdown. */
     static final int SESSION_SEC = 5 * 60;
+    /**
+     * T2: a log line may name the session, but the only name that is safe to
+     * print is a counter. The path token is a bearer credential - it must not
+     * appear in logcat, in the in-app log or in an export, masked or not.
+     */
+    private static final java.util.concurrent.atomic.AtomicInteger SESSION_SEQ =
+            new java.util.concurrent.atomic.AtomicInteger();
+    private final int sid = SESSION_SEQ.incrementAndGet();
+    /**
+     * T3: whether this session may carry the profile's secrets (hub password,
+     * client certificate) over plain HTTP.
+     *
+     * <p>Default is NO: the page can do everything else, and the password is
+     * typed on the device itself. The QR screen offers an explicit opt-in for
+     * the case the feature exists for (a user who does not want to type a
+     * password with a TV remote); a private address is not proof that the
+     * Wi-Fi is trusted, so the decision belongs to the person holding the
+     * remote and is made per session.
+     */
+    private volatile boolean allowSecrets = false;
     /** Random path alphabet: no characters that must be escaped in a URL. */
     private static final char[] TOKEN_ALPHABET =
             "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789".toCharArray();
@@ -133,6 +153,12 @@ final class ConfigServer {
      * is free (a stale session) - the caller shows that as an error.
      */
     static ConfigServer start(Context anyContext, Callback cb) throws IOException {
+        return start(anyContext, cb, false);
+    }
+
+    /** T3: {@code allowSecrets} is the explicit opt-in of the QR screen. */
+    static ConfigServer start(Context anyContext, Callback cb, boolean allowSecrets)
+            throws IOException {
         stopCurrent();
         Context app = anyContext.getApplicationContext();
         SecureRandom rnd = new SecureRandom();
@@ -162,9 +188,12 @@ final class ConfigServer {
         String token = randomToken(rnd);
         long deadline = System.currentTimeMillis() + SESSION_SEC * 1000L;
         ConfigServer server = new ConfigServer(app, token, ss, port, deadline, cb);
+        server.allowSecrets = allowSecrets;
         sCurrent = server;
         server.startThreads();
-        LogSink.i(TAG, "session " + server.pathRoot() + " on port " + port
+        // T2: pathRoot() is the authorising token; only the non-secret id and
+        // the port belong in a log line (QR-9/QR-10).
+        LogSink.i(TAG, "session " + server.shortId() + " on port " + port
                 + ", " + SESSION_SEC + " s");
         return server;
     }
@@ -192,6 +221,16 @@ final class ConfigServer {
 
     String pathRoot() {
         return "/" + token;
+    }
+
+    /** T3: true when this session may accept the hub password (never PEM). */
+    boolean allowsSecrets() {
+        return allowSecrets;
+    }
+
+    /** Non-secret session name for logs and the QR screen ("#3"). */
+    String shortId() {
+        return "#" + sid;
     }
 
     int port() {
@@ -223,6 +262,8 @@ final class ConfigServer {
             serverSocket.close();
         } catch (IOException ignored) {
         }
+        // T4: end the sessions that are still talking, not just the listener
+        pool.close();
         if (sCurrent == this) {
             sCurrent = null;
         }
@@ -303,6 +344,8 @@ final class ConfigServer {
 
     // ------------------------------------------------------------------ threads
 
+    private final ReqPool pool = new ReqPool("cfg-req");
+
     private void startThreads() {
         acceptThread = new Thread(this::acceptLoop, "cfg-accept");
         acceptThread.setDaemon(true);
@@ -341,9 +384,9 @@ final class ConfigServer {
                 return;
             }
             final Socket sock = s;
-            Thread h = new Thread(() -> handle(sock), "cfg-req");
-            h.setDaemon(true);
-            h.start();
+            // T4: bounded pool - a saturated listener refuses at once instead
+            // of allocating one thread per connection on a TV
+            pool.submit(sock, () -> handle(sock));
         }
     }
 
@@ -462,16 +505,46 @@ final class ConfigServer {
             params.putAll(parseForm(body));
         }
 
+        boolean page = action.isEmpty() || action.equals("index.html");
+        boolean transaction = action.equals("profile") || action.equals("newprofile")
+                || action.equals("dupprofile") || action.equals("delprofile") || action.equals("save")
+                || action.equals("connect") || action.equals("disconnect");
+        if (page || transaction) {
+            // Pair the rendered snapshot with its revision and serialize compare-and-write
+            // with native storage mutations. Never hold the store lock on a socket write.
+            ByteArrayOutputStream result = new ByteArrayOutputStream();
+            synchronized (Profiles.class) {
+                if (stopped || remainingSec() == 0) {
+                    respond(result, 410, "application/json", "{\"ok\":false,\"err\":\"Session expired\"}");
+                } else if (transaction && (!Profiles.ids(app).contains(params.get("profile"))
+                        || !String.valueOf(Profiles.revision(app, params.get("profile"))).equals(params.get("revision")))) {
+                    respond(result, 409, "application/json", "{\"ok\":false,\"err\":\"Profile changed or deleted. Reload before retrying.\"}");
+                } else {
+                    dispatch(method, action, params, result);
+                }
+            }
+            result.writeTo(out);
+        } else {
+            dispatch(method, action, params, out);
+        }
+    }
+
+    private void dispatch(String method, String action, Map<String, String> params, OutputStream out)
+            throws IOException {
         if (action.isEmpty() || action.equals("index.html")) {
             Context c = LocaleHelper.wrapCurrent(app);
-            String pid = Profiles.activeId(app);
+            String pid = params.containsKey("profile") ? params.get("profile") : Profiles.activeId(app);
+            if (!Profiles.ids(app).contains(pid)) {
+                respond(out, 404, "text/plain; charset=utf-8", "Profile deleted. Reopen the QR page.");
+                return;
+            }
             java.util.List<Profile> all = new java.util.ArrayList<Profile>();
             for (String id : Profiles.ids(app)) {
                 all.add(Profiles.load(app, id));
             }
             respond(out, 200, "text/html; charset=utf-8",
                     WebPage.render(c, Profiles.load(app, pid), all, pid, readOnly(app),
-                            pathRoot(), remainingSec(), localIpv4(), port));
+                            pathRoot(), remainingSec(), localIpv4(), port, allowSecrets));
         } else if (action.equals("state")) {
             respond(out, 200, "application/json; charset=utf-8", stateJson());
         } else if (!"POST".equals(method)) {
@@ -480,13 +553,14 @@ final class ConfigServer {
             if (refuseIfReadOnly(app, params, out)) {
                 return;
             }
-            String id = trimToEmpty(params.get("profile"));
-            if (Profiles.ids(app).contains(id)) {
-                Profiles.setActive(app, id);
-                sRevision.incrementAndGet();
-                LogSink.i(TAG, "page switched to " + id);
+            String id = params.get("select");
+            if (!Profiles.ids(app).contains(id)) {
+                respond(out, 409, "application/json", "{\"ok\":false,\"err\":\"Unknown profile\"}");
+                return;
             }
-            respond(out, 200, "application/json; charset=utf-8", "{\"ok\":true}");
+            if (!Profiles.setActive(app, id)) { writeFailure(out); return; }
+            bumpRevision();
+            respond(out, 200, "application/json", "{\"ok\":true,\"id\":\"" + id + "\"}");
         } else if (action.equals("newprofile")) {
             if (refuseIfReadOnly(app, params, out)) {
                 return;
@@ -498,6 +572,7 @@ final class ConfigServer {
                 return;
             }
             Profile created = Profiles.create(app);
+            if (created == null) { writeFailure(out); return; }
             sRevision.incrementAndGet();
             LogSink.i(TAG, "page created " + created.id);
             respond(out, 200, "application/json; charset=utf-8",
@@ -507,28 +582,27 @@ final class ConfigServer {
                 return;
             }
             String id = trimToEmpty(params.get("profile"));
-            if (!Profiles.ids(app).contains(id)) {
-                respond(out, 200, "application/json; charset=utf-8", "{\"ok\":true}");
-                return;
-            }
             if (Profiles.count(app) <= 1) {
                 respond(out, 200, "application/json; charset=utf-8",
                         "{\"ok\":false,\"err\":\"" + jsonEscape(
                                 app.getString(R.string.web_err_last_profile)) + "\"}");
                 return;
             }
-            boolean live = SeVpnService.busy() && id.equals(SeVpnService.sProfileId);
+            boolean live = SeVpnService.busy() && id.equals(SeVpnService.profileId());
             if (live) {
                 respond(out, 200, "application/json; charset=utf-8",
                         "{\"ok\":false,\"err\":\"" + jsonEscape(
                                 app.getString(R.string.web_err_profile_connected)) + "\"}");
                 return;
             }
-            Profiles.delete(app, id);
+            if (!Profiles.delete(app, id)) { writeFailure(out); return; }
             sRevision.incrementAndGet();
             respond(out, 200, "application/json; charset=utf-8", "{\"ok\":true}");
         } else if (action.equals("save")) {
             if (refuseIfReadOnly(app, params, out)) {
+                return;
+            }
+            if (refuseIfSecretsOverHttp(params, out)) {
                 return;
             }
             respond(out, 200, "application/json; charset=utf-8", save(params));
@@ -536,10 +610,13 @@ final class ConfigServer {
             if (refuseIfReadOnly(app, params, out)) {
                 return;
             }
-            // the page saves the form first, then posts an empty body here -
-            // never overwrite the profile with an empty field map
-            if (!params.isEmpty()) {
-                save(params);
+            if (refuseIfSecretsOverHttp(params, out)) {
+                return;
+            }
+            // A command identifies an already saved profile; it is never a form write.
+            if (params.size() != (params.containsKey("replace") ? 3 : 2)) {
+                respond(out, 400, "application/json", "{\"ok\":false,\"err\":\"Unexpected connect fields\"}");
+                return;
             }
             boolean needPermission = false;
             try {
@@ -552,16 +629,32 @@ final class ConfigServer {
                                 app.getString(R.string.web_err_vpn_permission)) + "\"}");
                 return;
             }
-            SeVpnService.sProfileId = Profiles.activeId(app);
-            app.startService(new Intent(app, SeVpnService.class)
-                    .setAction(SeVpnService.ACTION_CONNECT));
+            String target = params.get("profile"), replace = params.get("replace");
+            String owner = SeVpnService.profileId();
+            if (replace != null && (!SeVpnService.busy() || !replace.equals(owner) || target.equals(owner))) {
+                respond(out, 409, "application/json", "{\"ok\":false,\"err\":\"Session owner changed\"}");
+                return;
+            }
+            if (replace == null && SeVpnService.busy() && !target.equals(owner)) {
+                String question = app.getString(R.string.dlg_other_connected_text,
+                        Profiles.load(app, owner).name, Profiles.load(app, target).name);
+                respond(out, 409, "application/json; charset=utf-8", "{\"ok\":false,\"replace\":\""
+                        + jsonEscape(owner) + "\",\"err\":\"" + jsonEscape(question) + "\"}");
+                return;
+            }
+            app.startService(SeVpnService.connectIntent(app, target,
+                    Long.parseLong(params.get("revision")), replace));
             respond(out, 200, "application/json; charset=utf-8", "{\"ok\":true}");
         } else if (action.equals("disconnect")) {
             if (refuseIfReadOnly(app, params, out)) {
                 return;
             }
+            if (!params.get("profile").equals(SeVpnService.profileId())) {
+                respond(out, 409, "application/json", "{\"ok\":false,\"err\":\"Session owner changed\"}");
+                return;
+            }
             app.startService(new Intent(app, SeVpnService.class)
-                    .setAction(SeVpnService.ACTION_DISCONNECT));
+                    .setAction(SeVpnService.ACTION_DISCONNECT).putExtra("owner", params.get("profile")));
             respond(out, 200, "application/json; charset=utf-8", "{\"ok\":true}");
         } else if (action.equals("ping")) {
             String host = trimToEmpty(params.get("host"));
@@ -603,10 +696,8 @@ final class ConfigServer {
             // native Duplicate button); the copy becomes active, so the page
             // reloads into it.
             String id = trimToEmpty(params.get("profile"));
-            if (!Profiles.ids(app).contains(id)) {
-                id = Profiles.activeId(app);
-            }
             Profile copy = Profiles.duplicate(app, id);
+            if (copy == null) { writeFailure(out); return; }
             sRevision.incrementAndGet();
             LogSink.i(TAG, "page duplicated " + id + " -> " + copy.id);
             respond(out, 200, "application/json; charset=utf-8",
@@ -667,11 +758,33 @@ final class ConfigServer {
         }
     }
 
+    private static void writeFailure(OutputStream out) throws IOException {
+        respond(out, 409, "application/json", "{\"ok\":false,\"err\":\"Profile write failed\"}");
+    }
+
     // ------------------------------------------------------------------ model
 
     /** True while an MCP session is running: the agent owns the client. */
     static boolean readOnly(Context c) {
         return McpServer.windowActive();
+    }
+
+    /**
+     * T3: refuses a write that would move a password or a private key over the
+     * plain-HTTP session. Hiding the fields is not enough - the request has to
+     * be rejected on this side, otherwise an old page or a hand-written POST
+     * still lands.
+     */
+    private boolean refuseIfSecretsOverHttp(Map<String, String> params, OutputStream out)
+            throws IOException {
+        if (!RemoteProfilePolicy.secretInput(params, allowSecrets)) {
+            return false;
+        }
+        LogSink.w(TAG, "refused a secret over plain HTTP (session " + shortId() + ")");
+        respond(out, 200, "application/json; charset=utf-8",
+                "{\"ok\":false,\"err\":\"" + jsonEscape(
+                        app.getString(R.string.web_err_secrets_local)) + "\"}");
+        return true;
     }
 
     /** The page cannot do anything while an agent configures the client. */
@@ -688,14 +801,22 @@ final class ConfigServer {
 
     private String save(Map<String, String> f) {
         String id = trimToEmpty(f.get("profile"));
-        if (id.isEmpty() || !Profiles.ids(app).contains(id)) {
-            id = Profiles.activeId(app);
-        }
-        if (SeVpnService.busy() && id.equals(SeVpnService.sProfileId)) {
+        if (SeVpnService.busy() && id.equals(SeVpnService.profileId())) {
             return "{\"ok\":false,\"err\":\"" + jsonEscape(
                     app.getString(R.string.web_err_profile_connected)) + "\"}";
         }
-        Profile p = ProfileForm.save(app, id, f);
+        Profile old = Profiles.load(app, id);
+        String denial = RemoteProfilePolicy.check(old, f, allowSecrets);
+        if (denial != null) { return "{\"ok\":false,\"err\":\"" + jsonEscape(denial) + "\"}"; }
+        if (f.containsKey("name") && Profiles.validateName(app, id, trimToEmpty(f.get("name"))) != 0) {
+            return "{\"ok\":false,\"err\":\"Invalid or duplicate profile name\"}";
+        }
+        Profile p;
+        try {
+            p = ProfileForm.save(app, id, f);
+        } catch (IllegalArgumentException invalidTrust) {
+            return "{\"ok\":false,\"err\":\"" + jsonEscape(invalidTrust.getMessage()) + "\"}";
+        }
         sRevision.incrementAndGet();
         String warn = null;
         if (p.server.isEmpty()) {
@@ -709,14 +830,27 @@ final class ConfigServer {
     }
 
     private String stateJson() {
-        String pid = SeVpnService.sProfileId;
+        String pid = SeVpnService.profileId();
         Profile p = Profiles.load(app, pid == null || pid.isEmpty()
                 ? Profiles.activeId(app) : pid);
         Context c = LocaleHelper.wrapCurrent(app);
         StringBuilder sb = new StringBuilder(128);
         sb.append("{\"s\":").append(SeVpnService.sState)
                 .append(",\"detail\":\"").append(jsonEscape(SeVpnService.sDetail)).append('"')
+                .append(",\"trustId\":\"").append(jsonEscape(p.id)).append('"')
+                .append(",\"verifiedLabel\":\"").append(jsonEscape(SeVpnService.verifiedMode(p) == Profile.TLS_NONE
+                        ? "" : c.getString(SeVpnService.trustLabel(p)))).append('"')
                 .append(",\"ip\":\"").append(jsonEscape(SeVpnService.sIp)).append('"')
+                .append(",\"gw\":\"").append(jsonEscape(SeVpnService.sGw)).append('"')
+                .append(",\"filterDropped\":").append(SeVpnService.sFilterDropped)
+                .append(",\"filterTotal\":").append(SeVpnService.sFilterTotal)
+                .append(",\"filterFailed\":").append(SeVpnService.sFilterFailed)
+                .append(",\"liveId\":\"").append(jsonEscape(pid)).append('"')
+                .append(",\"filterDropped\":").append(SeVpnService.sFilterDropped)
+                .append(",\"filterTotal\":").append(SeVpnService.sFilterTotal)
+                .append(",\"filterFailed\":").append(SeVpnService.sFilterFailed)
+                .append(",\"prefix\":").append(SeVpnService.sPrefix)
+                .append(",\"ipmode\":").append(p.ipMode)
                 .append(",\"rx\":").append(SeVpnService.sRx)
                 .append(",\"tx\":").append(SeVpnService.sTx)
                 .append(",\"rxs\":").append(SeVpnService.sRxSpeed)
@@ -842,6 +976,8 @@ final class ConfigServer {
                 return "Not Found";
             case 405:
                 return "Method Not Allowed";
+            case 409: return "Conflict";
+            case 410: return "Gone";
             case 413:
                 return "Payload Too Large";
             default:

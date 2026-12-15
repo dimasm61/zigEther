@@ -137,10 +137,12 @@ public class DiagnosticsActivity extends Activity {
 
         root.addView(buildBenchBlock(), wrap());
 
-        // UI-20: IME "Next" in visual order (host, port row by row, then the
-        // benchmark target); TV never shows the system IME, so skip it there.
-        // The ids are plain runtime ints: aapt-generated ones start at 0x7f...,
-        // far above these, so there is no collision inside the window.
+        // UI-20/UI-27: IME "Next" in visual order (host, port, row by row, then
+        // the benchmark target) with our own listener - the benchmark target is
+        // disabled until the listener is on, and the framework's focus search
+        // throws (and kills the app) on exactly that. TV never shows the system
+        // IME, so the chain is not installed there. The ids are plain runtime
+        // ints: aapt-generated ones start at 0x7f..., far above these.
         if (!tv) {
             hosts[0].setId(9001);
             ports[0].setId(9002);
@@ -149,19 +151,13 @@ public class DiagnosticsActivity extends Activity {
             hosts[2].setId(9005);
             ports[2].setId(9006);
             etBenchTarget.setId(9007);
-            hosts[0].setImeOptions(EditorInfo.IME_ACTION_NEXT);
-            hosts[0].setNextFocusForwardId(9002);
-            ports[0].setImeOptions(EditorInfo.IME_ACTION_NEXT);
-            ports[0].setNextFocusForwardId(9003);
-            hosts[1].setImeOptions(EditorInfo.IME_ACTION_NEXT);
-            hosts[1].setNextFocusForwardId(9004);
-            ports[1].setImeOptions(EditorInfo.IME_ACTION_NEXT);
-            ports[1].setNextFocusForwardId(9005);
-            hosts[2].setImeOptions(EditorInfo.IME_ACTION_NEXT);
-            hosts[2].setNextFocusForwardId(9006);
-            ports[2].setImeOptions(EditorInfo.IME_ACTION_NEXT);
-            ports[2].setNextFocusForwardId(9007);
-            etBenchTarget.setImeOptions(EditorInfo.IME_ACTION_DONE);
+            java.util.List<EditText> chain = new java.util.ArrayList<>();
+            for (int i = 0; i < 3; i++) {
+                chain.add(hosts[i]);
+                chain.add(ports[i]);
+            }
+            chain.add(etBenchTarget);
+            ImeChain.install(this, chain);
         }
 
         TextView foot = new TextView(this);
@@ -170,6 +166,32 @@ public class DiagnosticsActivity extends Activity {
         foot.setTextSize(10);
         foot.setPadding(0, dp(8), 0, 0);
         root.addView(foot, wrap());
+
+        // UI-26: after scrolling down to the benchmark the hand is at the
+        // bottom and the header Close is out of sight - so there is one here
+        // too, same shape as the settings screen's close button (UI-21)
+        LinearLayout bottom = new LinearLayout(this);
+        bottom.setOrientation(LinearLayout.HORIZONTAL);
+        TextView close = new TextView(this);
+        close.setText("\u2039 " + getString(R.string.action_close));
+        close.setTextSize(15);
+        close.setTextColor(pc(R.attr.pal_text_value));
+        close.setBackgroundResource(R.drawable.btn_bg);
+        close.setGravity(Gravity.CENTER);
+        close.setFocusable(true);
+        close.setClickable(true);
+        close.setOnClickListener(v -> finish());
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                getResources().getDisplayMetrics().widthPixels / 3, dp(42));
+        clp.leftMargin = dp(6);
+        bottom.addView(close, clp);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        blp.topMargin = dp(6);
+        page.addView(bottom, blp);
+
+        Insets.apply(this, page, head, scroll);
+        Insets.followFocusWhenShrunk(this);
         return page;
     }
 
@@ -525,7 +547,7 @@ public class DiagnosticsActivity extends Activity {
         new Thread(() -> {
             final int rtt = Diag.ping(host);
             final String txt = Diag.pingText(DiagnosticsActivity.this, rtt);
-            LogSink.i(TAG, "ping " + host + " -> " + txt);
+            LogSink.sec(TAG, "ping " + host + " -> " + txt);
             runOnUiThread(() -> {
                 show(i, txt, Diag.pingOk(rtt) ? pc(R.attr.pal_ok) : pc(R.attr.pal_err));
                 addResult(host + "  ping: " + txt);
@@ -549,7 +571,7 @@ public class DiagnosticsActivity extends Activity {
                         + r.url + "\n" + firstLine(r.body)
                     : r.line(DiagnosticsActivity.this) + "\n"
                         + (r.url == null ? "" : r.url);
-            LogSink.i(TAG, "curl " + host + ":" + port + " -> " + txt.replace('\n', ' '));
+            LogSink.sec(TAG, "curl " + host + ":" + port + " -> " + txt.replace('\n', ' '));
             runOnUiThread(() -> {
                 show(i, txt, r.ok ? pc(R.attr.pal_ok) : pc(R.attr.pal_err));
                 addResult(host + (port.isEmpty() ? "" : ":" + port) + "  curl: "

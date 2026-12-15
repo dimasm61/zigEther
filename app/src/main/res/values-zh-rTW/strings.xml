@@ -319,4 +319,16 @@
     <string name="ext_dead_cooldown">間隔，秒</string>
     <string name="ext_dead_heals">嘗試次數</string>
     <string name="ext_dead_hint">已連線但「靜默」秒內收不到任何資料 → 重新連線。間隔不小於「間隔」秒，每次最多「嘗試次數」次。</string>
+
+    <!-- log export (LOG-1/LOG-2), app picker note (PAR-14), filter warning (PAR-15) -->
+    <string name="log_verbose">詳細記錄</string>
+    <string name="log_share">分享</string>
+    <string name="log_share_title">分享記錄</string>
+    <string name="log_share_obf">混淆：IP、位址、集線器、登入名稱、MAC</string>
+    <string name="log_share_note">裝置型號、版本與錯誤代碼會保留。</string>
+    <string name="log_share_go">分享</string>
+    <string name="log_share_failed">無法建立記錄檔</string>
+    <string name="ext_pick_note">只列出啟動器中有圖示的應用程式；系統應用由上方勾選控制</string>
+    <string name="app_filter_warn">應用程式篩選未生效——應用程式對系統不可見（%1$d/%2$d）</string>
+    <string name="tls_peer_rejected">此設定檔已啟用伺服器憑證驗證。憑證未通過驗證，連線已封鎖。</string>
 </resources>

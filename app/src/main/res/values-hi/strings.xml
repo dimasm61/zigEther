@@ -319,4 +319,16 @@
     <string name="ext_dead_cooldown">अंतराल, सेकंड</string>
     <string name="ext_dead_heals">प्रयास</string>
     <string name="ext_dead_hint">कनेक्टेड है पर «मौन» सेकंड कुछ नहीं आता → पुनः कनेक्ट। «अंतराल» सेकंड से कम नहीं और हर दौर में अधिकतम «प्रयास» बार।</string>
+
+    <!-- log export (LOG-1/LOG-2), app picker note (PAR-14), filter warning (PAR-15) -->
+    <string name="log_verbose">विस्तृत लॉग</string>
+    <string name="log_share">साझा करें</string>
+    <string name="log_share_title">लॉग साझा करें</string>
+    <string name="log_share_obf">अस्पष्ट करें: IP, पते, हब, लॉगिन, MAC</string>
+    <string name="log_share_note">फ़ोन मॉडल, संस्करण और त्रुटि कोड बने रहेंगे।</string>
+    <string name="log_share_go">साझा करें</string>
+    <string name="log_share_failed">लॉग फ़ाइल नहीं बनाई जा सकी</string>
+    <string name="ext_pick_note">केवल लॉन्चर आइकन वाले ऐप दिखते हैं; सिस्टम ऐप ऊपर के चेकबॉक्स से</string>
+    <string name="app_filter_warn">ऐप फ़िल्टर लागू नहीं हुआ — ऐप सिस्टम को नहीं दिखते (%1$d / %2$d)</string>
+    <string name="tls_peer_rejected">इस प्रोफ़ाइल में सर्वर प्रमाणपत्र का सत्यापन चालू है। प्रमाणपत्र का सत्यापन विफल रहा। कनेक्शन रोक दिया गया है।</string>
 </resources>

@@ -335,4 +335,16 @@
     <string name="ext_dead_cooldown">间隔，秒</string>
     <string name="ext_dead_heals">尝试次数</string>
     <string name="ext_dead_hint">已连接但「静默」秒内收不到任何数据 → 重连。间隔不小于「间隔」秒，每次最多「尝试次数」次。</string>
+
+    <!-- log export (LOG-1/LOG-2), app picker note (PAR-14), filter warning (PAR-15) -->
+    <string name="log_verbose">详细日志</string>
+    <string name="log_share">分享</string>
+    <string name="log_share_title">分享日志</string>
+    <string name="log_share_obf">混淆：IP、地址、集线器、登录名、MAC</string>
+    <string name="log_share_note">设备型号、版本和错误代码将保留。</string>
+    <string name="log_share_go">分享</string>
+    <string name="log_share_failed">无法创建日志文件</string>
+    <string name="ext_pick_note">仅列出启动器中有图标的应用；系统应用由上方复选框控制</string>
+    <string name="app_filter_warn">应用筛选未生效——应用对系统不可见（%1$d/%2$d）</string>
+    <string name="tls_peer_rejected">此配置已启用服务器证书验证。证书未通过验证，连接已阻止。</string>
 </resources>

@@ -54,6 +54,13 @@ public class SeVpnService extends VpnService {
     private static final int NOTIF_ID = 1;
     private static final String CHANNEL_ID = "vpn";
     private static final int CONNECT_TIMEOUT_MS = 20000;
+    /**
+     * A4: whether the engine may accelerate the tunnel over UDP. Kept as a
+     * switch so the profile checkbox keeps its meaning, but it stays false
+     * until the engine refuses to send a frame without confidentiality and
+     * integrity (see auth_handler.zig / udp_accel.zig).
+     */
+    static final boolean UDP_ACCEL_SAFE = false;
     /** No native progress for this long while CONNECTING -> abandon and retry. */
     private static final int CONNECT_STALL_MS = 45000;
     private static final int WATCHDOG_TICK_MS = 5000;
@@ -67,7 +74,7 @@ public class SeVpnService extends VpnService {
     private static final int DEAD_CHANNEL_MAX_HEALS = 2;
 
     /** Last time the native side reported progress; ticks the connect watchdog. */
-    private static volatile long sLastProgress = System.currentTimeMillis();
+
 
     /* process-wide snapshot polled by MainActivity */
     public static volatile int sState = STATE_IDLE;
@@ -88,18 +95,40 @@ public class SeVpnService extends VpnService {
     public static volatile long sRxTotal = 0;
     public static volatile long sTxTotal = 0;
     /** Profile the live tunnel belongs to; empty when nothing is up. */
-    public static volatile String sProfileId = "";
+    private static volatile String sProfileId = "";
+    static String profileId() { return sProfileId; }
     /** Its display name; survives for the tile/widget after a state flip. */
     public static volatile String sProfileName = "";
     /** Inner MAC of the newest tunnel ("AA:BB:...", empty when none). */
     public static volatile String sInnerMac = "";
+    /** PAR-15: how many saved per-app entries did not make it into the filter,
+     *  and how many were saved. Both 0 when the filter applied as stored. */
+    public static volatile int sFilterDropped = 0;
+    public static volatile int sFilterTotal = 0;
+    /** B4: the platform refused the whole filter (not "a few packages were
+     *  invisible"). Saying "N of N dropped" here was a lie about the policy
+     *  that actually got applied. */
+    public static volatile boolean sFilterFailed = false;
+    /** Published only after a successful handshake; never inferred from saved settings. */
+    private static volatile Profile authenticatedPeer;
 
-    /**
-     * Profile the UI is about to connect with, unsaved edits included: it is
-     * written to storage only once the tunnel is really up, so a failed attempt
-     * does not overwrite what the user had.
-     */
-    private static volatile Profile sPending;
+    static int verifiedMode(Profile p) {
+        Profile live = authenticatedPeer;
+        return sState == STATE_CONNECTED && live != null && live.id.equals(p.id)
+                && live.server.equals(p.server) && live.port == p.port && live.tlsMode == p.tlsMode
+                && (live.tlsMode != Profile.TLS_PIN || live.tlsPin.equalsIgnoreCase(p.tlsPin))
+                ? live.tlsMode : Profile.TLS_NONE;
+    }
+
+    static int trustLabel(Profile p) {
+        int actual = verifiedMode(p);
+        if (actual == Profile.TLS_PIN) return R.string.val_pinned;
+        if (actual == Profile.TLS_VERIFY) return R.string.val_verified;
+        if (p.tlsMode == Profile.TLS_PIN) return R.string.tls_pin_required;
+        if (p.tlsMode == Profile.TLS_VERIFY) return R.string.tls_ca_required;
+        return R.string.val_not_verified;
+    }
+
     /** Live throughput in bit/s, recomputed by the ticker (0 when idle). */
     public static volatile long sRxSpeed = 0;
     /** What the app asked VpnService to route ("10.10.8.0/24"), newest tunnel.
@@ -115,14 +144,46 @@ public class SeVpnService extends VpnService {
     public static volatile String sDns = "";
     public static volatile long sTxSpeed = 0;
 
-    private volatile long handle = 0;
-    /** Guards {@link #handle}: a destroyed client must never be touched again. */
-    private final Object hLock = new Object();
-    private volatile ParcelFileDescriptor tun = null;
-    private volatile ParcelFileDescriptor[] bootstrap = null;
-    private volatile Thread connectThread = null;
-    private volatile Thread loopThread = null;
-    private volatile boolean stopRequested = false;
+    /** Main-looper slot shared across Service recreation. A successor waits for release. */
+    private static volatile Attempt slot;
+    private static final ThreadLocal<Attempt> worker = new ThreadLocal<>();
+    private long wantedRevision;
+    private Profile wanted;
+    private boolean retryDue, stopping;
+    private int reconnectAttempt;
+    private final class Attempt {
+        final Profile profile;
+        volatile long handle, progress;
+        ParcelFileDescriptor tun;
+        ParcelFileDescriptor[] bootstrap;
+        final AttemptLifetime life = new AttemptLifetime(this::dispose, () -> handler.post(() -> {
+            if (slot != this) return;
+            slot = null;
+            SeVpnService service = current();
+            if (service != null) service.advance();
+        }));
+        Attempt(Profile p) { profile = p; }
+        void dispose() {
+            try {
+                if (handle != 0) {
+                    try { SeNative.disconnect(handle); } finally { SeNative.destroy(handle); }
+                }
+            } finally {
+                closeBootstrap();
+                closeFd(tun);
+            }
+        }
+        void closeBootstrap() {
+            if (bootstrap != null) for (ParcelFileDescriptor fd : bootstrap) closeFd(fd);
+            bootstrap = null;
+        }
+        void post(Runnable action) {
+            handler.post(() -> { if (current() == SeVpnService.this && slot == this && life.active()) action.run(); });
+        }
+    }
+    private static void closeFd(ParcelFileDescriptor fd) {
+        if (fd != null) try { fd.close(); } catch (java.io.IOException ignored) { }
+    }
     private volatile int lastNativeState = -1;
     /** Detects "CONNECTED but nothing comes back" and asks for a recovery. */
     private final DeadChannelWatchdog deadChannel = new DeadChannelWatchdog(
@@ -132,7 +193,7 @@ public class SeVpnService extends VpnService {
     private long speedTxBase = -1;
     private long speedRxBase = -1;
     private long speedAt = 0;
-    private volatile boolean autoRestart = true;
+
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private volatile boolean foreground = false;
@@ -160,13 +221,10 @@ public class SeVpnService extends VpnService {
 
     private static volatile SeVpnService sInstance;
 
-    /** Hand the connect attempt the values from the form (saved on success). */
-    static void setPending(Profile p) {
-        sPending = p;
-    }
-
-    static void clearPending() {
-        sPending = null;
+    /** Explicit target, store revision and the owner whose replacement was approved. */
+    static Intent connectIntent(Context ctx, String target, long revision, String replace) {
+        return new Intent(ctx, SeVpnService.class).setAction(ACTION_CONNECT)
+                .putExtra("target", target).putExtra("revision", revision).putExtra("replace", replace);
     }
 
     /** The live service; libsoftether needs it to call VpnService.protect(fd). */
@@ -246,15 +304,13 @@ public class SeVpnService extends VpnService {
         boolean changed = cur != null && lastNetwork != null && !cur.equals(lastNetwork);
         LogSink.i(TAG, "network changed, state=" + stateName(sState) + " changed=" + changed);
         lastNetwork = cur;
-        if (stopRequested) {
-            return;
-        }
+        if (stopping) return;
         if (sState == STATE_RECONNECTING) {
             // a network that came back is the best moment to retry
             handler.removeCallbacks(reconnectTask);
             handler.post(reconnectTask);
         } else if (sState == STATE_CONNECTED && changed) {
-            reconnect("underlying network changed");
+            end(slot, "Underlying network changed", true);
         }
     }
 
@@ -275,156 +331,125 @@ public class SeVpnService extends VpnService {
         registerNetReceiver();
     }
 
-    @Override
-    public int onStartCommand(Intent intent, int flags, int startId) {
-        LogSink.init(this);
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
         refreshLocale();
-        String action = intent != null ? intent.getAction() : null;
-        LogSink.i(TAG, "onStartCommand action=" + action + " startId=" + startId);
-        if (ACTION_CONNECT.equals(action) || ACTION_DISCONNECT.equals(action)) {
-            // A user action starts a new streak: give the recovery budget back.
-            deadChannel.reset();
-        }
-        if (ACTION_DISCONNECT.equals(action)) {
-            disconnectAsync();
+        if (intent != null && ACTION_DISCONNECT.equals(intent.getAction())) {
+            String owner = intent.getStringExtra("owner");
+            if (owner == null || owner.equals(sProfileId)) disconnectAsync();
+            else if (!foreground && slot == null) stopSelf(startId);
             return START_NOT_STICKY;
         }
-        if (busy()) {
-            if (ACTION_CONNECT.equals(action) && sState == STATE_RECONNECTING) {
-                // the user pressed Connect (maybe right after fixing the
-                // profile): do not make them wait out the backoff
-                LogSink.i(TAG, "connect requested while reconnecting, retrying now");
-                cancelReconnect();
-                long h = handle;
-                if (h != 0) {
-                    shutdown(h, false);
-                }
-                startVpnForeground(buildNotification(str(R.string.notif_connecting)));
-                ensureConnecting();
-                return START_STICKY;
+        if (!foreground && !startVpnForeground()) {
+            wanted = null; stopping = false;
+            retire(); clearSnapshot();
+            setState(STATE_ERROR, "Foreground service unavailable");
+            stopSelf(startId); return START_NOT_STICKY;
+        }
+        boolean explicit = intent != null && ACTION_CONNECT.equals(intent.getAction());
+        String id = explicit ? intent.getStringExtra("target") : Profiles.activeId(this);
+        long rev = explicit ? intent.getLongExtra("revision", -1) : Profiles.revision(this, id);
+        String replace = explicit ? intent.getStringExtra("replace") : null;
+        Profile target;
+        synchronized (Profiles.class) {
+        if (!Profiles.ids(this).contains(id) || rev != Profiles.revision(this, id)
+                || sState == STATE_DISCONNECTING
+                || (replace != null && (!busy() || !replace.equals(sProfileId)))
+                || (busy() && replace == null && !id.equals(sProfileId))) {
+            LogSink.w(TAG, "refused stale or conflicting connect command");
+            if (!busy() && wanted == null && slot == null) {
+                setState(STATE_ERROR, "Profile changed; reconnect from the profile list"); stopSelf(startId);
             }
-            // already up (or coming up): just make sure the notification is fresh
-            LogSink.i(TAG, "connect ignored, already " + stateName(sState));
-            startVpnForeground(buildNotification(sDetail));
-            return START_STICKY;
+            return START_NOT_STICKY;
         }
-        startVpnForeground(buildNotification(str(R.string.notif_connecting)));
-        ensureConnecting();
-        return START_STICKY;
+        if (busy() && replace == null && id.equals(sProfileId) && sState != STATE_RECONNECTING) return START_STICKY;
+        target = Profiles.load(this, id);
+        }
+        if (target.server.trim().isEmpty()) {
+            if (!busy()) { setState(STATE_ERROR, str(R.string.err_no_server)); stopSelf(startId); }
+            return START_NOT_STICKY;
+        }
+        deadChannel.reset(); stopping = false;
+        handler.removeCallbacks(reconnectTask); reconnectAttempt = 0;
+        wanted = target; wantedRevision = rev; retryDue = true;
+        if (slot != null) {
+            setState(STATE_DISCONNECTING, str(R.string.st_disconnecting)); retire();
+        }
+        advance(); return START_STICKY;
     }
 
-    @Override
-    public void onRevoke() {
-        LogSink.w(TAG, "VPN permission revoked by the system");
-        autoRestart = false;
-        stopRequested = true;
-        cancelReconnect();
-        long h = handle;
-        if (h != 0 && owns(h)) {
-            SeNative.requestStop(h);
-        }
-        new Thread(() -> shutdown(h, true), "se-revoke").start();
-    }
+    @Override public void onRevoke() { handler.post(() -> { if (current() == this) disconnectAsync(); }); }
 
-    @Override
-    public void onDestroy() {
-        LogSink.i(TAG, "onDestroy");
-        autoRestart = false;
-        stopRequested = true;
-        cancelReconnect();
-        long h = handle;
-        if (h != 0 && owns(h)) {
-            SeNative.requestStop(h);
-        }
-        shutdown(h, false);
-        unregisterNetReceiver();
-        if (sInstance == this) {
+    @Override public void onDestroy() {
+        if (current() == this) {
+            wanted = null; retire(); clearSnapshot();
+            if (sState != STATE_ERROR) setState(STATE_IDLE, str(R.string.detail_idle));
             sInstance = null;
         }
-        super.onDestroy();
+        handler.removeCallbacks(ticker); handler.removeCallbacks(connectWatchdog); handler.removeCallbacks(reconnectTask);
+        // The lifetime callback is posted on this handler even after destruction;
+        // do not remove a release event that may already be queued.
+        unregisterNetReceiver(); super.onDestroy();
     }
 
-    // --------------------------------------------------------------- connect
-
-    private void ensureConnecting() {
-        Thread t = connectThread;
-        if (t != null && t.isAlive()) {
-            LogSink.i(TAG, "connect already in progress");
-            return;
+    /** Both the backoff deadline and release event call here; neither consumes the other. */
+    private void advance() {
+        if (slot != null) return;
+        if (stopping) {
+            clearSnapshot(); setState(STATE_IDLE, str(R.string.detail_idle));
+            foreground = false; stopForeground(true); stopSelf(); return;
         }
-        if (handle != 0) {
-            LogSink.i(TAG, "connect ignored: a client handle is still alive");
-            return;
+        if (wanted == null || !retryDue) return;
+        retryDue = false;
+        clearSnapshot();
+        synchronized (Profiles.class) {
+            if (!Profiles.ids(this).contains(wanted.id) || Profiles.revision(this, wanted.id) != wantedRevision) {
+                wanted = null; clearSnapshot(); setState(STATE_ERROR, "Profile changed; reconnect from the profile list"); return;
+            }
+            sProfileId = wanted.id;
+            setState(STATE_CONNECTING, str(R.string.st_creating));
         }
-        stopRequested = false;
-        sLastProgress = System.currentTimeMillis();
-        connectThread = new Thread(this::doConnect, "se-connect");
-        connectThread.start();
-        handler.removeCallbacks(connectWatchdog);
+        Attempt a = new Attempt(wanted); slot = a;
+        sProfileName = wanted.name;
+        deadChannel.configure(wanted.deadWindowSec * 1000L, wanted.deadCooldownSec * 1000L, wanted.deadMaxHeals);
+        a.progress = SystemClock.elapsedRealtime();
         handler.postDelayed(connectWatchdog, WATCHDOG_TICK_MS);
+        a.life.acquire();
+        new Thread(() -> {
+            try { worker.set(a); doConnect(a); } catch (RuntimeException | LinkageError e) { failed(a, e.toString(), false); }
+            finally { worker.remove(); a.life.release(); }
+        }, "se-connect").start();
     }
-
-    /**
-     * A connect that stops making progress is abandoned and retried. Without it
-     * the client can hang right after "TLS connected with TLSv1.3" during an
-     * automatic reconnect (seen on Android 16 after Wi-Fi came back): the
-     * thread stays inside softether_connect, "connect already in progress"
-     * blocks every later attempt and the tunnel never returns. Manual
-     * Disconnect+Connect always recovered, which is exactly what this does.
-     */
     private final Runnable connectWatchdog = new Runnable() {
-        @Override
         public void run() {
-            if (sState != STATE_CONNECTING) {
-                return;
-            }
-            long idle = System.currentTimeMillis() - sLastProgress;
-            if (idle < CONNECT_STALL_MS) {
-                handler.postDelayed(this, WATCHDOG_TICK_MS);
-                return;
-            }
-            LogSink.e(TAG, "connect stalled for " + (idle / 1000) + " s, abandoning the client");
-            Thread stuck = connectThread;
-            connectThread = null;
-            requestStopIfOwned();
-            long h = handle;
-            shutdown(h, false);
-            if (stuck != null && stuck.isAlive()) {
-                LogSink.w(TAG, "leaving a stuck " + stuck.getName() + " thread behind");
-            }
-            reconnect("connect stalled");
+            Attempt a = slot;
+            if (a == null || !a.life.active() || sState != STATE_CONNECTING) return;
+            if (SystemClock.elapsedRealtime() - a.progress >= CONNECT_STALL_MS) end(a, "Connect stalled", true);
+            else handler.postDelayed(this, WATCHDOG_TICK_MS);
         }
     };
-
-    private void doConnect() {
-        // The tunnel belongs to one profile: remember which one it was started
-        // for, so a switch in the UI (allowed while connected) cannot make the
-        // reconnect use someone else's server.
-        if (sProfileId == null || sProfileId.isEmpty()) {
-            sProfileId = Profiles.activeId(this);
-        }
-        Profile pending = sPending;
-        Profile p = pending != null && sProfileId != null && sProfileId.equals(pending.id)
-                ? pending : Profiles.load(this, sProfileId);
-        LogSink.i(TAG, "connect: " + p.describe()
-                + (p == pending ? " (unsaved form values)" : ""));
-        // The dead-channel thresholds live in the profile (Extended parameters):
-        // dial this session's watchdog in before the first sample can arrive.
-        deadChannel.configure(p.deadWindowSec * 1000L, p.deadCooldownSec * 1000L,
-                p.deadMaxHeals);
+    private void doConnect(Attempt a) {
+        Profile p = a.profile;
+        LogSink.sec(TAG, "connect: " + p.describe());
         if (p.server.trim().isEmpty()) {
-            fail(str(R.string.err_no_server));
+            failed(a, str(R.string.err_no_server), false);
             return;
         }
-        setState(STATE_CONNECTING, str(R.string.st_creating));
+        if (p.tlsMode == Profile.TLS_PIN && ServerTrust.pin(p.tlsPin) == null) {
+            failed(a, str(R.string.tls_bad_pin), false);
+            return;
+        }
+        if (p.tlsMode != Profile.TLS_NONE && !SeNative.supportsTlsTrust()) {
+            failed(a, str(R.string.tls_policy_failed), false);
+            return;
+        }
         // libsoftether принимает только IP: резолвим DNS-имя средствами Android
         String serverAddr = p.server.trim();
         try {
             serverAddr = java.net.InetAddress.getByName(serverAddr).getHostAddress();
-            LogSink.i(TAG, "server " + p.server + " -> " + serverAddr);
+            LogSink.sec(TAG, "server " + p.server + " -> " + serverAddr);
         } catch (Exception e) {
-            LogSink.e(TAG, "DNS resolve failed for " + p.server, e);
-            failRetry(str(R.string.err_dns_failed, p.server));
+            LogSink.secE(TAG, "DNS resolve failed for " + p.server, e);
+            failed(a, str(R.string.err_dns_failed, p.server), true);
             return;
         }
         long h;
@@ -432,7 +457,7 @@ public class SeVpnService extends VpnService {
             byte[] cert = readPem(p.certPath);
             byte[] key = readPem(p.keyPath);
             if (cert == null || key == null) {
-                fail(str(R.string.err_cert_missing));
+                failed(a, str(R.string.err_cert_missing), false);
                 return;
             }
             LogSink.i(TAG, "auth: certificate (" + cert.length + "+" + key.length + " bytes)");
@@ -447,23 +472,37 @@ public class SeVpnService extends VpnService {
                     Profile.AUTH_PASSWORD, null, null);
         }
         if (h == 0) {
-            fail(str(R.string.err_create_failed));
+            failed(a, str(R.string.err_create_failed), false);
             return;
         }
-        publish(h);
-        if (stopRequested) {
-            // the user pressed Disconnect while the client was being created
-            LogSink.i(TAG, "connect cancelled before it started");
-            shutdown(h, false);
-            return;
+        a.handle = h;
+        if (!a.life.active()) return;
+        // A4: UDP acceleration stays off no matter what the profile says. In
+        // the engine's UDP path a server that refuses encryption still gets the
+        // inner frame in the clear, and the receive branch can hand out a slice
+        // of a temporary buffer. Until the engine proves confidentiality and
+        // integrity per frame, the protected TCP channel is the only transport.
+        boolean udpAccel = p.udpAccel && UDP_ACCEL_SAFE;
+        if (p.udpAccel && !udpAccel) {
+            LogSink.secW(TAG, "udp accel requested by this profile, refused: "
+                    + "protected TCP only until the engine can guarantee "
+                    + "confidentiality and integrity for every UDP frame");
         }
-        SeNative.configure(h, p.maxConn, p.halfDuplex, p.compress, p.udpAccel,
+        SeNative.configure(h, p.maxConn, p.halfDuplex, p.compress, udpAccel,
                 p.reconnect, p.mtu, CONNECT_TIMEOUT_MS);
 
         // The engine must know the same network set the tun will get (TO-9):
         // without it the self-healing route logic would pull an excluded
         // subnet right back into the tunnel. After configure(), before connect().
         applyEngineRoutes(h, p);
+        // T1: authenticate the server before any hub credentials go out. The
+        // engine checks the certificate during its own TLS handshake, which is
+        // inside softether_connect() below.
+        authenticatedPeer = null;
+        if (!SeNative.applyTrust(h, p, p.tlsMode == Profile.TLS_VERIFY ? caBundlePem() : "")) {
+            failed(a, str(R.string.tls_policy_failed), false);
+            return;
+        }
         // Stable MAC by default (TO-14): neighbours keep their ARP entries.
         applyInnerMac(h, p);
         if (p.ipv6) {
@@ -478,7 +517,7 @@ public class SeVpnService extends VpnService {
             // The home server has no DHCP (addresses are assigned by hand), so
             // the profile may pin the virtual address explicitly.
             SeNative.setStaticIpv4(h, p.staticIp.trim(), p.staticMask.trim(), p.staticGw.trim());
-            LogSink.i(TAG, "static ip: " + p.staticIp + " mask " + p.staticMask
+            LogSink.sec(TAG, "static ip: " + p.staticIp + " mask " + p.staticMask
                     + " gw " + p.staticGw);
         } else {
             SeNative.setStaticIpv4(h, "", "", "");
@@ -489,49 +528,46 @@ public class SeVpnService extends VpnService {
             pipe = ParcelFileDescriptor.createPipe();
         } catch (Exception e) {
             LogSink.e(TAG, "createPipe failed", e);
-            failRetry(str(R.string.err_bootstrap_failed, String.valueOf(e)));
+            failed(a, str(R.string.err_bootstrap_failed, String.valueOf(e)), true);
             return;
         }
-        bootstrap = pipe;
+        a.bootstrap = pipe;
         SeNative.setTunnelFd(h, pipe[0].getFd());
 
-        setState(STATE_CONNECTING, str(R.string.st_connecting_to, p.server, p.port));
-        sLastProgress = System.currentTimeMillis();
+        a.post(() -> setState(STATE_CONNECTING, str(R.string.st_connecting_to, p.server, p.port), true));
+        if (!a.life.enterConnect()) return;
         int rc = SeNative.connect(h);
-        LogSink.i(TAG, "softether_connect rc=" + rc);
-        if (!owns(h)) {
-            // the watchdog abandoned this client while the call was in flight
-            LogSink.w(TAG, "client abandoned during connect, dropping this attempt");
-            return;
-        }
+        if (!a.life.leaveConnect()) return;
         if (rc != 0) {
-            if (rc == -5) {
+            if (rc == -13) { // SOFTETHER_ERR_PEER_CERT: peer was reached and rejected.
+                failed(a, str(R.string.tls_peer_rejected), false);
+            } else if (rc == -5) {
                 // AUTH_FAILED: wrong hub user, wrong auth type, or the server
                 // does not trust our certificate. Retrying cannot fix that.
-                fail(str(R.string.err_auth_hint, errText(rc),
-                        p.hub.trim(), p.user, authModeName(p.authMode)));
+                failed(a, str(R.string.err_auth_hint, errText(rc),
+                        p.hub.trim(), p.user, authModeName(p.authMode)), false);
             } else {
-                failRetry(str(R.string.err_connect_failed, errText(rc)));
+                failed(a, str(R.string.err_connect_failed, errText(rc)), true);
             }
             return;
         }
-        if (stopRequested) {
-            LogSink.i(TAG, "stop requested during connect, aborting");
-            shutdown(h, true);
-            return;
-        }
-
         // SoftEther's DHCP exchange runs inside the data loop (DISCOVER/REQUEST go
         // over the control channel, not through the tun), so the loop has to run
         // before we can learn the assigned address.
-        setState(STATE_CONNECTING, str(staticMode ? R.string.st_static_address : R.string.st_wait_dhcp));
-        loopThread = new Thread(() -> dataLoop(h), "se-loop");
-        loopThread.start();
+        a.post(() -> setState(STATE_CONNECTING, str(staticMode ? R.string.st_static_address : R.string.st_wait_dhcp)));
+        if (!a.life.acquire()) return;
+        new Thread(() -> {
+            try {
+                int result = SeNative.runDataLoop(h);
+                failed(a, str(R.string.st_interrupted, result), true);
+            } catch (RuntimeException | LinkageError e) { failed(a, e.toString(), true); }
+            finally { a.life.release(); }
+        }, "se-loop").start();
 
         int ip = 0;
         int dhcpWait = staticMode ? 15 : 100; // static: just give the adapter a moment
-        for (int i = 0; i < dhcpWait && !stopRequested; i++) {
-            if (!owns(h)) {
+        for (int i = 0; i < dhcpWait && a.life.active(); i++) {
+            if (!a.life.active()) {
                 LogSink.w(TAG, "client abandoned while waiting for the address");
                 return;
             }
@@ -544,12 +580,8 @@ public class SeVpnService extends VpnService {
             } catch (InterruptedException ignored) {
             }
         }
-        if (!owns(h)) {
+        if (!a.life.active()) {
             LogSink.w(TAG, "client abandoned before establishing the tunnel");
-            return;
-        }
-        if (stopRequested) {
-            LogSink.i(TAG, "stop requested while waiting for the address");
             return;
         }
         int gw = SeNative.getGatewayIp(h);
@@ -570,14 +602,14 @@ public class SeVpnService extends VpnService {
         String ipStr = ipString(ip);
         String gwStr = ipString(gw);
         int prefix = mask == 0 ? 32 : Integer.bitCount(mask);
-        LogSink.i(TAG, (staticMode ? "static: ip=" : "dhcp: ip=") + ipStr + "/" + prefix
+        LogSink.sec(TAG, (staticMode ? "static: ip=" : "dhcp: ip=") + ipStr + "/" + prefix
                 + " gw=" + gwStr + " mask=" + Integer.toHexString(mask));
         if (ip == 0) {
-            failRetry(str(staticMode ? R.string.err_no_static_ip : R.string.err_no_dhcp_ip));
+            failed(a, str(staticMode ? R.string.err_no_static_ip : R.string.err_no_dhcp_ip), true);
             return;
         }
 
-        setState(STATE_CONNECTING, str(R.string.st_tunnel, ipStr));
+        a.post(() -> setState(STATE_CONNECTING, str(R.string.st_tunnel, ipStr), true));
         Builder b = new Builder();
         b.setSession(p.name + " · " + p.hub);
         b.addAddress(ipStr, prefix);
@@ -589,25 +621,31 @@ public class SeVpnService extends VpnService {
         java.util.List<String> bad4 = new java.util.ArrayList<>();
         java.util.List<NetLists.Cidr> include4 = NetLists.parse(p.include4, bad4);
         java.util.List<NetLists.Cidr> exclude4 = NetLists.parse(p.exclude4, bad4);
-        for (String junk : bad4) {
-            LogSink.w(TAG, "routing: invalid entry dropped: '" + junk + "'");
+        if (!bad4.isEmpty() && ((p.routingMode == Profile.ROUTE_ONLY && hasBadRoute(p.include4))
+                || (p.routingMode == Profile.ROUTE_EXCEPT && hasBadRoute(p.exclude4)))) {
+            failed(a, str(R.string.err_establish_failed, "invalid IPv4 route"), false);
+            return;
         }
         if (p.routingMode == Profile.ROUTE_ONLY) {
             if (include4.isEmpty()) {
                 // defensive: the UI blocks an empty "only" list (TO-7); a
                 // profile edited by hand must still get a usable tunnel
-                LogSink.w(TAG, "route: only-list empty, falling back to " + ipStr + "/" + prefix);
-                b.addRoute(ipStr, prefix);
-                routed.add(ipStr + "/" + prefix);
+                LogSink.secW(TAG, "route: only-list empty, falling back to " + ipStr + "/" + prefix);
+                addRouteChecked(b, routed, ip, prefix);
             } else {
                 for (NetLists.Cidr c : include4) {
-                    b.addRoute(SeVpnService.ipString(c.network), c.prefix);
-                    routed.add(NetLists.fmt(c));
+                    if (!addRouteChecked(b, routed, c.network, c.prefix)) {
+                        failed(a, str(R.string.err_establish_failed, "route rejected: " + NetLists.fmt(c)), false);
+                        return;
+                    }
                 }
             }
         } else if (p.routingMode == Profile.ROUTE_EXCEPT && !exclude4.isEmpty()) {
             if (Build.VERSION.SDK_INT >= 33) {
-                b.addRoute("0.0.0.0", 0);
+                if (!addRouteChecked(b, routed, 0, 0)) {
+                    failed(a, str(R.string.err_establish_failed, "default route rejected"), false);
+                    return;
+                }
                 for (NetLists.Cidr c : exclude4) {
                     try {
                         b.excludeRoute(new android.net.IpPrefix(
@@ -615,7 +653,8 @@ public class SeVpnService extends VpnService {
                                 c.prefix));
                         routed.add("!" + NetLists.fmt(c));
                     } catch (Exception e) {
-                        LogSink.w(TAG, "excludeRoute(" + NetLists.fmt(c) + ") failed: " + e);
+                        failed(a, str(R.string.err_establish_failed, "excludeRoute: " + NetLists.fmt(c)), false);
+                        return;
                     }
                 }
             } else {
@@ -623,26 +662,31 @@ public class SeVpnService extends VpnService {
                 // 0.0.0.0/0 (TO-8), capped at NetLists.MAX_PREFIXES
                 java.util.List<NetLists.Cidr> comp = NetLists.complement(exclude4);
                 if (comp == null) {
-                    LogSink.w(TAG, "route: exclude list too large for prefix "
-                            + "subtraction (>" + NetLists.MAX_PREFIXES
-                            + " prefixes), falling back to full tunnel");
-                    comp = java.util.Collections.singletonList(new NetLists.Cidr(0, 0));
+                    failed(a, str(R.string.err_establish_failed, "route exclusion exceeds prefix limit"), false);
+                    return;
                 }
                 for (NetLists.Cidr c : comp) {
-                    b.addRoute(SeVpnService.ipString(c.network), c.prefix);
-                    routed.add(NetLists.fmt(c));
+                    if (!addRouteChecked(b, routed, c.network, c.prefix)) {
+                        failed(a, str(R.string.err_establish_failed, "route rejected: " + NetLists.fmt(c)), false);
+                        return;
+                    }
                 }
                 LogSink.i(TAG, "route: " + routed.size() + " prefixes from "
                         + exclude4.size() + " exclusions (no excludeRoute below API 33)");
             }
         } else {
-            b.addRoute("0.0.0.0", 0);
-            routed.add("0.0.0.0/0");
+            if (!addRouteChecked(b, routed, 0, 0)) {
+                failed(a, str(R.string.err_establish_failed, "0.0.0.0/0 rejected"), false);
+                return;
+            }
         }
-        sRoutes = routed;
-        sGw = gwStr;
-        sPrefix = prefix;
-        LogSink.i(TAG, "route: " + android.text.TextUtils.join(", ", routed)
+        if (routed.isEmpty()) {
+            // A tunnel without a single route silently protects nothing: say so
+            // instead of reporting a healthy session.
+            failed(a, str(R.string.err_establish_failed, "no usable route"), false);
+            return;
+        }
+        LogSink.sec(TAG, "route: " + android.text.TextUtils.join(", ", routed)
                 + " (mode " + Profile.routingModeName(p.routingMode) + ")");
 
         // DNS: explicit override > DHCP option > virtual gateway.
@@ -670,11 +714,11 @@ public class SeVpnService extends VpnService {
             try {
                 b.addDnsServer(server);
             } catch (Exception e) {
-                LogSink.w(TAG, "addDnsServer(" + server + ") failed: " + e);
+                LogSink.secW(TAG, "addDnsServer(" + server + ") failed: " + e);
             }
         }
         dns = dnsServers.isEmpty() ? "" : android.text.TextUtils.join(", ", dnsServers);
-        sDns = dns;
+        final String assignedDns = dns;
         // Builder.setMtu() only exists from API 21: on 4.x the tun keeps
         // the default MTU, so the engine is told 1500 (see Profile.mtu).
         if (Build.VERSION.SDK_INT >= 21) {
@@ -685,6 +729,10 @@ public class SeVpnService extends VpnService {
         // keep working; libsoftether protects its own sockets via
         // softether_set_android_protect -> VpnService.protect(fd).
         applyPerAppFilters(b, p);
+        if (sFilterFailed || sFilterDropped > 0) {
+            failed(a, str(R.string.err_establish_failed, "per-app filter not fully applied"), false);
+            return;
+        }
         b.setConfigureIntent(PendingIntent.getActivity(this, 0,
                 new Intent(this, MainActivity.class), piFlags()));
 
@@ -693,311 +741,67 @@ public class SeVpnService extends VpnService {
             t = b.establish();
         } catch (Exception e) {
             LogSink.e(TAG, "establish threw", e);
-            fail(str(R.string.err_establish_failed, String.valueOf(e)));
+            failed(a, str(R.string.err_establish_failed, String.valueOf(e)), false);
             return;
         }
         if (t == null) {
-            fail(str(R.string.err_no_permission));
+            failed(a, str(R.string.err_no_permission), false);
             return;
         }
-        tun = t;
-        if (p.routingMode == Profile.ROUTE_ONLY) {
-            schedulePlatformRouteCheck(true, p.include4);
-        }
-        sProfileName = p.name;
-        sInnerMac = p.innerMac;
+        a.tun = t;
         int rrc = SeNative.replaceTunFd(h, t.getFd());
         LogSink.i(TAG, "replace_tun_fd -> " + rrc);
         if (rrc != 0) {
-            fail(str(R.string.err_replace_fd, rrc));
+            failed(a, str(R.string.err_replace_fd, rrc), false);
             return;
         }
-        closeBootstrap();
-
-        reconnectAttempt = 0;
-        lastNetwork = null;   // pick it up on the next connectivity event
-        sIp = ipStr;
-        // the tunnel is up: what the user typed is now worth keeping
-        if (pending != null && sProfileId != null && sProfileId.equals(pending.id)) {
-            Profiles.save(this, pending);
-            if (pending.autoconnect) {
-                Profiles.setAutoconnect(this, pending.id);
-            }
-            sPending = null;
-            LogSink.i(TAG, "connected: profile " + pending.id + " saved");
-        }
-        setState(STATE_CONNECTED, dns.isEmpty()
-                ? str(R.string.st_connected, ipStr, gwStr)
-                : str(R.string.st_connected_dns, ipStr, gwStr, dns));
-
-        handler.postDelayed(ticker, 1000);
+        a.closeBootstrap();
+        a.post(() -> {
+            reconnectAttempt = 0; lastNetwork = null;
+            sIp = ipStr; sGw = gwStr; sDns = assignedDns; sPrefix = prefix; sRoutes = routed;
+            sInnerMac = p.innerMac; authenticatedPeer = p.tlsMode == Profile.TLS_NONE ? null : p;
+            if (p.routingMode == Profile.ROUTE_ONLY) schedulePlatformRouteCheck(a, true, p.include4);
+            setState(STATE_CONNECTED, assignedDns.isEmpty() ? str(R.string.st_connected, ipStr, gwStr)
+                    : str(R.string.st_connected_dns, ipStr, gwStr, assignedDns), true);
+            handler.postDelayed(ticker, 1000);
+        });
     }
 
-    private void dataLoop(long h) {
-        LogSink.i(TAG, "data loop start");
-        int rc = SeNative.runDataLoop(h);
-        LogSink.i(TAG, "data loop end rc=" + rc);
-        if (stopRequested) {
-            return;
-        }
-        // The loop is gone: this client is dead, so release it and back off.
-        setState(STATE_ERROR, str(R.string.st_interrupted, rc));
-        reconnect("data loop end rc=" + rc);
-    }
-
-    // ------------------------------------------------------------ reconnect
-
-    /** 1, 2, 5, 10, 30, 60 s, then forever every 60 s. */
     private static final int[] BACKOFF_SEC = {1, 2, 5, 10, 30, 60};
-
-    private int reconnectAttempt = 0;
-
-    private final Runnable reconnectTask = new Runnable() {
-        @Override
-        public void run() {
-            if (stopRequested || !autoRestart) {
-                return;
-            }
-            LogSink.i(TAG, "reconnect attempt " + (reconnectAttempt + 1));
-            long h = handle;
-            if (h != 0) {
-                shutdown(h, false);
-            }
-            ensureConnecting();
-        }
-    };
-
-    /**
-     * One policy for every unexpected drop: config errors do not come here.
-     * The user's "Disconnect" cancels the pending attempt.
-     */
-    private boolean reconnect(String reason) {
-        sReconnectsTotal++;
-        Profile p = Profiles.load(this, sProfileId == null || sProfileId.isEmpty()
-                ? Profiles.activeId(this) : sProfileId);
-        if (stopRequested || !autoRestart || !p.reconnect) {
-            LogSink.i(TAG, "no reconnect (" + reason + "): stop=" + stopRequested
-                    + " auto=" + autoRestart + " pref=" + p.reconnect);
-            return false;
-        }
-        int idx = Math.min(reconnectAttempt, BACKOFF_SEC.length - 1);
-        int delay = BACKOFF_SEC[idx];
-        reconnectAttempt++;
-        LogSink.i(TAG, "reconnect in " + delay + " s (" + reason + ")");
-        setState(STATE_RECONNECTING, str(R.string.st_reconnecting, delay));
-        updateNotification();
-        handler.removeCallbacks(reconnectTask);
-        handler.postDelayed(reconnectTask, delay * 1000L);
-        return true;
-    }
-
-    private void cancelReconnect() {
-        handler.removeCallbacks(reconnectTask);
-        reconnectAttempt = 0;
-    }
-
-    /**
-     * Recover a dead channel the way a manual Disconnect + Connect does: the hub
-     * keeps a session it no longer feeds, and only a new one starts getting
-     * traffic again. The inner MAC stays as it is - the neighbours' ARP entries
-     * are the very thing the stable MAC exists for (T8/TO-16).
-     */
-    private void healDeadChannel() {
-        sDeadChannelHealsTotal++;
-        sDeadChannelLastAt = System.currentTimeMillis();
-        LogSink.e(TAG, "dead channel: no inbound byte for " + (deadChannel.windowMs() / 1000)
-                + " s while CONNECTED, reconnect " + deadChannel.heals()
-                + "/" + deadChannel.maxHeals());
-        long h = handle;
-        if (h != 0) {
-            requestStopIfOwned();
-            shutdown(h, false);
-        }
-        reconnectAttempt = 0;   // the user is waiting: first attempt without backoff
-        if (!reconnect("dead channel")) {
-            // Reconnect is switched off for this profile or the user asked to
-            // stop: never leave a shut-down client behind a "CONNECTED" label.
-            failDeadChannel();
+    private final Runnable reconnectTask = () -> { retryDue = true; advance(); };
+    private void failed(Attempt a, String message, boolean retry) { a.post(() -> end(a, message, retry)); }
+    private void end(Attempt a, String reason, boolean retry) {
+        if (a == null || slot != a || !a.life.active()) return;
+        retire();
+        sIp = sGw = sDns = ""; sPrefix = 0; sRoutes = java.util.Collections.emptyList();
+        if (retry && a.profile.reconnect) {
+            sReconnectsTotal++; retryDue = false;
+            int delay = BACKOFF_SEC[Math.min(reconnectAttempt++, BACKOFF_SEC.length - 1)];
+            setState(STATE_RECONNECTING, str(R.string.st_reconnecting, delay));
+            handler.postDelayed(reconnectTask, delay * 1000L);
+        } else {
+            wanted = null; clearSnapshot(); setState(STATE_ERROR, reason, true);
         }
     }
-
-    /** The recoveries did not stick: say it plainly instead of looping forever. */
-    private void failDeadChannel() {
-        sDeadChannelGiveupsTotal++;
-        sDeadChannelLastAt = System.currentTimeMillis();
-        LogSink.e(TAG, "dead channel: giving up (budget of " + deadChannel.maxHeals()
-                + " reconnect(s) is spent, or reconnects are switched off)");
-        fail(str(R.string.st_dead_channel));
-    }
-
-
-    private void fail(String reason) {
-        LogSink.e(TAG, "FAIL: " + reason);
-        setState(STATE_ERROR, reason);
-        long h = handle;
-        shutdown(h, false);
-        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        if (nm != null) {
-            nm.notify(NOTIF_ID, buildNotification(str(R.string.notif_error, reason)));
-        }
-        // keep the service (foreground) so the message stays visible; user can retry
-    }
-
-    /**
-     * A network-ish failure (DNS, connect, DHCP, fd swap): report it and let the
-     * backoff retry. Configuration errors use {@link #fail} instead - retrying a
-     * typo in the server name forever would only hide it.
-     */
-    private void failRetry(String reason) {
-        LogSink.e(TAG, "FAIL (retry scheduled): " + reason);
-        setState(STATE_ERROR, reason);
-        long h = handle;
-        if (h != 0) {
-            shutdown(h, false);
-        }
-        reconnect("failed: " + reason);
-    }
-
-    // ------------------------------------------------------------- disconnect
-
     private void disconnectAsync() {
-        stopRequested = true;
-        autoRestart = false;
-        cancelReconnect();
-        setState(STATE_DISCONNECTING, str(R.string.st_disconnecting));
-        long h = handle;
-        if (h != 0 && owns(h)) {
-            SeNative.requestStop(h);
-        }
-        new Thread(() -> shutdown(h, true), "se-stop").start();
+        stopping = true; wanted = null; retryDue = false; handler.removeCallbacks(reconnectTask);
+        setState(STATE_DISCONNECTING, str(R.string.st_disconnecting)); retire(); advance();
     }
-
-    /** Makes h the live client; the connect thread owns it from here. */
-    private void publish(long h) {
-        synchronized (hLock) {
-            handle = h;
-        }
+    private void retire() {
+        handler.removeCallbacks(ticker); handler.removeCallbacks(connectWatchdog);
+        Attempt a = slot;
+        if (a == null || !a.life.retire()) return;
+        new Thread(() -> {
+            try { long h = a.handle; if (h != 0) SeNative.requestStop(h); }
+            finally { a.life.stopped(); }
+        }, "se-stop").start();
     }
-
-    /** True while h is still the live client this service owns. */
-    private boolean owns(long h) {
-        synchronized (hLock) {
-            return h != 0 && handle == h;
-        }
-    }
-
-    /** Signals the live client to stop, if there is one. */
-    private void requestStopIfOwned() {
-        synchronized (hLock) {
-            if (handle != 0) {
-                SeNative.requestStop(handle);
-            }
-        }
-    }
-
-    private synchronized void shutdown(long h0, boolean userInitiated) {
-        long h = h0;
-        boolean mine;
-        synchronized (hLock) {
-            if (h == 0) {
-                h = handle;                 // caller did not capture it
-            }
-            // Claim the handle: from here it belongs to this call only, so a
-            // second shutdown - or a late fail() on the connect thread - can no
-            // longer reach into a client that was already destroyed. That race
-            // showed up as a hard SIGSEGV in softether_request_stop.
-            mine = h != 0 && handle == h;
-            if (mine) {
-                handle = 0;
-            }
-        }
-        LogSink.i(TAG, "shutdown handle=" + h + " user=" + userInitiated
-                + (mine ? "" : " (not owned)"));
-        if (mine) {
-            // idempotent: some paths (onDestroy, fail) get here without it
-            SeNative.requestStop(h);
-        }
-        Thread lt = loopThread;
-        boolean loopStopped = true;
-        if (lt != null && lt != Thread.currentThread()) {
-            try {
-                lt.join(10000);
-            } catch (InterruptedException ignored) {
-            }
-            loopStopped = !lt.isAlive();
-            loopThread = null;
-        }
-        Thread ct = connectThread;
-        boolean connectStopped = true;
-        if (ct != null && ct != Thread.currentThread()) {
-            try {
-                ct.join(5000);
-            } catch (InterruptedException ignored) {
-            }
-            connectStopped = !ct.isAlive();
-            connectThread = null;
-        }
-        if (mine && h != 0 && !loopStopped) {
-            // The data loop is still inside the library (a blocked socket read
-            // does not obey requestStop at once). Destroying the client under a
-            // live loop is a use-after-free: observed as SIGSEGV in
-            // libsoftether on the loop thread right after a long transfer. Leak
-            // the client instead - the process is the one that owns it.
-            LogSink.w(TAG, "data loop still alive after 10 s: client leaked, not destroyed");
-        } else if (mine && h != 0 && !connectStopped) {
-            // Same story as the loop above: a connect() still blocked inside the
-            // library must not see its client freed under it.
-            LogSink.w(TAG, "connect still running after 5 s: client leaked, not destroyed");
-        } else if (mine && h != 0) {
-            try {
-                SeNative.disconnect(h);
-            } catch (Throwable t) {
-                LogSink.e(TAG, "disconnect failed", t);
-            }
-            try {
-                SeNative.destroy(h);
-            } catch (Throwable t) {
-                LogSink.e(TAG, "destroy failed", t);
-            }
-        }
-        closeBootstrap();
-        ParcelFileDescriptor t = tun;
-        tun = null;
-        if (t != null) {
-            try {
-                t.close();
-            } catch (Exception ignored) {
-            }
-        }
-        handler.removeCallbacks(ticker);
-        sRx = 0;
-        sTx = 0;
-        sRxSpeed = 0;
-        sTxSpeed = 0;
-        speedAt = 0;
-        speedRxBase = -1;
-        speedTxBase = -1;
-        sIp = "";
-        lastNativeState = -1;
-        if (userInitiated) {
-            sProfileId = "";
-            setState(STATE_IDLE, str(R.string.detail_idle));
-            stopForeground(true);
-            stopSelf();
-        }
-    }
-
-    private void closeBootstrap() {
-        ParcelFileDescriptor[] p = bootstrap;
-        bootstrap = null;
-        if (p != null) {
-            for (ParcelFileDescriptor fd : p) {
-                try {
-                    fd.close();
-                } catch (Exception ignored) {
-                }
-            }
-        }
+    private void clearSnapshot() {
+        sIp = sGw = sDns = sProfileId = sProfileName = sInnerMac = "";
+        authenticatedPeer = null;
+        sPrefix = 0; sRoutes = java.util.Collections.emptyList();
+        sRx = sTx = sRxSpeed = sTxSpeed = speedAt = 0;
+        speedRxBase = speedTxBase = -1; lastNativeState = -1;
     }
 
     // ------------------------------------------------------------- status/UI
@@ -1007,12 +811,13 @@ public class SeVpnService extends VpnService {
      * a default route on top of the ones we asked for. Look at the kernel table
      * twice (immediately and after a few seconds) and remember the verdict.
      */
-    private void schedulePlatformRouteCheck(final boolean splitRequested, final String splitNet) {
+    private void schedulePlatformRouteCheck(Attempt a, final boolean splitRequested, final String splitNet) {
         if (!splitRequested) {
             return;
         }
         android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
         Runnable check = () -> {
+            if (slot != a || !a.life.active()) return;
             try {
                 boolean forced = PlatformNotes.kernelRoutesEverything(this, splitNet);
                 boolean known = PlatformNotes.forcesFullTunnel(this);
@@ -1032,6 +837,15 @@ public class SeVpnService extends VpnService {
     }
 
     private static void setState(int state, String detail) {
+        setState(state, detail, false);
+    }
+
+    /**
+     * @param sensitive the detail carries an address, a hub or a login: written
+     *                  with the {@code @>} marker so the export masks it first
+     *                  and verifies it afterwards (LOG-7)
+     */
+    private static void setState(int state, String detail, boolean sensitive) {
         if (state == STATE_ERROR) {
             sErrorsTotal++;
         }
@@ -1043,14 +857,21 @@ public class SeVpnService extends VpnService {
         }
         sState = state;
         sDetail = detail;
-        LogSink.i(TAG, "state=" + stateName(state) + " :: " + detail);
+        if (sensitive) {
+            LogSink.sec(TAG, "state=" + stateName(state) + " :: " + detail);
+        } else {
+            LogSink.i(TAG, "state=" + stateName(state) + " :: " + detail);
+        }
         SeVpnService inst = sInstance;
         if (inst != null) {
             // one broadcast per state change: the tile and the widget just
             // re-render from the static snapshot (QSW-1)
             try {
                 inst.sendBroadcast(new Intent(ACTION_STATE_CHANGED)
-                        .setPackage(inst.getPackageName()));
+                        .setPackage(inst.getPackageName())
+                        // PAR-15: the warning line listens for this too
+                        .putExtra("filterDropped", sFilterDropped)
+                        .putExtra("filterTotal", sFilterTotal));
             } catch (Throwable t) {
                 LogSink.w(TAG, "state broadcast failed: " + t);
             }
@@ -1064,10 +885,9 @@ public class SeVpnService extends VpnService {
     private final Runnable ticker = new Runnable() {
         @Override
         public void run() {
-            long h = handle;
-            if (h == 0 || stopRequested || !owns(h)) {
-                return;
-            }
+            Attempt a = slot;
+            if (a == null || !a.life.acquire()) return;
+            long h = a.handle;
             try {
                 long[] st = SeNative.getStats(h);
                 if (st != null && st.length >= 4) {
@@ -1086,7 +906,7 @@ public class SeVpnService extends VpnService {
                     if (ps != lastPktsSent || pr != lastPktsRecv) {
                         lastPktsSent = ps;
                         lastPktsRecv = pr;
-                        LogSink.i(TAG, "stats: bytes_sent=" + st[0] + " bytes_recv=" + st[1]
+                        LogSink.d(TAG, "stats: bytes_sent=" + st[0] + " bytes_recv=" + st[1]
                                 + " pkts_sent=" + ps + " pkts_recv=" + pr);
                     }
                 }
@@ -1100,13 +920,15 @@ public class SeVpnService extends VpnService {
                 int act = deadChannel.observe(SystemClock.elapsedRealtime(),
                         sState == STATE_CONNECTED, sRx);
                 if (act == DeadChannelWatchdog.HEAL) {
-                    healDeadChannel();
+                    sDeadChannelHealsTotal++; sDeadChannelLastAt = System.currentTimeMillis();
+                    failed(a, str(R.string.st_dead_channel), true);
                 } else if (act == DeadChannelWatchdog.GIVE_UP) {
-                    failDeadChannel();
+                    sDeadChannelGiveupsTotal++; sDeadChannelLastAt = System.currentTimeMillis();
+                    failed(a, str(R.string.st_dead_channel), false);
                 }
             } catch (Throwable t) {
                 LogSink.e(TAG, "ticker", t);
-            }
+            } finally { a.life.release(); }
             updateNotification();
             handler.postDelayed(this, 2000);
         }
@@ -1157,20 +979,19 @@ public class SeVpnService extends VpnService {
      * VPN apps qualify for {@code systemExempted}; everything older keeps the
      * plain two-argument call, and a failure never kills the tunnel.
      */
-    private void startVpnForeground(Notification n) {
-        foreground = true;
-        if (Build.VERSION.SDK_INT >= 34) {
-            try {
-                startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED);
-                return;
-            } catch (Throwable t) {
-                LogSink.w(TAG, "startForeground(systemExempted) failed: " + t);
-            }
-        }
+    private boolean startVpnForeground() {
         try {
-            startForeground(NOTIF_ID, n);
-        } catch (Throwable t) {
-            LogSink.w(TAG, "startForeground failed: " + t);
+            Notification n = buildNotification(str(R.string.notif_connecting));
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED);
+            } else {
+                startForeground(NOTIF_ID, n);
+            }
+            foreground = true;
+            return true;
+        } catch (RuntimeException e) {
+            LogSink.e(TAG, "Foreground promotion failed", e);
+            return false;
         }
     }
 
@@ -1198,8 +1019,20 @@ public class SeVpnService extends VpnService {
             return;
         }
         String text = sDetail;
+        if (sFilterFailed) {
+            // B4: the whole filter was refused - not the same as a few
+            // packages the system could not see
+            text = text + " · app filter not applied";
+        } else if (sFilterDropped > 0) {
+            // PAR-15: the tunnel is up, but the app filter is not what the
+            // profile says - English, a technical tail like "rc="
+            text = text + " · app filter incomplete";
+        }
+        if (sState == STATE_CONNECTED && authenticatedPeer == null) {
+            text = text + " · " + str(R.string.val_not_verified);
+        }
         if (sState == STATE_CONNECTED) {
-            text = sDetail + " · ↓" + fmt(sRx) + " ↑" + fmt(sTx);
+            text = text + " · ↓" + fmt(sRx) + " ↑" + fmt(sTx);
         }
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (nm != null) {
@@ -1209,7 +1042,8 @@ public class SeVpnService extends VpnService {
 
     /** Called from the native event callback (any thread). */
     static void onNativeEvent(int event, int state) {
-        sLastProgress = System.currentTimeMillis();
+        Attempt a = worker.get();
+        if (a != null && a == slot && a.life.active()) a.progress = SystemClock.elapsedRealtime();
         LogSink.i(TAG, "event=" + event + " state=" + nativeStateName(state));
     }
 
@@ -1251,7 +1085,7 @@ public class SeVpnService extends VpnService {
     private void applyInnerMac(long h, Profile p) {
         if (p.randomMacPerConnect) {
             SeNative.setInnerMac(h, null);   // null = engine randomizes
-            LogSink.i(TAG, "mac: random per connect");
+            LogSink.sec(TAG, "mac: random per connect");
             return;
         }
         byte[] mac = Profile.macToBytes(p.innerMac);
@@ -1260,12 +1094,13 @@ public class SeVpnService extends VpnService {
             p.innerMac = Profile.macToString(mac);
             // The unsaved form (pending) carries the MAC to the post-success
             // save; a stored profile gets it right away so a reconnect keeps it.
-            if (p != sPending && p.id != null && !p.id.isEmpty()) {
-                Profiles.save(this, p);
+            synchronized (Profiles.class) {
+                if (Profiles.revision(this, p.id) == wantedRevision && Profiles.ids(this).contains(p.id)
+                        && Profiles.save(this, p)) wantedRevision = Profiles.revision(this, p.id);
             }
-            LogSink.i(TAG, "mac: generated " + p.innerMac + " (stable, saved to profile)");
+            LogSink.sec(TAG, "mac: generated " + p.innerMac + " (stable, saved to profile)");
         } else {
-            LogSink.i(TAG, "mac: stable " + p.innerMac);
+            LogSink.sec(TAG, "mac: stable " + p.innerMac);
         }
         SeNative.setInnerMac(h, mac);
     }
@@ -1276,12 +1111,31 @@ public class SeVpnService extends VpnService {
      * minus our package. Unknown packages are dropped here as well: the picker
      * cleans on open, but a stale entry in the prefs would make
      * addAllowedApplication throw and kill the connect.
+     *
+     * <p>PAR-15: whatever did not make it into the filter is counted, and the
+     * count travels to the status card and the notification. A tunnel whose
+     * filter silently did not apply is worse than no tunnel: the user believes
+     * one app is excluded while everything goes through.
      */
+    private static boolean hasBadRoute(String text) {
+        java.util.List<String> bad = new java.util.ArrayList<>();
+        NetLists.parse(text, bad);
+        return !bad.isEmpty();
+    }
+
     private void applyPerAppFilters(Builder b, Profile p) {
-        if (Build.VERSION.SDK_INT < 21 || p.appMode == Profile.APP_OFF) {
+        sFilterDropped = 0;
+        sFilterTotal = 0;
+        sFilterFailed = false;
+        if (p.appMode == Profile.APP_OFF) return;
+        if (Build.VERSION.SDK_INT < 21) {
+            sFilterFailed = true;
             return;
         }
         android.content.pm.PackageManager pm = getPackageManager();
+        java.util.List<String> saved = splitPackages(
+                p.appMode == Profile.APP_ALLOW ? p.appsAllow : p.appsBlock);
+        sFilterTotal = saved.size();
         java.util.List<String> allow = installedOnly(splitPackages(p.appsAllow), pm);
         java.util.List<String> block = installedOnly(splitPackages(p.appsBlock), pm);
         try {
@@ -1302,10 +1156,16 @@ public class SeVpnService extends VpnService {
                 LogSink.i(TAG, "per-app: block " + block.size()
                         + " (self always stays inside, PAR-4)");
             }
+            sFilterDropped = Math.max(0, sFilterTotal
+                    - (p.appMode == Profile.APP_ALLOW ? allow.size() : block.size()));
         } catch (Exception e) {
-            // never kill the tunnel over a filter: fall back to "no filter",
-            // the user sees the warning in the log
-            LogSink.w(TAG, "per-app filter failed, continuing without: " + e);
+            // The caller discards the partially configured Builder.
+            sFilterDropped = sFilterTotal;
+            sFilterFailed = true;
+            LogSink.w(TAG, "per-app filter failed: " + e);
+        }
+        if (sFilterDropped > 0) {
+            LogSink.i(TAG, "per-app: dropped " + sFilterDropped + " of " + sFilterTotal);
         }
     }
 
@@ -1354,6 +1214,38 @@ public class SeVpnService extends VpnService {
         }
     }
 
+    static String tlsModeName(int mode) {
+        switch (mode) {
+            case Profile.TLS_VERIFY: return "verify";
+            case Profile.TLS_PIN: return "pin";
+            default: return "off";
+        }
+    }
+
+    /** Mozilla CA bundle shipped in assets; cached, "" when missing. */
+    private String caBundlePem() {
+        String cached = sCaPem;
+        if (cached != null) {
+            return cached;
+        }
+        String pem = "";
+        try (java.io.InputStream in = getAssets().open("ca-bundle.pem")) {
+            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                bos.write(buf, 0, n);
+            }
+            pem = bos.toString("UTF-8");
+        } catch (Exception e) {
+            LogSink.w(TAG, "no CA bundle in assets: " + e);
+        }
+        sCaPem = pem;
+        return pem;
+    }
+
+    private static volatile String sCaPem;
+
     /** Reads a PEM file from app storage; null when missing or implausibly big. */
     private byte[] readPem(String path) {
         if (path == null || path.trim().isEmpty()) {
@@ -1382,11 +1274,39 @@ public class SeVpnService extends VpnService {
     }
 
     static String ipString(int hostOrderIp) {
-        if (hostOrderIp == 0) {
-            return "0.0.0.0";
+        return NetLists.ipText(hostOrderIp);
+    }
+
+    /** Network address of {@code ip/prefix} (host order); see {@link NetLists}. */
+    static int networkOf(int ip, int prefix) {
+        return NetLists.networkOf(ip, prefix);
+    }
+
+    /**
+     * {@code Builder.addRoute()} on the network address of the pair.
+     *
+     * <p>A3: from API 24 LinkAddress rejects host bits ("Bad address"), so a
+     * fallback route built from the assigned address (192.0.2.37/24) crashed
+     * the service on every reconnect. The address is masked first; /32 stays
+     * /32 and keeps all four octets.
+     *
+     * @return true when the route went in, false when the platform refused it
+     *         (logged, and the caller decides whether an empty set is fatal)
+     */
+    private boolean addRouteChecked(Builder b, java.util.List<String> routed, int ip, int prefix) {
+        int p = Math.max(0, Math.min(32, prefix));
+        String net = ipString(networkOf(ip, p));
+        try {
+            b.addRoute(net, p);
+            routed.add(net + "/" + p);
+            return true;
+        } catch (IllegalArgumentException e) {
+            LogSink.secW(TAG, "route " + net + "/" + p + " rejected by the platform: " + e);
+            return false;
+        } catch (Throwable t) {
+            LogSink.secW(TAG, "route " + net + "/" + p + " failed: " + t);
+            return false;
         }
-        return ((hostOrderIp >>> 24) & 0xFF) + "." + ((hostOrderIp >>> 16) & 0xFF) + "."
-                + ((hostOrderIp >>> 8) & 0xFF) + "." + (hostOrderIp & 0xFF);
     }
 
     /** "10.10.7.40" -> 0x0A0A0728 (host order); 0 if the text is not an IPv4 literal. */

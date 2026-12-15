@@ -22,17 +22,123 @@ final class WebPage {
     private WebPage() {
     }
 
+    /** "DHCP, 10.10.8.30/24" / "Static, …" / empty when nothing is known yet. */
+    private static String ipLine(Context c, Profile p) {
+        if (p.ipMode == Profile.IP_STATIC) {
+            String addr = p.staticIp == null ? "" : p.staticIp.trim();
+            return addr.isEmpty() ? "" : c.getString(R.string.val_static) + ", " + addr
+                    + "/" + prefixOf(p.staticMask);
+        }
+        boolean up = p.id.equals(SeVpnService.profileId()) && SeVpnService.sState == SeVpnService.STATE_CONNECTED;
+        if (!up || SeVpnService.sIp == null || SeVpnService.sIp.isEmpty()) {
+            return "";
+        }
+        int prefix = SeVpnService.sPrefix > 0 && SeVpnService.sPrefix <= 32
+                ? SeVpnService.sPrefix : 24;
+        return c.getString(R.string.val_dhcp) + ", " + SeVpnService.sIp + "/" + prefix;
+    }
+
+    private static String gwLine(Profile p) {
+        if (p.ipMode == Profile.IP_STATIC) {
+            return p.staticGw == null ? "" : p.staticGw.trim();
+        }
+        boolean up = p.id.equals(SeVpnService.profileId()) && SeVpnService.sState == SeVpnService.STATE_CONNECTED;
+        return up && SeVpnService.sGw != null ? SeVpnService.sGw : "";
+    }
+
+    private static int prefixOf(String mask) {
+        if (mask == null) {
+            return 24;
+        }
+        String[] parts = mask.trim().split("\\.");
+        if (parts.length != 4) {
+            return 24;
+        }
+        int bits = 0;
+        for (String part : parts) {
+            int b;
+            try {
+                b = Integer.parseInt(part);
+            } catch (NumberFormatException e) {
+                return 24;
+            }
+            if (b < 0 || b > 255) {
+                return 24;
+            }
+            for (int i = 7; i >= 0; i--) {
+                if ((b & (1 << i)) != 0) {
+                    bits++;
+                }
+            }
+        }
+        return bits == 0 ? 24 : bits;
+    }
+
+    /** One line per policy question, worded for the person, not for the log. */
+    private static String routesLine(Context c, Profile p) {
+        if (p.routingMode == Profile.ROUTE_ONLY) {
+            String list = p.include4 == null ? "" : p.include4.trim();
+            return list.isEmpty() ? c.getString(R.string.val_all_ipv4) : list;
+        }
+        if (p.routingMode == Profile.ROUTE_EXCEPT) {
+            String list = p.exclude4 == null ? "" : p.exclude4.trim();
+            return list.isEmpty() ? c.getString(R.string.val_all_ipv4)
+                    : c.getString(R.string.val_all_except, list);
+        }
+        String all = c.getString(R.string.val_all_ipv4);
+        return p.ipv6 ? all + c.getString(R.string.val_plus_ipv6) : all;
+    }
+
+    private static String appsLine(Context c, Profile p) {
+        boolean allow = p.appMode == Profile.APP_ALLOW;
+        boolean block = p.appMode == Profile.APP_BLOCK;
+        if (!allow && !block) {
+            return c.getString(R.string.val_no_filter);
+        }
+        java.util.List<String> pkgs = NetLists.splitPackages(allow ? p.appsAllow : p.appsBlock);
+        if (pkgs.isEmpty()) {
+            return c.getString(R.string.val_no_filter);
+        }
+        StringBuilder names = new StringBuilder();
+        int shown = 0;
+        for (String pkg : pkgs) {
+            if (shown >= 3) {
+                break;
+            }
+            if (names.length() > 0) {
+                names.append(", ");
+            }
+            names.append(appLabel(c, pkg));
+            shown++;
+        }
+        if (pkgs.size() > shown) {
+            names.append(c.getString(R.string.val_more, pkgs.size() - shown));
+        }
+        return block ? c.getString(R.string.val_all_except, names.toString()) : names.toString();
+    }
+
+    private static String appLabel(Context c, String pkg) {
+        try {
+            android.content.pm.PackageManager pm = c.getPackageManager();
+            return pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+        } catch (Throwable ignored) {
+            return pkg;
+        }
+    }
+
     static String render(Context c, Profile p, java.util.List<Profile> all, String pid,
                          boolean readOnly, String root, int secondsLeft,
-                         String ip, int port) {
+                         String ip, int port, boolean allowSecrets) {
         String tpl = readRaw(c, R.raw.web);
         Map<String, String> v = new LinkedHashMap<String, String>();
 
         // ---- chrome
         v.put("lang", LocaleHelper.current(c));
         v.put("title", c.getString(R.string.app_name));
-        v.put("state", stateShort(c, SeVpnService.sState));
-        v.put("state_num", String.valueOf(SeVpnService.sState));
+        int state = pid.equals(SeVpnService.profileId()) ? SeVpnService.sState : SeVpnService.STATE_IDLE;
+        v.put("state", stateShort(c, state));
+        v.put("state_num", String.valueOf(state));
+        v.put("revision", String.valueOf(p.storedRevision));
         v.put("left", String.valueOf(Math.max(0, secondsLeft)));
         v.put("clock", String.format(Locale.US, "%d:%02d",
                 Math.max(0, secondsLeft) / 60, Math.max(0, secondsLeft) % 60));
@@ -40,8 +146,25 @@ final class WebPage {
         v.put("lang_options", langOptions(c));
         v.put("profiles_options", profileOptions(all, pid));
         v.put("v_pid", esc(pid));
+        // the overview page: which profile is shown, and what it does
+        v.put("v_pname", esc(p.name));
+        v.put("home_profile_title", esc(c.getString(R.string.profile_label)) + ":");
+        v.put("home_sec_policy", esc(c.getString(R.string.home_sec_policy)));
+        v.put("home_routes", esc(routesLine(c, p)));
+        v.put("home_apps", esc(appsLine(c, p)));
+        v.put("home_ip", esc(ipLine(c, p)));
+        v.put("home_gw", esc(gwLine(p)));
+        v.put("home_hub", esc(p.hub == null ? "" : p.hub));
+        v.put("home_server", esc(p.server.trim().isEmpty() ? "" : p.server.trim() + ":" + p.port));
+        int required = p.tlsMode == Profile.TLS_PIN ? R.string.tls_pin_required
+                : p.tlsMode == Profile.TLS_VERIFY ? R.string.tls_ca_required : R.string.val_not_verified;
+        label(c, v, "tls_required", required);
         v.put("ro_num", readOnly ? "1" : "0");
         v.put("ro_banner", esc(c.getString(R.string.web_readonly_banner)));
+        // T3: the page may not carry the hub password / a client PEM unless the
+        // person at the device allowed it for this session.
+        v.put("sec_num", allowSecrets ? "1" : "0");
+        v.put("sec_banner", esc(c.getString(R.string.web_secrets_local)));
 
         // ---- labels
         label(c, v, "card_profile", R.string.card_profile);
@@ -76,7 +199,7 @@ final class WebPage {
         label(c, v, "ph_password", R.string.web_password_kept);
         label(c, v, "cb_half", R.string.cb_half);
         label(c, v, "cb_compress", R.string.cb_compress);
-        label(c, v, "cb_noudp", R.string.cb_noudp);
+        label(c, v, "cb_noudp", R.string.udp_unavailable);
         label(c, v, "cb_reconnect", R.string.cb_reconnect);
         label(c, v, "cb_autoconnect", R.string.cb_autoconnect);
         label(c, v, "cb_split", R.string.cb_split_phone);
@@ -95,6 +218,15 @@ final class WebPage {
         label(c, v, "btn_tunnel", R.string.btn_tunnel);
         label(c, v, "btn_show", R.string.btn_show);
         label(c, v, "btn_extended", R.string.btn_extended);
+        label(c, v, "action_edit", R.string.action_edit);
+        label(c, v, "row_ip", R.string.row_ip);
+        label(c, v, "row_gw", R.string.row_gw);
+        label(c, v, "row_routes", R.string.row_routes);
+        label(c, v, "row_apps", R.string.row_apps);
+        label(c, v, "row_server", R.string.row_server);
+        label(c, v, "row_hub", R.string.row_hub);
+        label(c, v, "val_static", R.string.val_static);
+        label(c, v, "val_dhcp", R.string.val_dhcp);
         label(c, v, "btn_settings", R.string.settings_title);
         label(c, v, "web_diag_hint", R.string.web_diag_hint);
         label(c, v, "diag_title", R.string.diag_title);
@@ -210,7 +342,7 @@ final class WebPage {
         v.put("sel_static", sel(p.ipMode == Profile.IP_STATIC));
         v.put("chk_half", chk(p.halfDuplex));
         v.put("chk_compress", chk(p.compress));
-        v.put("chk_noudp", chk(!p.udpAccel));
+
         v.put("chk_reconnect", chk(p.reconnect));
         v.put("chk_autoconnect", chk(p.autoconnect));
         v.put("chk_split", chk(p.splitTunnel));

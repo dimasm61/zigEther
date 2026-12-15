@@ -37,7 +37,6 @@ public class BootReceiver extends BroadcastReceiver {
         if (p == null) {
             return;
         }
-        SeVpnService.sProfileId = p.id;
         if (VpnService.prepare(ctx) != null) {
             // Consent dialog cannot be shown from a receiver; the user has to
             // open the app once after installing/revoking.
@@ -45,8 +44,7 @@ public class BootReceiver extends BroadcastReceiver {
             return;
         }
         try {
-            Intent svc = new Intent(ctx, SeVpnService.class)
-                    .setAction(SeVpnService.ACTION_CONNECT);
+            Intent svc = SeVpnService.connectIntent(ctx, p.id, p.storedRevision, null);
             // targetSdk >= 26: a background startService() throws on Android 8+
             if (android.os.Build.VERSION.SDK_INT >= 26) {
                 ctx.startForegroundService(svc);

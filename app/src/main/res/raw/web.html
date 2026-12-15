@@ -31,6 +31,9 @@ select{padding:6px}
 .r-prof select{flex:1 1 auto;min-width:0}
 #profcopy{padding:7px 14px;font-weight:bold;color:#B2EBF2}
 .r-status{padding-bottom:7px}
+.kv{display:flex;gap:8px;font-size:12px;line-height:1.35;padding:1px 0}
+.kv span{flex:none;width:72px;color:#78909C}
+.kv b{font-weight:normal;color:#CFD8DC;min-width:0;overflow-wrap:anywhere}
 .stat{flex:1;min-width:0;padding:0 8px;font-size:11px;color:#78909C;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stat b{color:#B2EBF2;font-weight:normal}
 /* Narrow phone screens (portrait): nothing is truncated - title, profile
@@ -43,10 +46,10 @@ select{padding:6px}
 /* ---- form-factor matrix: portrait phone (default) / landscape phone (TV
    geometry) / tablet. Wide modes are the portrait width +30% at most and
    never wider than the viewport. ---- */
-main{padding:150px 12px 20px;max-width:min(640px,100vw - 24px)}
+main{padding:150px 12px 20px;max-width:min(640px,100vw - 24px);margin:0 auto}
 /* wide modes: content width = the screen's HEIGHT +30% (that is the portrait
    width of the device in landscape), never wider than the viewport */
-body[data-mode=tablet] main,body[data-mode=phone-landscape] main{max-width:min(130vh,100vw - 24px)}
+body[data-mode=tablet] main,body[data-mode=phone-landscape] main{max-width:min(760px,100vw - 24px)}
 /* wide modes: fields go two-column like the TV form grid - but only in the
    cards that are plain label+field pairs; structured cards (diagnostics rows,
    benchmark, settings rows, the three-number watchdog row) stay vertical */
@@ -138,12 +141,38 @@ input[type=radio]{width:16px;height:16px;vertical-align:-2px;margin-right:6px;ac
 
 <main>
 <div class="card" id="ro" style="display:none;border-color:#FFD166;color:#FFD166;margin-bottom:10px">{{ro_banner}}</div>
+<div class="card" id="secnote" style="display:none;border-color:#FFD166;color:#FFD166;margin-bottom:10px">{{sec_banner}}</div>
 <form id="f" onsubmit="return false">
+  <input type="hidden" id="revision" name="revision" value="{{revision}}">
   <input type="hidden" id="profile" name="profile" value="{{v_pid}}">
   <input type="hidden" id="innerMac" name="innerMac" value="{{v_innermac}}">
 
-  <!-- ================= page: profile ================= -->
-  <section id="p-main">
+  <!-- ================= page: overview ================= -->
+  <section id="p-home">
+    <h2>{{home_profile_title}} {{v_pname}}</h2>
+    <div class="card">
+      <div class="sum" id="home_state">{{state}}</div>
+      <div class="det" id="home_detail"></div>
+    </div>
+    <div style="margin-top:10px">
+      <button class="pri" id="home_conn" style="width:100%;margin:0" type="button">{{btn_connect}}</button>
+    </div>
+    <div style="margin-top:6px">
+      <button id="home_edit" style="width:100%;margin:0" type="button">{{action_edit}} &#8250;</button>
+    </div>
+    <h2 style="margin-top:14px">{{home_sec_policy}}</h2>
+    <div class="card" id="homesum">
+      <div class="kv"><span>{{row_ip}}</span><b id="hi_ip">{{home_ip}}</b></div>
+      <div class="kv"><span>{{row_gw}}</span><b id="hi_gw">{{home_gw}}</b></div>
+      <div class="kv"><span>{{row_routes}}</span><b>{{home_routes}}</b></div>
+      <div class="kv"><span>{{row_apps}}</span><b>{{home_apps}}</b></div>
+      <div class="kv"><span>{{row_server}}</span><b>{{home_server}} (<span id="trust" data-required="{{tls_required}}">{{tls_required}}</span>)</b></div>
+      <div class="kv"><span>{{row_hub}}</span><b>{{home_hub}}</b></div>
+    </div>
+  </section>
+
+  <!-- ================= page: editor (one profile) ================= -->
+  <section id="p-main" class="hidden">
     <h2>{{card_profile}}</h2>
     <div class="card g2">
       <div class="fg">
@@ -253,7 +282,7 @@ input[type=radio]{width:16px;height:16px;vertical-align:-2px;margin-right:6px;ac
       <div class="fg wide">
         <label class="chk"><input type="checkbox" id="halfDuplex" name="halfDuplex"{{chk_half}}>{{cb_half}}</label>
         <label class="chk"><input type="checkbox" id="compress" name="compress"{{chk_compress}}>{{cb_compress}}</label>
-        <label class="chk"><input type="checkbox" id="noUdp" name="noUdp"{{chk_noudp}}>{{cb_noudp}}</label>
+        <label class="chk"><input type="checkbox" id="noUdp" disabled checked>{{cb_noudp}}</label>
         <label class="chk"><input type="checkbox" id="reconnect" name="reconnect"{{chk_reconnect}}>{{cb_reconnect}}</label>
         <label class="chk"><input type="checkbox" id="autoconnect" name="autoconnect"{{chk_autoconnect}}>{{cb_autoconnect}}</label>
       </div>
@@ -424,6 +453,7 @@ input[type=radio]{width:16px;height:16px;vertical-align:-2px;margin-right:6px;ac
 (function () {
   var ROOT = '{{root}}';
   var RO = {{ro_num}} === 1;
+  var SEC = {{sec_num}} === 1;
   var PROFILES = document.getElementById('prof');
   var STATE = {{state_num}};
   var L = {
@@ -447,6 +477,22 @@ input[type=radio]{width:16px;height:16px;vertical-align:-2px;margin-right:6px;ac
   };
 
   function $(id) { return document.getElementById(id); }
+
+  // T3: with SEC off the password and the client PEM never leave the device,
+  // so the fields are disabled here *and* the request is refused by the app.
+  (function lockSecrets() {
+    $('certFile').disabled = $('keyFile').disabled = true;
+    if (SEC) { return; }
+    var note = $('secnote');
+    if (note) { note.style.display = ''; }
+    var ids = ['pass', 'certFile', 'keyFile'];
+    for (var i = 0; i < ids.length; i++) {
+      var el = $(ids[i]);
+      if (el) { el.disabled = true; el.value = ''; }
+    }
+    var eye = $('eye');
+    if (eye) { eye.disabled = true; }
+  })();
   function enc(s) { return encodeURIComponent(s); }
   function fmt1(t, n) { return t.replace('%1$d', n).replace('%1$s', n); }
 
@@ -487,35 +533,49 @@ input[type=radio]{width:16px;height:16px;vertical-align:-2px;margin-right:6px;ac
   });
 
   // ---------- page switching (hash routing: works in old browsers) ----------
-  var PAGES = { '': 'p-main', 'tunnel': 'p-tunnel', 'ext': 'p-ext',
-                'diag': 'p-diag', 'set': 'p-set' };
+  var PAGES = { '': 'p-home', 'edit': 'p-main', 'tunnel': 'p-tunnel',
+                'ext': 'p-ext', 'diag': 'p-diag', 'set': 'p-set' };
   var history_ = [];
 
   function show(page) {
-    var names = ['p-main', 'p-tunnel', 'p-ext', 'p-diag', 'p-set'];
+    var names = ['p-home', 'p-main', 'p-tunnel', 'p-ext', 'p-diag', 'p-set'];
     for (var i = 0; i < names.length; i++) {
-      $(names[i]).className = (names[i] === page) ? '' : 'hidden';
+      var el = $(names[i]);
+      if (el) { el.className = (names[i] === page) ? '' : 'hidden'; }
     }
-    $('back').style.visibility = (page === 'p-main') ? 'hidden' : 'visible';
+    // the overview carries no editable field: Save/Delete belong to the editor,
+    // and connect/disconnect belongs to the page that shows the tunnel state
+    var editing = (page === 'p-main');
+    $('save').style.display = editing ? '' : 'none';
+    $('profdel').style.display = editing ? '' : 'none';
+    $('conn').style.display = (page === 'p-home' || page === 'p-main') ? 'none' : '';
+    $('back').style.visibility = (page === 'p-home') ? 'hidden' : 'visible';
     window.scrollTo(0, 0);
     fitHeader();
-    history_ = [page];
+
   }
 
   function go(page) { history_.push(page); show(page); }
 
   function back() {
+    if (history_[history_.length - 1] === 'p-main') {
+      $('f').reset(); applyAuth(); applyMode2(); extChanged();
+      $('blockIpv6').className = $('ipv6').checked ? 'wide' : 'hidden';
+    }
     if (history_.length > 1) { history_.pop(); show(history_[history_.length - 1]); }
-    else { show('p-main'); }
+    else { show('p-home'); }
   }
 
   function route() {
     var h = (location.hash || '').replace('#', '');
     var p = PAGES[h] || 'p-main';
+    history_ = p === 'p-home' ? [p] : ['p-home', p];
     show(p);
   }
 
   $('back').onclick = function () { back(); };
+  $('home_edit').onclick = function () { go('p-main'); };
+  $('home_conn').onclick = function () { $('conn').onclick(); };
   $('gotunnel').onclick = function () { go('p-tunnel'); };
   $('goext').onclick = function () { go('p-ext'); };
   $('godiag').onclick = function () { go('p-diag'); };
@@ -685,31 +745,17 @@ input[type=radio]{width:16px;height:16px;vertical-align:-2px;margin-right:6px;ac
     $('eye').innerHTML = (p.type === 'password') ? '&#128065;' : '&#128064;';
   };
 
-  // ---------- cert / key files: read as text, send as a normal field ----------
-  function readInto(fileInput, nameEl, textId) {
-    if (!fileInput.files || !fileInput.files[0]) { return; }
-    var f = fileInput.files[0];
-    nameEl.innerHTML = f.name;
-    if (!window.FileReader) { return; }
-    var r = new FileReader();
-    r.onload = function () { $(textId).value = r.result; };
-    r.readAsText(f);
-  }
-  $('certFile').onchange = function () { readInto(this, $('certName'), 'certPem'); };
-  $('keyFile').onchange = function () { readInto(this, $('keyName'), 'keyPem'); };
-
   // ---------- form -> urlencoded body ----------
   function formBody() {
     var f = $('f'), els = f.elements, out = [];
     for (var i = 0; i < els.length; i++) {
       var e = els[i];
-      if (!e.name) { continue; }
+      if (!e.name || e.name === 'keyPem' || e.name === 'certPem' ||
+          (e.name === 'password' && !SEC)) { continue; }
       if (e.type === 'radio') {
         if (e.checked) { out.push(enc(e.name) + '=' + enc(e.value)); }
       } else if (e.type === 'checkbox') {
         out.push(enc(e.name) + '=' + (e.checked ? 'on' : 'off'));
-      } else if (e.name === 'certPem' || e.name === 'keyPem') {
-        if (e.value) { out.push(enc(e.name) + '=' + enc(e.value)); }
       } else {
         out.push(enc(e.name) + '=' + enc(e.value));
       }
@@ -722,23 +768,35 @@ input[type=radio]{width:16px;height:16px;vertical-align:-2px;margin-right:6px;ac
     x.open('POST', ROOT + '/' + path, true);
     x.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
     x.onreadystatechange = function () {
-      if (x.readyState === 4) { if (cb) { cb(x.responseText); } }
+      if (x.readyState === 4) { if (cb) { cb(x.responseText, x.status); } }
     };
     x.send(body || '');
   }
 
+  var pending = false, connecting = false;
   function busy(on) {
-    var ids = ['save', 'conn', 'finish'];
-    for (var i = 0; i < ids.length; i++) { $(ids[i]).disabled = on; }
+    var ids = ['save', 'conn', 'home_conn', 'prof', 'profdel', 'profadd', 'profcopy', 'back', 'finish'];
+    for (var i = 0; i < ids.length; i++) { $(ids[i]).disabled = on || (RO && ids[i] !== 'finish' && ids[i] !== 'back'); }
   }
-
+  function target() {
+    return 'profile=' + enc($('profile').value) + '&revision=' + enc($('revision').value);
+  }
+  function transact(path, body, success, refused) {
+    if (pending || RO) { return; }
+    pending = true; busy(true);
+    post(path, body, function (txt, status) {
+      var o = null; try { o = JSON.parse(txt); } catch (e) { }
+      pending = false; busy(connecting);
+      if (!(status >= 200 && status < 300 && o && o.ok === true)) {
+        if (refused && refused(o, status)) { return; }
+        alert(o && o.err || L.errSave); return;
+      }
+      success(o);
+    });
+  }
   $('save').onclick = function () {
-    var b = $('save'); b.disabled = true;
-    post('save', formBody(), function (t) {
-      b.disabled = false;
-      var o = null; try { o = JSON.parse(t); } catch (e) { }
-      if (o && o.ok === false && o.err) { alert(o.err); return; }
-      flash(o && o.warn ? o.warn : L.saved);
+    transact('save', formBody(), function (o) {
+      alert(o.warn || L.saved); reloadPage({id: $('profile').value});
     });
   };
 
@@ -751,18 +809,13 @@ input[type=radio]{width:16px;height:16px;vertical-align:-2px;margin-right:6px;ac
   // ---------- connect / disconnect ----------
   $('conn').onclick = function () {
     var isOff = $('conn').getAttribute('data-on') !== '1';
-    busy(true);
-    var done = function (txt) {
-      var o = null;
-      try { o = JSON.parse(txt); } catch (e) { }
-      if (o && !o.ok && o.err) { alert(o.err); busy(false); }
-      // on success stay locked: the state poll unlocks once CONNECTING is over
-      poll();
-    };
-    if (isOff) { post('connect', formBody(), done); }
-    else { post('disconnect', '', done); }
-    // safety net: never leave the bar dead (the state poll re-enables earlier)
-    setTimeout(function () { busy(false); }, 10000);
+    var body = target(); // preserve the displayed revision across confirmation
+    function sent() { history_ = ['p-home']; show('p-home'); poll(); }
+    transact(isOff ? 'connect' : 'disconnect', body, sent, function (o, status) {
+      if (!isOff || status !== 409 || !o || !o.replace) { return false; }
+      if (confirm(o.err)) { transact('connect', body + '&replace=' + enc(o.replace), sent); }
+      return true;
+    });
   };
 
   // ---------- finish ----------
@@ -790,15 +843,38 @@ input[type=radio]{width:16px;height:16px;vertical-align:-2px;margin-right:6px;ac
       : s === 1 ? L.wait : L.off;
     p.title = detail || '';
     var d = $('det');
-    if (d) { d.innerHTML = detail ? detail : ''; }
+    // the address and the gateway are in the profile card: this line keeps
+    // only what the state has to say (errors, hints, progress)
+    if (d) { d.innerHTML = (s !== 2 && detail) ? detail : ''; }
     var on = (s === 2 || s === 1 || s === 5);
     $('conn').setAttribute('data-on', on ? '1' : '0');
     $('conn').innerHTML = on ? '{{btn_disconnect}}' : '{{btn_connect}}';
+    var hc = $('home_conn');
+    if (hc) {
+      hc.setAttribute('data-on', on ? '1' : '0');
+      hc.innerHTML = on ? '{{btn_disconnect}}' : '{{btn_connect}}';
+    }
+    var hs = $('home_state');
+    if (hs) { hs.innerHTML = p.innerHTML; }
+    var hd = $('home_detail');
+    // the address and the gateway are in the profile card below: this line
+    // only carries what the state itself has to say (errors, hints, progress)
+    if (hd) { hd.innerHTML = (s !== 2 && detail) ? detail : ''; }
   }
 
   function setStat(o) {
+    var trust = $('trust');
+    trust.textContent = o.s === 2 && o.trustId === $('profile').value && o.verifiedLabel
+      ? o.verifiedLabel : trust.getAttribute('data-required');
+    var hip = $('hi_ip'), hgw = $('hi_gw');
+    if (hip) {
+      hip.innerHTML = o.ip
+        ? (o.ipmode === 1 ? '{{val_static}}' : '{{val_dhcp}}') + ', ' + o.ip
+          + (o.prefix ? '/' + o.prefix : '')
+        : '';
+    }
+    if (hgw) { hgw.innerHTML = o.gw ? o.gw : ''; }
     var parts = [];
-    if (o.ip) { parts.push('<b>' + o.ip + '</b>'); }
     if (o.s === 2) {
       if (o.rxs >= 1000 || o.txs >= 1000) {
         parts.push('\u2193 ' + fmtBits(o.rxs) + ' \u2191 ' + fmtBits(o.txs));
@@ -815,11 +891,14 @@ input[type=radio]{width:16px;height:16px;vertical-align:-2px;margin-right:6px;ac
       if (x.readyState !== 4) { return; }
       if (x.status !== 200) { finishOverlay(); return; }
       var o = null; try { o = JSON.parse(x.responseText); } catch (e) { return; }
+      if (!o || typeof o.s !== 'number') { return; }
+      if (o.liveId !== $('profile').value) { o.s = 0; o.detail = ''; }
+      if (o.s !== 2) { o.ip = ''; o.gw = ''; }
       setPill(o.s, o.detail);
       setStat(o);
       if (o.readonly && !RO) { location.reload(); }
       if (o.left !== undefined) { tick(o.left); }
-      busy(o.s === 1);
+      connecting = o.s === 1; busy(pending || connecting);
     };
     x.send();
   }
@@ -842,33 +921,19 @@ input[type=radio]{width:16px;height:16px;vertical-align:-2px;margin-right:6px;ac
   setInterval(function () { if (left > 0) { left--; tick(); } }, 1000);
 
   // ---------- profiles ----------
+  function reloadPage(o) { location.href = ROOT + '/' + (o.id ? '?profile=' + enc(o.id) : ''); }
   if (PROFILES) {
     PROFILES.onchange = function () {
-      post('profile', 'profile=' + enc(this.value), function () { location.reload(); });
+      var id = this.value; this.value = $('profile').value;
+      transact('profile', target() + '&select=' + enc(id), reloadPage);
     };
   }
-  $('profadd').onclick = function () {
-    post('newprofile', '', function (t) {
-      var o = null; try { o = JSON.parse(t); } catch (e) { }
-      if (o && o.ok === false) { alert(o.err); return; }
-      location.reload();
-    });
-  };
-  $('profcopy').onclick = function () {
-    if (!PROFILES) { return; }
-    post('dupprofile', 'profile=' + enc(PROFILES.value), function (t) {
-      var o = null; try { o = JSON.parse(t); } catch (e) { }
-      if (o && o.ok === false) { alert(o.err); return; }
-      location.reload();   // the copy becomes active, like the native Duplicate
-    });
-  };
+  $('profadd').onclick = function () { transact('newprofile', target(), reloadPage); };
+  $('profcopy').onclick = function () { transact('dupprofile', target(), reloadPage); };
   $('profdel').onclick = function () {
-    if (!PROFILES || !confirm('{{btn_profile_delete}} ' + PROFILES.value + '?')) { return; }
-    post('delprofile', 'profile=' + enc(PROFILES.value), function (t) {
-      var o = null; try { o = JSON.parse(t); } catch (e) { }
-      if (o && o.ok === false) { alert(o.err); return; }
-      location.reload();
-    });
+    if (confirm('{{btn_profile_delete}} ' + $('profile').value + '?')) {
+      transact('delprofile', target(), reloadPage);
+    }
   };
 
   // ---------- read-only: an agent owns the client right now ----------

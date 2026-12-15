@@ -8,6 +8,7 @@ android {
 
     defaultConfig {
         applicationId 'io.github.dimasm61.zigether'
+        testInstrumentationRunner 'io.github.dimasm61.zigether.ReauditRunner'
         // CI release builds pass these explicitly (tag -> version); local builds
         // fall back to 0.1/1 so dev installs stay stable.
         versionCode project.hasProperty('versionCode') ? (project.property('versionCode') as int) : 1
@@ -46,6 +47,7 @@ android {
 
     buildTypes {
         debug {
+            if (project.hasProperty('reauditBench')) applicationIdSuffix '.reaudit'
             // no extra id suffix: the flavor already decides the package
             // (modern keeps the store id so profiles survive upgrades)
         }

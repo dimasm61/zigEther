@@ -78,7 +78,7 @@ public class SeTileService extends TileService {
     @Override
     public void onClick() {
         if (SeVpnService.busy()) {
-            startVpn(SeVpnService.ACTION_DISCONNECT);
+            startVpn(new Intent(this, SeVpnService.class).setAction(SeVpnService.ACTION_DISCONNECT));
             return;
         }
         Context ctx = getApplicationContext();
@@ -97,8 +97,7 @@ public class SeTileService extends TileService {
             openApp();
             return;
         }
-        SeVpnService.sProfileId = p.id;
-        startVpn(SeVpnService.ACTION_CONNECT);
+        startVpn(SeVpnService.connectIntent(ctx, p.id, p.storedRevision, null));
     }
 
     // ---------------------------------------------------------------- render
@@ -156,14 +155,13 @@ public class SeTileService extends TileService {
         return sb.toString();
     }
 
-    private void startVpn(String action) {
+    private void startVpn(Intent svc) {
         Context ctx = getApplicationContext();
-        Intent svc = new Intent(ctx, SeVpnService.class).setAction(action);
         try {
             // targetSdk 26+: a fresh tunnel needs startForegroundService;
             // the service posts its notification before it does anything else
             if (Build.VERSION.SDK_INT >= 26
-                    && SeVpnService.ACTION_CONNECT.equals(action)) {
+                    && SeVpnService.ACTION_CONNECT.equals(svc.getAction())) {
                 ctx.startForegroundService(svc);
             } else {
                 ctx.startService(svc);
@@ -191,10 +189,13 @@ public class SeTileService extends TileService {
         Intent i = new Intent(this, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
-            // deprecated on 31+ but the PendingIntent overload needs a
-            // mutable intent path we do not want; the old call still works
-            startActivityAndCollapse(i);
-        } catch (Exception ignored) {
+            if (Build.VERSION.SDK_INT >= 34) {
+                startActivityAndCollapse(PendingIntent.getActivity(this, 0, i, PendingIntent.FLAG_IMMUTABLE));
+            } else {
+                startActivityAndCollapse(i);
+            }
+        } catch (RuntimeException e) {
+            LogSink.w("SeTile", "cannot open activity: " + e);
         }
     }
 

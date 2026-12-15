@@ -319,4 +319,16 @@
     <string name="ext_dead_cooldown">ระยะห่าง, วินาที</string>
     <string name="ext_dead_heals">จำนวนครั้ง</string>
     <string name="ext_dead_hint">เชื่อมต่ออยู่แต่ไม่มีข้อมูลเข้ามา «เงียบ» วินาที → เชื่อมต่อใหม่ ห่างกันไม่น้อยกว่า «ระยะห่าง» วินาที และไม่เกิน «จำนวนครั้ง» ครั้งต่อรอบ</string>
+
+    <!-- log export (LOG-1/LOG-2), app picker note (PAR-14), filter warning (PAR-15) -->
+    <string name="log_verbose">บันทึกแบบละเอียด</string>
+    <string name="log_share">แชร์</string>
+    <string name="log_share_title">แชร์บันทึก</string>
+    <string name="log_share_obf">ปิดบัง: IP, ที่อยู่, ฮับ, ชื่อผู้ใช้, MAC</string>
+    <string name="log_share_note">รุ่นเครื่อง เวอร์ชัน และรหัสข้อผิดพลาดจะยังอยู่</string>
+    <string name="log_share_go">แชร์</string>
+    <string name="log_share_failed">สร้างไฟล์บันทึกไม่ได้</string>
+    <string name="ext_pick_note">แสดงเฉพาะแอปที่มีไอคอนในตัวเรียกแอป; แอประบบใช้ช่องทำเครื่องหมายด้านบน</string>
+    <string name="app_filter_warn">ตัวกรองแอปไม่ได้ถูกใช้ — ระบบมองไม่เห็นแอป (%1$d จาก %2$d)</string>
+    <string name="tls_peer_rejected">โปรไฟล์นี้เปิดใช้การตรวจสอบใบรับรองของเซิร์ฟเวอร์ ใบรับรองไม่ผ่านการตรวจสอบ จึงบล็อกการเชื่อมต่อ</string>
 </resources>

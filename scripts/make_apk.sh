@@ -77,17 +77,17 @@ VARIANTS="modern-armv7 modern-arm64 modern-x86_64 modern-universal legacy-armv7"
 vf() { variant_info "$1" | cut -d'|' -f"$2"; }
 
 version_of() {
-    # Prefer a git tag on HEAD; otherwise gradle versionName + short commit, so two
-    # builds never look the same. To cut a release: git tag -a v0.2 -m "0.2"
-    local tag vn sha="" dirty=""
-    vn="$(sed -n "s/^[[:space:]]*versionName[[:space:]]*'\([^']*\)'.*/\1/p" app/build.gradle | head -1)"
-    if git rev-parse --git-dir >/dev/null 2>&1; then
-        tag="$(git describe --tags --exact-match 2>/dev/null || true)"
-        if [ -n "$tag" ]; then printf '%s\n' "$tag"; return; fi
-        sha="-$(git rev-parse --short=7 HEAD 2>/dev/null || echo nogit)"
-        git diff --quiet 2>/dev/null || dirty="-dirty"
-    fi
-    printf 'v%s%s%s\n' "${vn:-0}" "$sha" "$dirty"
+    # C2: one version calculation for local builds and CI. The tag (when HEAD
+    # carries one) goes through the same validator the release workflow uses;
+    # without a tag the name is gradle versionName + short commit + dirty mark,
+    # so two builds never look the same.
+    local tag name
+    tag="$(git describe --tags --exact-match 2>/dev/null || true)"
+    name="$(bash "$ROOT/scripts/release_version.sh" "$tag" | sed -n 1p)"
+    case "$name" in
+        v*) printf '%s\n' "$name" ;;
+        *)  printf 'v%s\n' "$name" ;;
+    esac
 }
 
 # --- preflight -------------------------------------------------------------

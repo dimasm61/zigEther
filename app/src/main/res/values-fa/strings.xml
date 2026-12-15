@@ -319,4 +319,16 @@
     <string name="ext_dead_cooldown">فاصله، ثانیه</string>
     <string name="ext_dead_heals">تلاش‌ها</string>
     <string name="ext_dead_hint">متصل است اما «سکوت» ثانیه چیزی نمی‌رسد → اتصال دوباره. با فاصله «فاصله» ثانیه و حداکثر «تلاش‌ها» بار در هر دوره.</string>
+
+    <!-- log export (LOG-1/LOG-2), app picker note (PAR-14), filter warning (PAR-15) -->
+    <string name="log_verbose">گزارش کامل</string>
+    <string name="log_share">اشتراک‌گذاری</string>
+    <string name="log_share_title">اشتراک گزارش</string>
+    <string name="log_share_obf">مبهم‌سازی: IP، نشانی‌ها، هاب، ورود، MAC</string>
+    <string name="log_share_note">مدل گوشی، نسخه و کدهای خطا باقی می‌مانند.</string>
+    <string name="log_share_go">اشتراک‌گذاری</string>
+    <string name="log_share_failed">ساخت فایل گزارش ممکن نشد</string>
+    <string name="ext_pick_note">فقط برنامه‌های دارای آیکن در لانچر نمایش داده می‌شوند؛ برنامه‌های سیستمی با تیک بالا</string>
+    <string name="app_filter_warn">فیلتر برنامه‌ها اعمال نشد — سیستم برنامه‌ها را نمی‌بیند (%1$d از %2$d)</string>
+    <string name="tls_peer_rejected">بررسی گواهی سرور در این نمایه فعال است. گواهی تأیید نشد و اتصال مسدود شد.</string>
 </resources>

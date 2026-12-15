@@ -16,8 +16,20 @@ import java.util.Locale;
 /**
  * Log sink: logcat + filesDir/softether.log (rotated once at 512 KB).
  *
- * The TV has no adb, so the file is the only durable diagnostic trail; the UI
- * has a "log" dialog that reads it back.
+ * <p>The TV has no adb, so the file is the only durable diagnostic trail; the UI
+ * has a "log" dialog that reads it back and exports it as a file (LOG-2..LOG-5).
+ *
+ * <p>Two rules decide what reaches the file (LOG-1):
+ * <ul>
+ *   <li>{@link #d} is debug: written only while the global {@code verbose} flag
+ *       is on, so a heartbeat every two seconds cannot push the history out of
+ *       a 512 KB file;</li>
+ *   <li>{@link #sec}/{@link #secW}/{@link #secE} and every engine line are
+ *       written with the {@code @>} marker - they carry the server address, the
+ *       hub, the login or the MAC, and the export masks a marked line first and
+ *       then checks it (LOG-7).</li>
+ * </ul>
+ * logcat is never filtered: it is the adb channel.
  */
 public final class LogSink {
 
@@ -34,6 +46,10 @@ public final class LogSink {
     private static File file;
     /** Application context, only used to localize the few strings the log dialog shows. */
     private static Context appCtx;
+    /** LOG-1: DEBUG and engine L3 reach the file only while this is on. */
+    private static volatile boolean verbose;
+    /** Guards the debug marker check against its own warning line. */
+    private static final ThreadLocal<Boolean> CHECKING = new ThreadLocal<Boolean>();
 
     private static String s(int id, Object... args) {
         Context c = appCtx;
@@ -51,12 +67,25 @@ public final class LogSink {
         synchronized (LOCK) {
             if (file == null) {
                 file = new File(ctx.getFilesDir(), "softether.log");
+                // read straight from the prefs: AppPrefs.ensureInit() calls back
+                // into init(), so going through AppPrefs here would be a cycle
+                verbose = appCtx.getSharedPreferences(AppPrefs.PREFS, Context.MODE_PRIVATE)
+                        .getBoolean(AppPrefs.KEY_LOG_VERBOSE, false);
             }
         }
     }
 
     public static File file() {
         return file;
+    }
+
+    /** LOG-1: the global verbose flag, applied at once. */
+    static void setVerbose(boolean on) {
+        verbose = on;
+    }
+
+    static boolean verbose() {
+        return verbose;
     }
 
     /** Called from native threads (libsoftether std.log). */
@@ -69,44 +98,128 @@ public final class LogSink {
             default: prio = Log.DEBUG; break;
         }
         Log.println(prio, "libsoftether", msg);
-        write("L" + level + " " + msg);
+        if (level >= 3 && !verbose) {
+            return;
+        }
+        write(true, "L" + level + " " + msg, false);
     }
 
     public static void i(String tag, String msg) {
         Log.i(tag, msg);
-        write("I/" + tag + ": " + msg);
+        write(false, "I/" + tag + ": " + msg);
     }
 
     public static void w(String tag, String msg) {
         Log.w(tag, msg);
-        write("W/" + tag + ": " + msg);
+        write(false, "W/" + tag + ": " + msg);
     }
 
     public static void e(String tag, String msg) {
         Log.e(tag, msg);
-        write("E/" + tag + ": " + msg);
+        write(false, "E/" + tag + ": " + msg);
     }
 
     public static void e(String tag, String msg, Throwable t) {
         Log.e(tag, msg, t);
-        write("E/" + tag + ": " + msg + " :: " + t);
+        write(false, "E/" + tag + ": " + msg + " :: " + t);
     }
 
-    private static void write(String line) {
+    /** Debug level: file only while verbose is on (LOG-1). */
+    public static void d(String tag, String msg) {
+        Log.d(tag, msg);
+        if (!verbose) {
+            return;
+        }
+        write(false, "D/" + tag + ": " + msg);
+    }
+
+    /** A line that carries profile data, an address or a MAC (LOG-7). */
+    public static void sec(String tag, String msg) {
+        Log.i(tag, msg);
+        write(true, "I/" + tag + ": " + msg);
+    }
+
+    public static void secW(String tag, String msg) {
+        Log.w(tag, msg);
+        write(true, "W/" + tag + ": " + msg);
+    }
+
+    public static void secE(String tag, String msg) {
+        Log.e(tag, msg);
+        write(true, "E/" + tag + ": " + msg);
+    }
+
+    public static void secE(String tag, String msg, Throwable t) {
+        Log.e(tag, msg, t);
+        write(true, "E/" + tag + ": " + msg + " :: " + t);
+    }
+
+    private static void write(boolean marked, String line) {
+        write(marked, line, true);
+    }
+
+    /**
+     * @param marked  the line carries profile data or an address
+     * @param fromCode the marker was set deliberately by our code (engine lines
+     *                 are all marked and are not checked for "nothing to mask")
+     */
+    private static void write(boolean marked, String line, boolean fromCode) {
         if (file == null) {
             return;
         }
-        String row;
+        checkMarker(marked, fromCode, line);
+        String stamp;
         synchronized (TS) {
-            row = TS.format(new Date()) + " " + line + "\n";
+            stamp = TS.format(new Date());
         }
+        String row = (marked ? LogOb.MARK + " " : "") + stamp + " " + line + "\n";
+        // the marker is on-device information: the MCP tail is a reader channel
+        // like logcat, so it gets the line without it
         synchronized (TAIL) {
             if (TAIL.size() >= TAIL_MAX) {
                 TAIL.removeFirst();
             }
-            TAIL.addLast(row.trim());
+            TAIL.addLast(stamp + " " + line);
         }
         append(row);
+    }
+
+    /**
+     * LOG-7, debug builds only: a sensitive message that was written without
+     * the marker, and a marked line with nothing to mask, are both reported -
+     * this is what keeps the marking honest when a message changes.
+     */
+    private static void checkMarker(boolean marked, boolean fromCode, String line) {
+        if (!isDebuggable() || Boolean.TRUE.equals(CHECKING.get())) {
+            return;
+        }
+        boolean sensitive = LogOb.looksSensitive(line);
+        if (marked && fromCode && !sensitive) {
+            warn("marked line has nothing sensitive: " + line);
+        } else if (!marked && sensitive) {
+            warn("unmarked sensitive line: " + line);
+        }
+    }
+
+    private static boolean isDebuggable() {
+        try {
+            Context c = appCtx;
+            return c != null && (c.getApplicationInfo().flags
+                    & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** The check's own line: no marker, no recursion. */
+    private static void warn(String msg) {
+        CHECKING.set(Boolean.TRUE);
+        try {
+            Log.w("LogSink", msg);
+            write(false, "W/LogSink: " + msg);
+        } finally {
+            CHECKING.remove();
+        }
     }
 
     /** Multi-line block for the file only (crash reports): no per-line timestamps and

@@ -461,6 +461,96 @@ Java_io_github_dimasm61_zigether_SeNative_setVerbose(JNIEnv *env, jclass cls, jl
     }
 }
 
+/* T1: the name the user typed (not the resolved IP) for SNI, the Host header
+ * and - in engines from 0.3.16 - the certificate identity check. The symbol
+ * exists since 0.3.13, so no weak binding is needed here. */
+JNIEXPORT void JNICALL
+Java_io_github_dimasm61_zigether_SeNative_setServerHostname(
+        JNIEnv *env, jclass cls, jlong h, jstring host) {
+    (void)cls;
+    softether_client_t c = (softether_client_t)(intptr_t)h;
+    if (c == NULL) {
+        return;
+    }
+    const char *s = host != NULL ? (*env)->GetStringUTFChars(env, host, NULL) : NULL;
+    softether_set_hostname(c, s != NULL ? s : "");
+    if (s != NULL) (*env)->ReleaseStringUTFChars(env, host, s);
+}
+
+/* Trust anchors and certificate pinning only exist in engine releases from
+ * 0.3.16. Weak declarations keep libsejni.so loadable against an older
+ * libsoftether.so (the pointer is NULL, the call is skipped) instead of
+ * failing to resolve at dlopen time and taking the whole library with it. */
+__attribute__((weak)) void softether_set_ca_pem(softether_client_t client, const char *pem);
+__attribute__((weak)) void softether_set_pinned_cert(softether_client_t client, const char *sha256_hex);
+
+JNIEXPORT jboolean JNICALL
+Java_io_github_dimasm61_zigether_SeNative_setCaPem(
+        JNIEnv *env, jclass cls, jlong h, jstring pem) {
+    (void)cls;
+    softether_client_t c = (softether_client_t)(intptr_t)h;
+    if (c == NULL || softether_set_ca_pem == NULL) {
+        return JNI_FALSE;
+    }
+    const char *s = pem != NULL ? (*env)->GetStringUTFChars(env, pem, NULL) : NULL;
+    softether_set_ca_pem(c, s != NULL ? s : "");
+    if (s != NULL) (*env)->ReleaseStringUTFChars(env, pem, s);
+    return JNI_TRUE;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_io_github_dimasm61_zigether_SeNative_setPinnedCert(
+        JNIEnv *env, jclass cls, jlong h, jstring hex) {
+    (void)cls;
+    softether_client_t c = (softether_client_t)(intptr_t)h;
+    if (c == NULL || softether_set_pinned_cert == NULL) {
+        return JNI_FALSE;
+    }
+    const char *s = hex != NULL ? (*env)->GetStringUTFChars(env, hex, NULL) : NULL;
+    softether_set_pinned_cert(c, s != NULL ? s : "");
+    if (s != NULL) (*env)->ReleaseStringUTFChars(env, hex, s);
+    return JNI_TRUE;
+}
+
+/* A checked entry point: success means the engine installed the requested
+ * identity and anchor, not merely that the setter symbol exists. */
+__attribute__((weak)) bool softether_configure_strict_trust(softether_client_t, const char *, const char *, const char *);
+
+JNIEXPORT jboolean JNICALL
+Java_io_github_dimasm61_zigether_SeNative_hasStrictTrust(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    return softether_configure_strict_trust != NULL;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_io_github_dimasm61_zigether_SeNative_configureStrictTrust(JNIEnv *env, jclass cls,
+        jlong h, jstring host, jstring ca, jstring pin) {
+    (void)cls;
+    if (!softether_configure_strict_trust || !h || !host || !ca || !pin) return JNI_FALSE;
+    const char *name = (*env)->GetStringUTFChars(env, host, NULL);
+    const char *pem = name ? (*env)->GetStringUTFChars(env, ca, NULL) : NULL;
+    const char *hex = pem ? (*env)->GetStringUTFChars(env, pin, NULL) : NULL;
+    jboolean ok = hex && softether_configure_strict_trust((softether_client_t)(intptr_t)h, name, pem, hex);
+    if (hex) (*env)->ReleaseStringUTFChars(env, pin, hex);
+    if (pem) (*env)->ReleaseStringUTFChars(env, ca, pem);
+    if (name) (*env)->ReleaseStringUTFChars(env, host, name);
+    return ok;
+}
+
+/* T1: server certificate verification. The engine gained this FFI in 0.3.13,
+ * so the symbol is present in every published .so; the positive branch only
+ * starts doing something in 0.3.16 (see SeNative.supportsTlsTrust). */
+JNIEXPORT void JNICALL
+Java_io_github_dimasm61_zigether_SeNative_setVerifyCertificate(
+        JNIEnv *env, jclass cls, jlong h, jboolean on) {
+    (void)env;
+    (void)cls;
+    softether_client_t c = (softether_client_t)(intptr_t)h;
+    if (c != NULL) {
+        softether_set_verify_certificate(c, on == JNI_TRUE);
+    }
+}
+
 JNIEXPORT void JNICALL
 Java_io_github_dimasm61_zigether_SeNative_setStaticIpv4(
         JNIEnv *env, jclass cls, jlong h, jstring ip, jstring netmask, jstring gateway) {

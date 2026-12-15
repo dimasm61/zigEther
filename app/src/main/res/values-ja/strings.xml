@@ -335,4 +335,16 @@
     <string name="ext_dead_cooldown">間隔, 秒</string>
     <string name="ext_dead_heals">試行回数</string>
     <string name="ext_dead_hint">接続中に「無受信」秒間まったく受信しない → 再接続。「間隔」秒以上あけ、1回の連続で最大「試行回数」回。</string>
+
+    <!-- log export (LOG-1/LOG-2), app picker note (PAR-14), filter warning (PAR-15) -->
+    <string name="log_verbose">詳細ログ</string>
+    <string name="log_share">共有</string>
+    <string name="log_share_title">ログを共有</string>
+    <string name="log_share_obf">難読化: IP、アドレス、ハブ、ログイン、MAC</string>
+    <string name="log_share_note">端末モデル、バージョン、エラーコードは残ります。</string>
+    <string name="log_share_go">共有</string>
+    <string name="log_share_failed">ログファイルを作成できません</string>
+    <string name="ext_pick_note">ランチャーにアイコンのあるアプリを表示します。システムアプリは上のチェックで</string>
+    <string name="app_filter_warn">アプリフィルタは適用されていません — アプリがシステムから見えません (%1$d / %2$d)</string>
+    <string name="tls_peer_rejected">このプロファイルではサーバー証明書の検証が有効です。証明書の検証に失敗したため、接続をブロックしました。</string>
 </resources>

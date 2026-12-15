@@ -319,4 +319,16 @@
     <string name="ext_dead_cooldown">Pausa, s</string>
     <string name="ext_dead_heals">Intentos</string>
     <string name="ext_dead_hint">Conectado pero no llega nada durante «Silencio» s → reconectar. Como mucho cada «Pausa» s y «Intentos» veces por racha.</string>
+
+    <!-- log export (LOG-1/LOG-2), app picker note (PAR-14), filter warning (PAR-15) -->
+    <string name="log_verbose">Registro detallado</string>
+    <string name="log_share">Compartir</string>
+    <string name="log_share_title">Compartir registro</string>
+    <string name="log_share_obf">Ofuscar: IP, direcciones, concentrador, usuario, MAC</string>
+    <string name="log_share_note">El modelo del teléfono, la versión y los códigos de error se mantienen.</string>
+    <string name="log_share_go">Compartir</string>
+    <string name="log_share_failed">No se pudo crear el archivo de registro</string>
+    <string name="ext_pick_note">Solo aplicaciones con icono en el lanzador; las del sistema con la casilla de arriba</string>
+    <string name="app_filter_warn">Filtro de aplicaciones no aplicado: el sistema no ve las aplicaciones (%1$d de %2$d)</string>
+    <string name="tls_peer_rejected">Este perfil verifica el certificado del servidor. El certificado no superó la verificación. Conexión bloqueada.</string>
 </resources>

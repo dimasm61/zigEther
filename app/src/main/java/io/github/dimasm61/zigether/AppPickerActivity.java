@@ -5,8 +5,6 @@ import android.app.AlertDialog;
 import android.app.UiModeManager;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.ApplicationInfo;
-import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.os.Bundle;
 import android.text.Editable;
@@ -26,7 +24,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.TreeSet;
 
 /**
  * Per-app picker (PAR-6): every installable app, search by label and package,
@@ -110,6 +107,13 @@ public class AppPickerActivity extends Activity {
         tvCounter = caption();
         root.addView(tvCounter);
 
+        // PAR-14: the list is shorter than "all installed apps" on every
+        // Android, and without a word of explanation that reads as a bug
+        TextView note = caption();
+        note.setText(R.string.ext_pick_note);
+        note.setTextColor(Pal.c(this, R.attr.pal_text_dim3));
+        root.addView(note);
+
         list = new ListView(this);
         list.setChoiceMode(ListView.CHOICE_MODE_NONE);
         list.setDivider(null);
@@ -145,6 +149,7 @@ public class AppPickerActivity extends Activity {
             }
         });
         setContentView(root);
+        Insets.apply(this, root, title, null);
         reloadApps();
         filter();
     }
@@ -197,28 +202,15 @@ public class AppPickerActivity extends Activity {
     }
 
     private void reloadApps() {
-        PackageManager pm = getPackageManager();
-        List<ApplicationInfo> installed =
-                pm.getInstalledApplications(PackageManager.GET_DISABLED_COMPONENTS);
-        TreeSet<String> sorted = new TreeSet<>();
-        for (ApplicationInfo ai : installed) {
-            if (ai.packageName.equals(getPackageName())) {
-                continue;
-            }
-            String label;
-            try {
-                label = pm.getApplicationLabel(ai).toString();
-            } catch (Exception e) {
-                label = ai.packageName;
-            }
-            boolean system = (ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
-            sorted.add(label + "\n" + ai.packageName + "\n" + (system ? "1" : "0"));
-        }
+        // PAR-13/14: the same list the MCP tool zigether_apps returns - one
+        // source of truth for "what the picker can possibly offer"
+        List<AppList.Item> items = AppList.items(this);
         rows.clear();
-        for (String line : sorted) {
-            String[] f = line.split("\n");
-            rows.add(new AppRow(f[1], f[0], "1".equals(f[2])));
+        for (AppList.Item it : items) {
+            rows.add(new AppRow(it.pkg, it.label, it.system));
         }
+        int[] counts = AppList.counts(items);
+        LogSink.i(TAG, "visible: " + counts[0] + " (system: " + counts[1] + ")");
     }
 
     private void filter() {

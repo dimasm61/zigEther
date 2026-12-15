@@ -319,4 +319,16 @@
     <string name="ext_dead_cooldown">Jeda, dtk</string>
     <string name="ext_dead_heals">Percobaan</string>
     <string name="ext_dead_hint">Tersambung tetapi tidak ada data masuk selama «Senyap» dtk → sambung ulang. Paling sering tiap «Jeda» dtk, maksimal «Percobaan» kali per rangkaian.</string>
+
+    <!-- log export (LOG-1/LOG-2), app picker note (PAR-14), filter warning (PAR-15) -->
+    <string name="log_verbose">Log detail</string>
+    <string name="log_share">Bagikan</string>
+    <string name="log_share_title">Bagikan log</string>
+    <string name="log_share_obf">Samarkan: IP, alamat, hub, login, MAC</string>
+    <string name="log_share_note">Model ponsel, versi, dan kode kesalahan tetap ada.</string>
+    <string name="log_share_go">Bagikan</string>
+    <string name="log_share_failed">Tidak dapat membuat file log</string>
+    <string name="ext_pick_note">Hanya aplikasi dengan ikon di launcher; aplikasi sistem lewat kotak centang di atas</string>
+    <string name="app_filter_warn">Filter aplikasi tidak diterapkan — sistem tidak melihat aplikasi (%1$d dari %2$d)</string>
+    <string name="tls_peer_rejected">Verifikasi sertifikat server aktif di profil ini. Sertifikat gagal diverifikasi. Koneksi diblokir.</string>
 </resources>

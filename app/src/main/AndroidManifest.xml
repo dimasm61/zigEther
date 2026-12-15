@@ -13,6 +13,18 @@
     <!-- TV: no touchscreen, no leanback-only requirements -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
+    <!-- PAR-13: Android 11+ filters getInstalledApplications()/getPackageInfo()
+         for apps with targetSdk 30+ unless the app declares what it needs to
+         see. A per-app VPN only needs the apps a user can launch, so this is
+         the MAIN/LAUNCHER intent, not QUERY_ALL_PACKAGES (which Play allows
+         only for device search, antivirus, file managers and browsers). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
         android:name=".ZigEtherApp"
         android:allowBackup="false"
@@ -72,6 +84,13 @@
 
         <!-- Extended parameters (routing / apps / IPv6 / MAC) -->
         <activity
+            android:name=".ProfileEditorActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:label="@string/action_edit" />
+
+        <activity
             android:name=".ExtendedParamsActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="false"
@@ -102,6 +121,14 @@
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
+
+        <!-- LOG-4: read-only access to cacheDir/logs for the share chooser.
+             Not exported; the reader gets a per-URI grant only. -->
+        <provider
+            android:name=".LogProvider"
+            android:authorities="${applicationId}.logs"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <!-- Home-screen widget (QSW-5..QSW-7, both flavors): repainted only
              from the service's state broadcast and the standard widget update

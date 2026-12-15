@@ -2,8 +2,6 @@ package io.github.dimasm61.zigether;
 
 import android.content.Context;
 
-import java.io.File;
-import java.io.FileOutputStream;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -40,6 +38,20 @@ final class ProfileForm {
         Profile old = Profiles.load(app, profileId);
         Profile p = new Profile();
         p.id = old.id;
+        p.tlsMode = old.tlsMode;
+        if (f.containsKey("tlsMode")) {
+            String mode = trimToEmpty(f.get("tlsMode"));
+            if ("verify".equals(mode)) p.tlsMode = Profile.TLS_VERIFY;
+            else if ("pin".equals(mode)) p.tlsMode = Profile.TLS_PIN;
+            else if ("off".equals(mode)) p.tlsMode = Profile.TLS_NONE;
+            else throw new IllegalArgumentException("Invalid server authentication mode");
+        }
+        String rawPin = f.containsKey("tlsPin") ? trimToEmpty(f.get("tlsPin")) : old.tlsPin;
+        String digest = ServerTrust.pin(rawPin);
+        if (digest == null && (p.tlsMode == Profile.TLS_PIN || !rawPin.isEmpty())) {
+            throw new IllegalArgumentException(app.getString(R.string.tls_bad_pin));
+        }
+        p.tlsPin = digest == null ? "" : digest;
         String wantName = trimToEmpty(f.get("name"));
         if (!wantName.isEmpty()) {
             p.name = Profiles.validateName(app, old.id, wantName) == 0 ? wantName : old.name;
@@ -66,24 +78,9 @@ final class ProfileForm {
         p.dns = f.containsKey("dns") ? trimToEmpty(f.get("dns")) : old.dns;
         p.authMode = f.containsKey("authMode")
                 ? clamp(parseInt(f.get("authMode"), old.authMode), 0, 3) : old.authMode;
-        // cert paths are managed by the app (uploads land in files/certs/<name>),
-        // the page only says that files were sent
+        // Remote interfaces never import identity files. Only the local editor replaces them.
         p.certPath = old.certPath;
         p.keyPath = old.keyPath;
-        // The page reads the two PEM files with FileReader and posts their text,
-        // so no multipart parsing is needed and it works in old browsers too.
-        if (f.containsKey("certPem") && f.get("certPem").contains("BEGIN CERTIFICATE")) {
-            String saved = writePem(app, p.name, "client-cert.pem", f.get("certPem"));
-            if (saved != null) {
-                p.certPath = saved;
-            }
-        }
-        if (f.containsKey("keyPem") && f.get("keyPem").contains("PRIVATE KEY")) {
-            String saved = writePem(app, p.name, "client-key.pem", f.get("keyPem"));
-            if (saved != null) {
-                p.keyPath = saved;
-            }
-        }
         p.halfDuplex = flag(f, "halfDuplex", old.halfDuplex);
         p.compress = flag(f, "compress", old.compress);
         // "udpAccel" is the positive field; "noUdp" is the old inverted one and
@@ -103,11 +100,10 @@ final class ProfileForm {
         if (p.halfDuplex && p.maxConn < 2) {
             p.maxConn = 2;   // half duplex needs two TCP channels, see Profile
         }
-        Profiles.save(app, p);
-        if (p.autoconnect) {
-            Profiles.setAutoconnect(app, p.id);
+        if (!Profiles.saveIfCurrent(app, p, old.storedRevision)) {
+            throw new IllegalArgumentException("Profile write failed; reload and retry");
         }
-        LogSink.i(TAG, "saved " + p.describe());
+        LogSink.sec(TAG, "saved " + p.describe());
         return p;
     }
 
@@ -159,6 +155,9 @@ final class ProfileForm {
         m.put("appCountAllow", NetLists.splitPackages(p.appsAllow).size());
         m.put("appCountBlock", NetLists.splitPackages(p.appsBlock).size());
         m.put("randomMacPerConnect", p.randomMacPerConnect);
+        m.put("tlsMode", SeVpnService.tlsModeName(p.tlsMode));
+        m.put("tlsPinSet", p.tlsPin != null && !p.tlsPin.isEmpty());
+        m.put("tlsPin", p.tlsPin);
         m.put("innerMac", p.innerMac);
         m.put("deadWindowSec", p.deadWindowSec);
         m.put("deadCooldownSec", p.deadCooldownSec);
@@ -246,30 +245,12 @@ final class ProfileForm {
         } else {
             p.innerMac = old.innerMac;
         }
+
         // Dead channel watchdog (LIFE-12/13): window / cooldown in seconds,
         // attempts per dead streak. Clamped so a typo cannot disable the check.
         p.deadWindowSec = clamp(parseInt(f.get("deadWindowSec"), old.deadWindowSec), 10, 600);
         p.deadCooldownSec = clamp(parseInt(f.get("deadCooldownSec"), old.deadCooldownSec), 10, 1800);
         p.deadMaxHeals = clamp(parseInt(f.get("deadMaxHeals"), old.deadMaxHeals), 1, 10);
-    }
-
-    /** Writes a PEM into files/certs/<profile>; returns the path or null. */
-    private static String writePem(Context app, String profileName, String name, String pem) {
-        try {
-            File dir = Profiles.ensureCertDir(app, profileName);
-            File out = new File(dir, name);
-            FileOutputStream os = new FileOutputStream(out);
-            try {
-                os.write(pem.getBytes("UTF-8"));
-            } finally {
-                os.close();
-            }
-            LogSink.i(TAG, "pem saved: " + out.getName() + " (" + out.length() + " B)");
-            return out.getAbsolutePath();
-        } catch (Exception e) {
-            LogSink.e(TAG, "pem save failed", e);
-            return null;
-        }
     }
 
     /** Present in the form -> its value; absent -> keep the old one. */

@@ -252,7 +252,7 @@ public class McpActivity extends Activity {
             }
             int minutes = minutes();
             McpServer.beginSession(this, pickedIp, minutes);
-            LogSink.i(TAG, "session started for " + pickedIp + ", " + minutes + " min");
+            LogSink.sec(TAG, "session started for " + pickedIp + ", " + minutes + " min");
             render();
         });
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
@@ -338,6 +338,7 @@ public class McpActivity extends Activity {
         boxSession.addView(end, endLp);
 
         render();
+        Insets.apply(this, page, head, scroll);
         return page;
     }
 

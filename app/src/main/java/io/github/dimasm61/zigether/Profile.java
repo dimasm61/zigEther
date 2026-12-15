@@ -10,7 +10,16 @@ import android.content.Context;
  * writing goes through {@link Profiles} - this class is a plain value object so
  * the VPN engine and the form contract keep working unchanged.
  */
-public final class Profile {
+public final class Profile implements Cloneable, java.io.Serializable {
+    private static final long serialVersionUID = 1L;
+
+    long storedRevision; // captured with the fields, never chosen by a caller
+
+    Profile snapshot() {
+        try { return (Profile) super.clone(); }
+        catch (CloneNotSupportedException impossible) { throw new AssertionError(impossible); }
+    }
+
 
     public static final int IP_DHCP = 0;
     public static final int IP_STATIC = 1;
@@ -110,6 +119,25 @@ public final class Profile {
     /** PEM files copied into files/certs/<profile name> when the certificate mode is on. */
     public String certPath = "";
     public String keyPath = "";
+
+    /* ---- Server authentication (T1) ---- */
+
+    /** No server certificate check (the historical behaviour: TLS, but the
+     *  peer is whoever answers). Kept so an old profile does not silently
+     *  change its trust model. */
+    public static final int TLS_NONE = 0;
+    /** Verify the chain against the trust anchors and the name/IP against the
+     *  certificate (SAN). Needs an engine release that implements it. */
+    public static final int TLS_VERIFY = 1;
+    /** Accept the server only when the SHA-256 of its certificate matches
+     *  {@link #tlsPin}: an explicit out-of-band pin, the normal choice for a
+     *  self-signed home hub. */
+    public static final int TLS_PIN = 2;
+
+    /** TLS_NONE / TLS_VERIFY / TLS_PIN. */
+    public int tlsMode = TLS_VERIFY;
+    /** SHA-256 of the server certificate, hex, "AA:BB:..." or bare hex. */
+    public String tlsPin = "";
 
     /** true = only the VPN subnet goes through the tunnel, everything else uses
      *  the device's own internet (split tunnel). false = full tunnel.
