@@ -75,7 +75,10 @@ jobs:
             out="$(bash scripts/release_version.sh "${GITHUB_REF_NAME}")"
             echo "sign=1" >> "$GITHUB_OUTPUT"
           else
-            out="$(bash scripts/release_version.sh)"
+            # workflow_dispatch on a branch: GITHUB_REF_NAME is the branch name
+            # ("main"), not a version tag, so it must not be handed to the
+            # script as one. Clearing it selects the local-build version.
+            out="$(GITHUB_REF_NAME= bash scripts/release_version.sh)"
             echo "sign=0" >> "$GITHUB_OUTPUT"
           fi
           name="$(printf '%s' "$out" | sed -n 1p)"
@@ -164,7 +167,7 @@ jobs:
           set -euo pipefail
           # no keystore/keystore.properties here on purpose: this job may not
           # sign. The values are passed as environment, quoted at use.
-          gradle assembleModernRelease assembleLegacyRelease \
+          bash ./gradlew assembleModernRelease assembleLegacyRelease \
             -PversionCode="${VERSION_CODE}" \
             -PversionName="${VERSION_NAME}" \
             --no-daemon --console=plain
@@ -183,13 +186,23 @@ jobs:
           bash scripts/verify_apk.sh "$L" "${VERSION_NAME}-legacy" "${VERSION_CODE}" \
             "armeabi-v7a"
 
+      # upload-artifact stores the paths relative to their common ancestor, so
+      # two APKs under modern/release/ and legacy/release/ arrive nested. The
+      # sign job wants flat names: stage them side by side first.
+      - name: Stage unsigned APKs
+        run: |
+          set -euo pipefail
+          mkdir -p unsigned
+          cp app/build/outputs/apk/modern/release/app-modern-release-unsigned.apk \
+            unsigned/app-modern-release-unsigned.apk
+          cp app/build/outputs/apk/legacy/release/app-legacy-release-unsigned.apk \
+            unsigned/app-legacy-release-unsigned.apk
+
       - name: Upload unsigned artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: unsigned-apks
-          path: |
-            app/build/outputs/apk/modern/release/app-modern-release-unsigned.apk
-            app/build/outputs/apk/legacy/release/app-legacy-release-unsigned.apk
+          path: unsigned/*.apk
           if-no-files-found: error
 
   # ------------------------------------------------------------------- sign
@@ -267,10 +280,12 @@ jobs:
           set -euo pipefail
           BT="$(ls -d "$ANDROID_HOME/build-tools/"*/ | sort -V | tail -1)"
           AS="${BT}apksigner"
-          want="$(printf '%s' "${EXPECTED_SIGNER_SHA256}" | tr 'a-f' 'A-F' | tr -d ':')"
+          # apksigner prints the digest in lowercase with colons; normalise
+          # both sides the same way before comparing.
+          want="$(printf '%s' "${EXPECTED_SIGNER_SHA256}" | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
           for apk in dist/*.apk; do
             line="$("${AS}" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -1)"
-            got="$(printf '%s' "$line" | tr -d ':[:space:]')"
+            got="$(printf '%s' "$line" | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
             if [ "$got" != "$want" ]; then
               echo "$apk: signer is $got, expected $want" >&2
               exit 1
@@ -304,15 +319,17 @@ jobs:
     permissions:
       contents: write
     steps:
+      # checkout cleans the workspace by default, so it has to come before the
+      # artifact download or it wipes dist/.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          sparse-checkout: THIRD-PARTY-NOTICES.md
+
       - name: Download signed APKs
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: signed-apks
           path: dist
-
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          sparse-checkout: THIRD-PARTY-NOTICES.md
 
       - name: Stage release files
         env:
