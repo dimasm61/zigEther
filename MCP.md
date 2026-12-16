@@ -140,7 +140,7 @@ McpServer: window closed (timeout)
 curl -s http://192.168.1.50:9701/mcp/status
 # {"server":"zigether","version":"0.1","endpoint":"/mcp","status":"/mcp/status",
 #  "protocols":["2026-07-28","2025-11-25","2024-11-05"],
-#  "activated":false,"left_sec":0,"tools":16}
+#  "activated":false,"left_sec":0,"tools":18}
 ```
 
 Legacy handshake and call (any JSON-RPC client works; `curl` shown for clarity):
@@ -239,7 +239,7 @@ Protocol errors are JSON-RPC errors, and a client MAY hide those from the model;
 
 ## Tools
 
-Sixteen tools in four categories (`pairing`, `read-only`, `mutation`,
+Eighteen tools in four categories (`pairing`, `read-only`, `mutation`,
 `diagnostics`). Every tool except `zigether_pair` and `zigether_extend` takes the
 `key` argument. All work with the tunnel **down** unless stated — diagnosis
 usually happens before connecting.
@@ -263,10 +263,11 @@ usually happens before connecting.
 
 | tool | returns |
 |---|---|
-| `zigether_state` | `state`, `s`, `connected`, `detail`, `label`, `ip`, `prefix`, `net`, `ip_mode`, `gateway`, `dns`, `split_tunnel`, `split_net`, `routes_requested[]`, `rx`, `tx`, `dead_channel{heals,giveups,last_at,window_s,cooldown_s,max_heals}`, `rx_speed`, `tx_speed`, `mcp{activated,left_sec,agent_connected,last_tool,last_from}` |
+| `zigether_state` | `state`, `s`, `connected`, `detail`, `label`, `ip`, `prefix`, `net`, `ip_mode`, `gateway`, `dns`, `split_tunnel`, `split_net`, `routes_requested[]`, `rx`, `tx`, `dead_channel{heals,giveups,last_at,window_s,cooldown_s,max_heals}`, `rx_speed`, `tx_speed`, `mcp{activated,left_sec,agent_connected,last_tool,last_from}`, `metrics{enabled,pref,port,url,names}` |
 | `zigether_connect` | Optional `profile` (ID or name; defaults to active). `{ok:true}` means the command was submitted. Returns `need_permission` or `another_profile_connected` rather than replacing another tunnel. |
 | `zigether_disconnect` | `{ok:true}` |
 | `zigether_logs` | `{lines, text}` — in-memory tail (up to 400 lines) of the app log, plus `agent_connected`, `last_call_at` |
+| `zigether_metrics` | `action`: `status` (default) / `enable` / `disable` — the same switch as *Settings → Metrics*. Returns `{ok, enabled, pref, port, url, names[]}`: `enabled` is the live listener, `pref` the stored setting. `enable` binds port 9710 now and stores the preference; `disable` closes it at once and clears the preference. A busy port answers `ok:false, error:"bind_failed"` with `detail` and `hint` instead of a silent no-op; an unknown action answers `error:"unknown_action"`. |
 
 `zigether_set_profile` field contract — identical to the phone web form, so a
 value copied from either is valid in the other. Booleans are real booleans,
@@ -377,8 +378,12 @@ diagnostics knowledge lives.
 
 *Settings → Metrics* opens a Prometheus exposition on **port 9710** (MCP uses
 9701-9703, the QR session 9801-9899). `GET /metrics`, LAN only, no auth, off by
-default. `zigether_state` reports `metrics: {enabled, port, url, names}` so an
-agent can point a scraper at it:
+default. An agent inside an open MCP session can flip the same switch with
+`zigether_metrics` (`action=enable|disable|status`): `enable` binds the port and
+stores the preference, `disable` closes it and clears the preference, `status`
+returns the live state without changing anything. Whether the port is up or the
+checkbox is ticked, the answer names it as `metrics: {enabled, pref, port, url,
+names}` in `zigether_state`, so a scraper target is never guessed:
 
 ```
 zigether_up 1
@@ -440,7 +445,7 @@ mcp_servers:
 ```
 
 `lazy` needs one successful connect first (it fills the schema cache), so add the
-server while the phone is up. After that the 16 tools stay in the registry even
+server while the phone is up. After that the 18 tools stay in the registry even
 with the device switched off, and a call to a sleeping device fails once, with a
 plain transport error, instead of a cascade of "server unreachable" strikes.
 

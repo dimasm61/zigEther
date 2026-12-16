@@ -41,6 +41,7 @@ final class MetricsServer {
             "zigether_process_resident_bytes", "zigether_process_cpu_seconds_total"};
 
     private static volatile MetricsServer sCurrent;
+    private static volatile String sLastError = "";
 
     private final Context app;
     private final ServerSocket socket;
@@ -54,9 +55,9 @@ final class MetricsServer {
 
     static synchronized MetricsServer start(Context any) {
         Context app = any.getApplicationContext();
-        AppPrefs.setMetrics(app, true);
         MetricsServer cur = sCurrent;
         if (cur != null && cur.isRunning()) {
+            AppPrefs.setMetrics(app, true);
             return cur;
         }
         try {
@@ -66,13 +67,22 @@ final class MetricsServer {
             ss.setSoTimeout(2000);
             MetricsServer m = new MetricsServer(app, ss);
             sCurrent = m;
+            sLastError = "";
+            AppPrefs.setMetrics(app, true);
             m.startAccept();
             LogSink.i(TAG, "listening on " + PORT + "/metrics");
             return m;
         } catch (IOException e) {
+            sLastError = e.getClass().getSimpleName() + ": " + e.getMessage();
             LogSink.e(TAG, "cannot bind " + PORT, e);
             return null;
         }
+    }
+
+    /** Why the last start failed, or an empty string; for the MCP answer. */
+    static String lastError() {
+        String e = sLastError;
+        return e == null ? "" : e;
     }
 
     static synchronized void stop() {

@@ -82,7 +82,9 @@ final class McpServer {
             + "zigether_http, zigether_server_check) work with the tunnel down as well. "
             + "zigether_apps lists the installed apps a per-app filter can name - the same list "
             + "the phone picker draws - so appMode/appsAllow/appsBlock in zigether_set_profile "
-            + "never rely on guessed package names.";
+            + "never rely on guessed package names. zigether_metrics (action=status|enable|"
+            + "disable) turns the Prometheus endpoint on port 9710 on or off inside this "
+            + "session and reports its URL and metric names.";
 
     /** A host that polled zigether_pair within this window is offered to the user. */
     static final int PAIR_WINDOW_MS = 20000;
@@ -1542,6 +1544,17 @@ final class McpServer {
                     "{\"type\":\"object\",\"properties\":{\"host\":{\"type\":\"string\"},"
                             + "\"port\":{\"type\":\"integer\"}}}",
                     (app, args) -> toolServerCheck(app, args)),
+            new Tool("zigether_metrics", "mutation",
+                    "Prometheus endpoint control (port 9710, LAN only, no auth). action=status "
+                            + "(default) | enable | disable. The same switch as Settings -> "
+                            + "Metrics: enable binds the listener now and stores the preference, "
+                            + "disable closes it and clears the preference. Answers {ok, enabled, "
+                            + "pref, port, url, names}: enabled is the live listener, pref is "
+                            + "the stored switch. A bind failure answers ok:false with "
+                            + "error=bind_failed instead of a silent no-op.",
+                    "{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\","
+                            + "\"enum\":[\"status\",\"enable\",\"disable\"]}}}",
+                    (app, args) -> toolMetrics(app, args)),
     };
 
     private static JSONObject toolState(Context app) throws JSONException {
@@ -1599,14 +1612,69 @@ final class McpServer {
                 .put("id", prof.id).put("name", prof.name));
         JSONObject metrics = new JSONObject();
         metrics.put("enabled", MetricsServer.running());
+        metrics.put("pref", AppPrefs.metrics(app));
         metrics.put("port", MetricsServer.PORT);
-        metrics.put("url", MetricsServer.url(app));
+        String metricsUrl = MetricsServer.url(app);
+        metrics.put("url", metricsUrl == null ? JSONObject.NULL : metricsUrl);
         JSONArray names = new JSONArray();
         for (String n : MetricsServer.METRIC_NAMES) {
             names.put(n);
         }
         metrics.put("names", names);
         r.put("metrics", metrics);
+        return r;
+    }
+
+    /**
+     * MCP-28 / MET-10: the Settings -> Metrics switch for an agent. The window
+     * gate is already enforced by toolsCall before the runner runs; this method
+     * flips the same app preference the checkbox uses and reports the live
+     * listener separately from the stored preference, so "pref on but process
+     * restarted" cannot masquerade as an open port.
+     */
+    private static JSONObject toolMetrics(Context app, JSONObject args) throws JSONException {
+        String action = args.optString("action", "status");
+        action = action == null ? "status" : action.trim().toLowerCase(Locale.US);
+        if (action.isEmpty()) {
+            action = "status";
+        }
+        JSONObject r = new JSONObject();
+        if ("enable".equals(action)) {
+            MetricsServer started = MetricsServer.start(app);
+            if (started == null) {
+                r.put("ok", false);
+                r.put("error", "bind_failed");
+                r.put("detail", MetricsServer.lastError());
+                r.put("hint", "port " + MetricsServer.PORT + " is busy or not permitted; "
+                        + "check the app log");
+            } else {
+                r.put("ok", true);
+                r.put("enabled", true);
+            }
+        } else if ("disable".equals(action)) {
+            AppPrefs.setMetrics(app, false);
+            MetricsServer.stop();
+            r.put("ok", true);
+            r.put("enabled", false);
+        } else if ("status".equals(action)) {
+            r.put("ok", true);
+        } else {
+            r.put("ok", false);
+            r.put("error", "unknown_action");
+            r.put("hint", "action must be status, enable or disable");
+        }
+        if (!r.has("enabled")) {
+            r.put("enabled", MetricsServer.running());
+        }
+        r.put("pref", AppPrefs.metrics(app));
+        r.put("port", MetricsServer.PORT);
+        String url = MetricsServer.url(app);
+        r.put("url", url == null ? JSONObject.NULL : url);
+        JSONArray names = new JSONArray();
+        for (String n : MetricsServer.METRIC_NAMES) {
+            names.put(n);
+        }
+        r.put("names", names);
         return r;
     }
 

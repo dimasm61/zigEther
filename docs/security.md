@@ -72,6 +72,12 @@ Each local HTTP listener owns a bounded pool (four workers and eight pending
 sockets). Overflow closes immediately without waiting for a client to read a
 response. Stopping a listener also closes its queued and active sockets.
 
+The Prometheus endpoint (port 9710) can be switched on and off from an open MCP
+session with `zigether_metrics`, using the same preference as *Settings →
+Metrics*. That does not add authentication to the endpoint itself: while it is
+up it answers any loopback or RFC 1918 client, exactly as documented in the
+listener table of the README.
+
 ## 5. Nothing is freed under a live JNI call (A1/A2/A3/A4)
 
 * The connect watchdog no longer drops the thread reference before tearing the
