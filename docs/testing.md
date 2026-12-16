@@ -31,6 +31,7 @@ back on the bus). No acceptance runs recorded yet — first runs pending.
 | QR session (save/connect/ping/finish/timeout) | ✅ | ✅ | – | – | ✅ | – |
 | Diagnostics (ping / link test / history / CRC) | ✅ | ✅ (ping) | ✅ | – | – | ✅ (ping, tcp, http) |
 | MCP endpoint (13 tools, gates, key) | ✅ | ✅ | ✅ | – | ✅ | ✅ |
+| MCP metrics tool (`zigether_metrics`: enable/status/disable, bind failure) | ✅ | – | ✅ | ✅ | – | – |
 | Lifecycle (sleep / reboot / backoff / network switch) | ✅ | – | ⬜ | ⬜ | ✅ | ⬜ |
 | Localization (14 langs, RTL, CJK brackets) | – | – | – | ✅ | – | – |
 | arm64 build | – | – | – | – | ✅ | – |
@@ -70,6 +71,34 @@ physical devices were used in this iteration.
 Not covered here (needs the hub credentials, entered by a human): a live tunnel,
 the read-only lock of a connected profile, the CONNECTED · profile status line and
 the benchmark against a second client. Those stay open in the change checklist.
+
+## 2026-12-16 — `zigether_metrics` MCP tool (port 9710 on/off from an agent)
+
+Checked on five physical devices with debug builds (`versionName mcp-metrics`,
+`versionCode 105`, package suffix `.reaudit`), driven over adb; the agent host
+opened a real MCP pairing session on each device, then called the tool over the
+LAN and scraped `GET /metrics` with `curl`. No VPN hub was needed (tunnel down).
+
+| Device | Android / API | Flavour | Result |
+|---|---|---|---|
+| `neffos` | 6.0.1 / 23 | modern | ✅ `tools/list` 18 in legacy and modern eras; `enable` → HTTP 200, `zigether_up 1`, all 10 metric names; `disable` → `connection refused`; `bind_failed` with port 9710 occupied by `toybox nc` (`EADDRINUSE`, pref stays off, app alive); no-session gate `-32001`/`no_session` and port closed; manual Settings checkbox toggles `enabled`/`pref` both ways |
+| `dexpk48` | 11 / 30 | modern | ✅ full flow: 18 tools, enable/curl 200 (`zigether_up 1` + 10 names), idempotent `enable`, state/metrics agree, Settings checkbox true after enable and false after disable, `unknown_action` on bad action |
+| `samsunga40` | 11 / 30 | modern | ✅ same full flow; `bind_failed` behaviour not repeated on this unit |
+| `lenovo` | 4.4.2 / 19 | legacy | ✅ same full flow on the legacy product (`mcp-metrics-legacy`, 18 tools, enable/curl 200, disable refused, checkbox sync) |
+| `boyue` | 4.2.2 / 17 | legacy | ✅ same full flow on the API 17 floor |
+
+Notes: on the API 30 devices `uiautomator dump` fails with `could not get idle
+state`, so the pairing button was tapped by measured screenshot coordinates; on
+API 17 the dump file had to be written to `/data/local/tmp/ui.xml` (the `/sdcard`
+copy is not readable by the shell user). Observed response contract:
+`{ok, enabled, pref, port, url, names[]}` with `enabled` = live listener and
+`pref` = stored switch; `url` is `null` while off; bind conflict answers
+`ok:false, error:"bind_failed", detail:"BindException: bind failed: EADDRINUSE
+(Address already in use)"` and leaves `pref` false.
+
+Not covered in this run: a live tunnel at the moment of the scrape (metrics were
+scraped with the tunnel down; the exposition code for tunnel counters was not
+changed) and the Bravia/OPPO/emulator units.
 
 ## The x86_64 emulator
 
